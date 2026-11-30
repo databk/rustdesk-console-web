@@ -3,6 +3,7 @@ import type { RequestConfig } from '@umijs/max';
 import { getIntl, history } from '@umijs/max';
 import { message, notification } from 'antd';
 import { getLoginPath, getToken, removeToken } from '@/utils/auth';
+import { isUpdateDowntime } from '@/utils/updateDowntime';
 
 export const PERMISSIONS_STALE_EVENT = 'auth:permissions-stale';
 
@@ -42,6 +43,21 @@ export const errorConfig: RequestConfig = {
     },
     errorHandler: (error: any, opts: any) => {
       if (opts?.skipErrorHandler) throw error;
+      // The update dialog already explains a known service restart. Keep auth,
+      // business errors and unrelated server failures visible.
+      const status = error?.response?.status;
+      const method = String(
+        opts?.method ?? error?.config?.method ?? 'GET',
+      ).toUpperCase();
+      if (
+        isUpdateDowntime() &&
+        ['GET', 'HEAD'].includes(method) &&
+        error?.name !== 'BizError' &&
+        ([0, 502, 503, 504].includes(status) ||
+          (!error?.response && error?.request))
+      ) {
+        return;
+      }
       if (error.name === 'BizError') {
         const errorInfo: ResponseStructure | undefined = error.info;
         if (errorInfo) {

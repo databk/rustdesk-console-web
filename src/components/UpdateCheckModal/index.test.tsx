@@ -7,13 +7,13 @@ import {
   within,
 } from '@testing-library/react';
 import { request } from '@umijs/max';
-import { checkUpdate } from '@/services/rustdesk-console/system';
 import React from 'react';
 import en from '@/locales/en-US/pwa';
-import zh from '@/locales/zh-CN/pwa';
 import fr from '@/locales/fr-FR/pwa';
 import pt from '@/locales/pt-BR/pwa';
 import ru from '@/locales/ru-RU/pwa';
+import zh from '@/locales/zh-CN/pwa';
+import { checkUpdate } from '@/services/rustdesk-console/system';
 import {
   capability,
   installationId,
@@ -21,8 +21,9 @@ import {
   jobId,
   plan,
 } from '@/services/rustdesk-console/systemUpdate.testFixtures';
-import { useSystemUpdate } from './useSystemUpdate';
+import { isUpdateDowntime } from '@/utils/updateDowntime';
 import UpdateCheckModal from './index';
+import { useSystemUpdate } from './useSystemUpdate';
 
 let mockLocale: Record<string, string> = en;
 let mockLocaleName = 'en-US';
@@ -557,4 +558,21 @@ test('all five locales contain the complete update vocabulary', () => {
     for (const key of keys)
       expect((locale as Record<string, string>)[key]).not.toBe('');
   }
+});
+
+test('downtime lease is bound to modal visibility even when controller stays mounted', async () => {
+  nextCapability = capability({}, 'activeJob');
+  current = job({ phase: 'switching' });
+
+  const view = render(React.createElement(TestModal, { open: false }));
+  await settle();
+  expect(isUpdateDowntime()).toBe(false);
+
+  view.rerender(React.createElement(TestModal, { open: true }));
+  await settle();
+  expect(isUpdateDowntime()).toBe(true);
+
+  view.rerender(React.createElement(TestModal, { open: false }));
+  await settle();
+  expect(isUpdateDowntime()).toBe(false);
 });

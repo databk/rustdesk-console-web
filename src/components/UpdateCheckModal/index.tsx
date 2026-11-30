@@ -22,6 +22,7 @@ import remarkGfm from 'remark-gfm';
 import { checkUpdate } from '@/services/rustdesk-console/system';
 import { isTerminalJob } from '@/services/rustdesk-console/systemUpdate';
 import { matchingReleaseNotes } from '@/services/rustdesk-console/updateReleaseNotes';
+import { beginUpdateDowntime } from '@/utils/updateDowntime';
 import type { SystemUpdateView } from './useSystemUpdate';
 
 const { Paragraph, Text, Link } = Typography;
@@ -191,6 +192,17 @@ const UpdateCheckModal: React.FC<{
   const [modal, contextHolder] = Modal.useModal();
   const confirming = useRef(false);
   const confirmation = useRef<ReturnType<typeof modal.confirm> | null>(null);
+  const downtime =
+    open &&
+    !['auth', 'error'].includes(update.state) &&
+    (update.pending ||
+      update.state === 'submitting' ||
+      Boolean(update.job && !isTerminalJob(update.job)) ||
+      update.verifying);
+  useEffect(() => {
+    if (downtime) return beginUpdateDowntime();
+    return undefined;
+  }, [downtime]);
   useEffect(() => {
     if (!open) {
       confirmation.current?.destroy();
