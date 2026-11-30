@@ -35,6 +35,22 @@ jobs:
         env:
           NODE_ENV: production
 
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: server
+
+      - name: Verify embedded Rust web server
+        run: |
+          cargo fmt --manifest-path server/Cargo.toml --check
+          cargo clippy --manifest-path server/Cargo.toml --locked --all-targets -- -D warnings
+          cargo test --manifest-path server/Cargo.toml --locked --release
+
       - name: Upload build artifact
         uses: actions/upload-artifact@v7
         with:
