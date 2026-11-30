@@ -11,9 +11,11 @@ keywords = ["rustdesk", "rustdesk-console", "remote-desktop", "admin-panel", "we
 
 [dependencies]
 actix-web = "4"
+bytes = "1"
+futures-util = { version = "0.3", default-features = false }
 rust-embed = "8"
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
-tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-util", "sync", "time"] }
 mime_guess = "2"
 log = "0.4"
 env_logger = "0.11"
