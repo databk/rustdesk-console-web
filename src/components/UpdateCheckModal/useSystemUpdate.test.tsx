@@ -529,3 +529,60 @@ test('UUID generation failure is surfaced and does not lock future submission', 
   expect(view.result.current.state).toBe('tracking');
   expect(view.result.current.error).toBeNull();
 });
+
+test('verifying stays active across transient web restart failures and clears on success or retry exhaustion', async () => {
+  jest.useFakeTimers();
+  current = job({ status: 'succeeded' });
+  let healthCalls = 0;
+  let serveTarget = false;
+  const implementation = requestMock.getMockImplementation();
+  if (!implementation) throw new Error('Missing request fixture');
+  requestMock.mockImplementation(async (url, options) => {
+    if (url.startsWith('/system-update-health.json')) {
+      healthCalls++;
+      if (!serveTarget) {
+        return {
+          component: 'web',
+          version: '1.6.0',
+          sourceCommit: 'a'.repeat(40),
+          ready: true,
+          maintenanceProtocol: 1,
+        };
+      }
+    }
+    return implementation(url, options);
+  });
+
+  const view = renderHook(() => useSystemUpdate(true));
+  await settle();
+  expect(healthCalls).toBe(1);
+  expect(view.result.current.error?.code).toBe('WEB_VERSION_MISMATCH');
+  expect(view.result.current.verified).toBe(false);
+  expect(view.result.current.verifying).toBe(true);
+
+  serveTarget = true;
+  await act(async () => {
+    jest.runOnlyPendingTimers();
+  });
+  await settle();
+  expect(view.result.current.verified).toBe(true);
+  expect(view.result.current.verifying).toBe(false);
+  expect(view.result.current.error).toBeNull();
+  view.unmount();
+
+  // Exhaust all 9 retries (1 initial + 9 retries = 10 attempts): verifying must clear.
+  serveTarget = false;
+  healthCalls = 0;
+  const failingView = renderHook(() => useSystemUpdate(true));
+  await settle();
+  for (let i = 0; i < 9; i++) {
+    expect(failingView.result.current.verifying).toBe(true);
+    await act(async () => {
+      jest.runOnlyPendingTimers();
+    });
+    await settle();
+  }
+  expect(healthCalls).toBe(10);
+  expect(failingView.result.current.verified).toBe(false);
+  expect(failingView.result.current.verifying).toBe(false);
+});

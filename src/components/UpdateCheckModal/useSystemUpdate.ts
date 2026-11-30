@@ -2,9 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   type Capabilities,
   type CreateJobRequest,
-  type JobView,
-  type SavedUpdate,
-  type UpdatePlan,
   createIdempotencyKey,
   createUpdatePlan,
   getCurrentUpdateJob,
@@ -12,11 +9,14 @@ import {
   getUpdateJob,
   getWebHealth,
   isTerminalJob,
+  type JobView,
   pollingDelay,
   readSavedUpdate,
+  type SavedUpdate,
+  SystemUpdateError,
   saveUpdate,
   submitUpdateJob,
-  SystemUpdateError,
+  type UpdatePlan,
 } from '@/services/rustdesk-console/systemUpdate';
 
 export type ViewState =
@@ -39,6 +39,7 @@ export function useSystemUpdate(open: boolean) {
   const [error, setError] = useState<SystemUpdateError | null>(null);
   const [pending, setPending] = useState(false);
   const [verified, setVerified] = useState(false);
+  const [verifying, setVerifying] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const session = useRef<SavedUpdate | null>(null);
   const generation = useRef(0);
@@ -92,6 +93,7 @@ export function useSystemUpdate(open: boolean) {
     setJob(null);
     setError(null);
     setVerified(false);
+    setVerifying(false);
     const load = async () => {
       if (!valid()) return;
       try {
@@ -210,6 +212,7 @@ export function useSystemUpdate(open: boolean) {
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
     let failures = 0;
+    setVerifying(true);
     const verify = async () => {
       try {
         const health = await getWebHealth();
@@ -220,6 +223,7 @@ export function useSystemUpdate(open: boolean) {
         if (!health.ready || health.version !== web?.target)
           throw new SystemUpdateError('WEB_VERSION_MISMATCH');
         setVerified(true);
+        setVerifying(false);
         setError(null);
       } catch (reason) {
         if (stopped) return;
@@ -229,12 +233,14 @@ export function useSystemUpdate(open: boolean) {
             : new SystemUpdateError('INVALID_RESPONSE'),
         );
         if (failures < 9) timer = setTimeout(verify, pollingDelay(failures++));
+        else setVerifying(false);
       }
     };
     void verify();
     return () => {
       stopped = true;
       clearTimeout(timer);
+      setVerifying(false);
     };
   }, [open, job?.jobId, job?.status]);
 
@@ -402,6 +408,7 @@ export function useSystemUpdate(open: boolean) {
     error,
     pending,
     verified,
+    verifying,
     submit,
     reconnect: () => setAttempt((value) => value + 1),
   };
