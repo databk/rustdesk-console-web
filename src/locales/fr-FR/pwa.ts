@@ -53,7 +53,7 @@ export default {
   'app.systemUpdate.loginExpired':
     'Reconnectez-vous pour consulter la mise à jour.',
   'app.systemUpdate.verifyPending': 'Vérification de la page mise à jour…',
-  'app.systemUpdate.refreshPage': 'Terminé',
+  'app.systemUpdate.refreshPage': 'Actualiser la page',
   'app.systemUpdate.status.queued': 'En attente de mise à jour',
   'app.systemUpdate.status.running': 'Mise à jour en cours…',
   'app.systemUpdate.status.succeeded': 'Mise à jour terminée',

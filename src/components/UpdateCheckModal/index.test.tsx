@@ -9,6 +9,7 @@ import {
 import { request } from '@umijs/max';
 import React from 'react';
 import en from '@/locales/en-US/pwa';
+import es from '@/locales/es-ES/pwa';
 import fr from '@/locales/fr-FR/pwa';
 import pt from '@/locales/pt-BR/pwa';
 import ru from '@/locales/ru-RU/pwa';
@@ -379,20 +380,22 @@ test('a missing capability endpoint shows the real request error without a legac
   expect(jest.mocked(checkUpdate)).toHaveBeenCalledTimes(1);
 });
 
-test.each([en, zh, fr, pt, ru])(
+test.each([en, es, zh, fr, pt, ru])(
   'selected locale covers every visible confirmation string',
   async (locale) => {
     mockLocale = locale;
     mockLocaleName =
       locale === zh
         ? 'zh-CN'
-        : locale === fr
-          ? 'fr-FR'
-          : locale === pt
-            ? 'pt-BR'
-            : locale === ru
-              ? 'ru-RU'
-              : 'en-US';
+        : locale === es
+          ? 'es-ES'
+          : locale === fr
+            ? 'fr-FR'
+            : locale === pt
+              ? 'pt-BR'
+              : locale === ru
+                ? 'ru-RU'
+                : 'en-US';
     const view = render(
       React.createElement(TestModal, { open: true, onClose: jest.fn() }),
     );
@@ -545,11 +548,191 @@ test('a finished job does not hide a newly available update', async () => {
   expect(view.getByRole('button', { name: 'Update' })).toBeTruthy();
 });
 
-test('all five locales contain the complete update vocabulary', () => {
+test('completed frontend update replaces Close with a Refresh page action while keeping the dialog close icon', async () => {
+  nextPlan = plan({}, 'noUpdates');
+  current = job({
+    status: 'succeeded',
+    phase: 'committing',
+    finishedAt: '2026-09-29T00:05:00Z',
+    resultCode: 'UPDATED',
+    safeMessage: 'The system update was verified and committed.',
+  });
+  const view = render(
+    React.createElement(TestModal, { open: true, onClose: jest.fn() }),
+  );
+  await settle();
+  expect(view.getByText(en['app.systemUpdate.status.succeeded'])).toBeTruthy();
+  expect(
+    view.getByRole('button', { name: en['app.systemUpdate.refreshPage'] }),
+  ).toBeTruthy();
+  expect(
+    view.queryByRole('button', { name: en['app.updateCheck.close'] }),
+  ).toBeNull();
+  expect(view.getByRole('button', { name: 'Close dialog' })).toBeTruthy();
+});
+
+test('reopening after reloading into the updated frontend hides the stale Update completed banner', async () => {
+  const succeeded = job({
+    status: 'succeeded',
+    phase: 'committing',
+    finishedAt: '2026-09-29T00:05:00Z',
+    resultCode: 'UPDATED',
+    safeMessage: 'The system update was verified and committed.',
+  });
+  const webTarget = succeeded.components.find(
+    (component) => component.component === 'web',
+  )?.target;
+  Object.defineProperty(globalThis, 'FRONTEND_VERSION', {
+    value: webTarget,
+    configurable: true,
+  });
+  nextPlan = plan({}, 'noUpdates');
+  current = succeeded;
+  const view = render(
+    React.createElement(TestModal, { open: true, onClose: jest.fn() }),
+  );
+  await settle();
+  expect(view.getByText(en['app.updateCheck.allUpToDate'])).toBeTruthy();
+  expect(view.queryByText(en['app.systemUpdate.status.succeeded'])).toBeNull();
+  expect(
+    view.getByRole('button', { name: en['app.updateCheck.close'] }),
+  ).toBeTruthy();
+  expect(
+    view.queryByRole('button', { name: en['app.systemUpdate.refreshPage'] }),
+  ).toBeNull();
+});
+
+test('backend-only update shows Update completed in the active session and hides it after reopen even with a persistent controller', async () => {
+  jest.useFakeTimers();
+  try {
+    const backendOnlyPlan = plan({}, 'backendOnly');
+    const backendSucceeded = job({
+      status: 'succeeded',
+      phase: 'committing',
+      components: backendOnlyPlan.components,
+      finishedAt: '2026-09-29T00:05:00Z',
+      resultCode: 'UPDATED',
+      safeMessage: 'The system update was verified and committed.',
+    });
+    nextPlan = backendOnlyPlan;
+    current = job({ components: backendOnlyPlan.components });
+    function PersistentModal({ open }: { open: boolean }) {
+      const update = useSystemUpdate(true);
+      return React.createElement(UpdateCheckModal, {
+        open,
+        onClose: jest.fn(),
+        update,
+      });
+    }
+    const view = render(React.createElement(PersistentModal, { open: true }));
+    await settle();
+    expect(view.getByText(en['app.systemUpdate.status.running'])).toBeTruthy();
+    nextPlan = plan({}, 'noUpdates');
+    current = backendSucceeded;
+    requestMock.mockImplementation(async (url) => {
+      if (url.endsWith('/capabilities')) return nextCapability;
+      if (url.endsWith('/jobs/current'))
+        return { installationId, job: current };
+      if (url.endsWith('/plans')) return nextPlan;
+      if (url.includes('/jobs/')) return backendSucceeded;
+      if (url === '/system-update-health.json')
+        return {
+          component: 'web',
+          version: backendSucceeded.components.find(
+            (component) => component.component === 'web',
+          )?.target,
+          sourceCommit: 'a'.repeat(40),
+          ready: true,
+          maintenanceProtocol: 1,
+        };
+      return {};
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(2000);
+    });
+    await settle();
+    expect(
+      view.getByText(en['app.systemUpdate.status.succeeded']),
+    ).toBeTruthy();
+    expect(
+      view.getByRole('button', { name: en['app.updateCheck.close'] }),
+    ).toBeTruthy();
+    expect(
+      view.queryByRole('button', { name: en['app.systemUpdate.refreshPage'] }),
+    ).toBeNull();
+    view.rerender(React.createElement(PersistentModal, { open: false }));
+    await settle();
+    view.rerender(React.createElement(PersistentModal, { open: true }));
+    await settle();
+    expect(
+      view.queryByText(en['app.systemUpdate.status.succeeded']),
+    ).toBeNull();
+    expect(view.getByText(en['app.updateCheck.allUpToDate'])).toBeTruthy();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test('a newer executable update or auth/submit failure over a prior succeeded job hides Update completed and keeps Close', async () => {
+  const priorSucceeded = job({
+    jobId: 'old-succeeded-job',
+    planId: 'old-succeeded-plan',
+    status: 'succeeded',
+    phase: 'committing',
+    finishedAt: '2026-09-29T00:05:00Z',
+    resultCode: 'UPDATED',
+    safeMessage: 'The system update was verified and committed.',
+  });
+  current = priorSucceeded;
+  nextPlan = plan({ expiresAt: new Date(Date.now() - 1000).toISOString() });
+  const baseImpl = requestMock.getMockImplementation();
+  if (!baseImpl) throw new Error('Missing request mock');
+  let planRequests = 0;
+  requestMock.mockImplementation(async (url, options) => {
+    if (url.endsWith('/plans') && ++planRequests >= 2) {
+      throw { response: { status: 403 } };
+    }
+    return baseImpl(url, options);
+  });
+
+  const view = render(
+    React.createElement(TestModal, { open: true, onClose: jest.fn() }),
+  );
+  await settle();
+  expect(
+    view.getByRole('button', { name: en['app.systemUpdate.action'] }),
+  ).toBeTruthy();
+  expect(
+    view.getByRole('button', { name: en['app.updateCheck.close'] }),
+  ).toBeTruthy();
+  expect(
+    view.queryByRole('button', { name: en['app.systemUpdate.refreshPage'] }),
+  ).toBeNull();
+  expect(view.queryByText(en['app.systemUpdate.status.succeeded'])).toBeNull();
+
+  fireEvent.click(
+    view.getByRole('button', { name: en['app.systemUpdate.action'] }),
+  );
+  const confirm = within(view.getByRole('alertdialog')).getByRole('button', {
+    name: en['app.systemUpdate.action'],
+  });
+  fireEvent.click(confirm);
+  await settle();
+  expect(view.getByText(en['app.systemUpdate.forbidden'])).toBeTruthy();
+  expect(view.queryByText(en['app.systemUpdate.status.succeeded'])).toBeNull();
+  expect(
+    view.queryByRole('button', { name: en['app.systemUpdate.refreshPage'] }),
+  ).toBeNull();
+  expect(
+    view.getByRole('button', { name: en['app.updateCheck.close'] }),
+  ).toBeTruthy();
+});
+
+test('all six locales contain the complete update vocabulary', () => {
   const keys = Object.keys(en)
     .filter((key) => key.startsWith('app.systemUpdate.'))
     .sort();
-  for (const locale of [zh, fr, pt, ru]) {
+  for (const locale of [es, zh, fr, pt, ru]) {
     expect(
       Object.keys(locale)
         .filter((key) => key.startsWith('app.systemUpdate.'))

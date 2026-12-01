@@ -189,6 +189,7 @@ const UpdateCheckModal: React.FC<{
     intl.formatMessage({ id: `app.systemUpdate.${key}` });
   const [releases, setReleases] = useState<API.UpdateCheckResult | null>(null);
   const [loading, setLoading] = useState(false);
+  const [trackedJobId, setTrackedJobId] = useState<string | null>(null);
   const [modal, contextHolder] = Modal.useModal();
   const confirming = useRef(false);
   const confirmation = useRef<ReturnType<typeof modal.confirm> | null>(null);
@@ -257,7 +258,15 @@ const UpdateCheckModal: React.FC<{
     update.plan.changes &&
     !blockers.length;
   const status = update.job?.status;
-  const activeJob = update.job && !isTerminalJob(update.job);
+  const activeJob = Boolean(update.job && !isTerminalJob(update.job));
+  const currentJobId = update.job?.jobId ?? null;
+  useEffect(() => {
+    if (!open) {
+      setTrackedJobId(null);
+    } else if (activeJob && currentJobId) {
+      setTrackedJobId(currentJobId);
+    }
+  }, [open, activeJob, currentJobId]);
   const pageOutdated =
     status === 'succeeded' &&
     update.job?.components.some(
@@ -305,6 +314,15 @@ const UpdateCheckModal: React.FC<{
     });
   };
 
+  const terminalSucceeded =
+    update.state === 'terminal' && status === 'succeeded' && !canExecute;
+  const showRefresh = terminalSucceeded && Boolean(pageOutdated);
+  const showJobStatus =
+    Boolean(update.job) &&
+    (status !== 'succeeded' ||
+      (terminalSucceeded &&
+        (Boolean(pageOutdated) || currentJobId === trackedJobId)));
+
   return (
     <Modal
       title={intl.formatMessage({ id: 'app.updateCheck.title' })}
@@ -336,7 +354,7 @@ const UpdateCheckModal: React.FC<{
             {text('retry')}
           </Button>
         ),
-        status === 'succeeded' && !canExecute && pageOutdated && (
+        showRefresh ? (
           <Button
             key="done"
             type="primary"
@@ -344,16 +362,19 @@ const UpdateCheckModal: React.FC<{
           >
             {text('refreshPage')}
           </Button>
+        ) : (
+          <Button
+            key="close"
+            type={
+              updateCount && !canExecute && !pageOutdated
+                ? 'primary'
+                : 'default'
+            }
+            onClick={onClose}
+          >
+            {intl.formatMessage({ id: 'app.updateCheck.close' })}
+          </Button>
         ),
-        <Button
-          key="close"
-          type={
-            updateCount && !canExecute && !pageOutdated ? 'primary' : 'default'
-          }
-          onClick={onClose}
-        >
-          {intl.formatMessage({ id: 'app.updateCheck.close' })}
-        </Button>,
       ]}
     >
       {contextHolder}
@@ -458,7 +479,7 @@ const UpdateCheckModal: React.FC<{
             title={text(reasonKey(update.error.code))}
           />
         )}
-        {update.job && (
+        {showJobStatus && update.job && (
           <>
             <Alert
               showIcon
