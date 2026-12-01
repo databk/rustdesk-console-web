@@ -51,7 +51,7 @@ export default {
   'app.systemUpdate.loginExpired':
     'Войдите снова, чтобы просмотреть обновление.',
   'app.systemUpdate.verifyPending': 'Проверка обновлённой страницы…',
-  'app.systemUpdate.refreshPage': 'Готово',
+  'app.systemUpdate.refreshPage': 'Обновить страницу',
   'app.systemUpdate.status.queued': 'Ожидание обновления',
   'app.systemUpdate.status.running': 'Обновление…',
   'app.systemUpdate.status.succeeded': 'Обновление завершено',

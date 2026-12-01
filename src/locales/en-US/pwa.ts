@@ -51,7 +51,7 @@ export default {
     'Administrator permission is required. The update has not been cancelled.',
   'app.systemUpdate.loginExpired': 'Sign in again to view the update.',
   'app.systemUpdate.verifyPending': 'Verifying the updated page…',
-  'app.systemUpdate.refreshPage': 'Done',
+  'app.systemUpdate.refreshPage': 'Refresh page',
   'app.systemUpdate.status.queued': 'Waiting to update',
   'app.systemUpdate.status.running': 'Updating…',
   'app.systemUpdate.status.succeeded': 'Update completed',

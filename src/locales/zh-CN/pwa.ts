@@ -39,7 +39,7 @@ export default {
   'app.systemUpdate.forbidden': '需要管理员权限，更新任务未被取消。',
   'app.systemUpdate.loginExpired': '请重新登录以查看更新状态。',
   'app.systemUpdate.verifyPending': '正在验证更新后的页面…',
-  'app.systemUpdate.refreshPage': '完成',
+  'app.systemUpdate.refreshPage': '刷新页面',
   'app.systemUpdate.status.queued': '等待更新',
   'app.systemUpdate.status.running': '正在更新…',
   'app.systemUpdate.status.succeeded': '更新完成',

@@ -54,7 +54,7 @@ export default {
   'app.systemUpdate.loginExpired':
     'Vuelve a iniciar sesión para ver la actualización.',
   'app.systemUpdate.verifyPending': 'Verificando la página actualizada…',
-  'app.systemUpdate.refreshPage': 'Hecho',
+  'app.systemUpdate.refreshPage': 'Actualizar página',
   'app.systemUpdate.status.queued': 'En espera para actualizar',
   'app.systemUpdate.status.running': 'Actualizando…',
   'app.systemUpdate.status.succeeded': 'Actualización completada',
