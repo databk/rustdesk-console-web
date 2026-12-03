@@ -41,6 +41,7 @@ export type SessionCommand =
       mode?: 'desktop' | 'camera';
     }
   | { type: 'password'; password: string; remember?: boolean }
+  | { type: '2fa'; code: string }
   | { type: 'forget-password' }
   | { type: 'disconnect' | 'shutdown' | 'refresh' }
   | { type: 'metrics'; request?: number }
@@ -85,6 +86,7 @@ export type SessionCommand =
     }
   | { type: 'files-disconnect'; fileGeneration: number }
   | { type: 'files-password'; password: string; fileGeneration: number }
+  | { type: 'files-2fa'; code: string; fileGeneration: number }
   | { type: 'files-command'; command: FileCommand; fileGeneration: number }
   | { type: 'audio-rendered'; audioGeneration: number }
   | {

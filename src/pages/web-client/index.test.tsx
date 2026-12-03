@@ -2961,47 +2961,50 @@ test('窗口失焦后再聚焦也拒绝旧Worker剪贴板代次和图片', async
   expect(navigator.clipboard.writeText).toHaveBeenCalledWith('fresh');
 });
 
-test.each(['connecting', 'securing', 'authenticating', 'awaitingApproval'])(
-  '连接中 %s 可以直接取消，并拒绝迟到的成功',
-  async (state) => {
-    const view = render(React.createElement(WebClientPage));
-    await waitFor(() => expect(worker.onmessage).toBeDefined());
-    worker.emit({
-      type: 'ready',
-      secureContext: true,
-      videoDecoder: true,
-      generation: 0,
+test.each([
+  'connecting',
+  'securing',
+  'authenticating',
+  'awaitingApproval',
+  'twoFactor',
+])('连接中 %s 可以直接取消，并拒绝迟到的成功', async (state) => {
+  const view = render(React.createElement(WebClientPage));
+  await waitFor(() => expect(worker.onmessage).toBeDefined());
+  worker.emit({
+    type: 'ready',
+    secureContext: true,
+    videoDecoder: true,
+    generation: 0,
+  });
+  await act(async () => {
+    fireEvent.click(screen.getByText('Connect'));
+  });
+  const generation = worker.generation;
+  worker.emit({ type: 'state', state, generation });
+  if (state === 'authenticating' || state === 'awaitingApproval')
+    fireEvent.change(screen.getByLabelText('Remote device password'), {
+      target: { value: 'discard-me' },
     });
-    await act(async () => {
-      fireEvent.click(screen.getByText('Connect'));
-    });
-    const generation = worker.generation;
-    worker.emit({ type: 'state', state, generation });
-    if (state === 'authenticating' || state === 'awaitingApproval')
-      fireEvent.change(screen.getByLabelText('Remote device password'), {
-        target: { value: 'discard-me' },
-      });
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel connection' }));
-    expect(worker.postMessage).toHaveBeenCalledWith(
-      expect.objectContaining({
-        type: 'disconnect',
-        generation: generation + 1,
-      }),
-    );
-    worker.emit({ type: 'state', state: 'connected', generation });
-    expect(
-      view.container
-        .querySelector('[data-session-state]')
-        ?.getAttribute('data-session-state'),
-    ).toBe('closed');
-    expect(
-      screen.queryByRole('button', { name: 'Cancel connection' }),
-    ).toBeNull();
-    expect(
-      view.container.querySelector('[data-workspace]')?.hasAttribute('hidden'),
-    ).toBe(true);
-  },
-);
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel connection' }));
+  expect(worker.postMessage).toHaveBeenCalledWith(
+    expect.objectContaining({
+      type: 'disconnect',
+      generation: generation + 1,
+    }),
+  );
+  worker.emit({ type: 'state', state: 'connected', generation });
+  expect(
+    view.container
+      .querySelector('[data-session-state]')
+      ?.getAttribute('data-session-state'),
+  ).toBe('closed');
+  expect(
+    screen.queryByRole('button', { name: 'Cancel connection' }),
+  ).toBeNull();
+  expect(
+    view.container.querySelector('[data-workspace]')?.hasAttribute('hidden'),
+  ).toBe(true);
+});
 
 test('显示菜单实际发送选项；缩放不重建画布，只读禁用输入与粘贴', async () => {
   const desktop = await readyDesktop();
@@ -3288,6 +3291,41 @@ test('密码输入与统一动作组分开；取消与主操作同组且空密�
   expect(connect.disabled).toBe(true);
   fireEvent.click(cancel);
   expect(screen.queryByLabelText('Remote device password')).toBeNull();
+});
+
+test('2FA 状态只要求验证码并发送 auth_2fa，不复用密码表单', async () => {
+  await start();
+  worker.emit({
+    type: 'state',
+    state: 'twoFactor',
+    generation: worker.generation,
+  });
+  expect(screen.queryByLabelText('Remote device password')).toBeNull();
+  expect(
+    screen.queryByRole('checkbox', { name: 'Remember password' }),
+  ).toBeNull();
+  const code = screen.getByLabelText('Verification code');
+  const verify = screen.getByRole('button', {
+    name: 'Verify',
+  }) as HTMLButtonElement;
+  expect(verify.disabled).toBe(true);
+  fireEvent.change(code, { target: { value: ' 123456 ' } });
+  expect(verify.disabled).toBe(false);
+  fireEvent.keyDown(code, { key: 'Enter', code: 'Enter' });
+  expect(worker.postMessage).toHaveBeenLastCalledWith(
+    expect.objectContaining({ type: '2fa', code: '123456' }),
+  );
+  expect((code as HTMLInputElement).value).toBe('');
+  worker.emit({
+    type: 'error',
+    code: 'twoFactor',
+    generation: worker.generation,
+  });
+  expect(
+    screen.getAllByText(
+      'The remote device rejected this verification code. Try again.',
+    ).length,
+  ).toBeGreaterThan(0);
 });
 
 test('文件表头固定在条目滚动区之外；上传保存位于远端栏且目标仍使用已加载目录', async () => {

@@ -55,6 +55,8 @@ function fixture(
     offline?: boolean;
     deny?: boolean;
     clickOnly?: boolean;
+    twoFactor?: boolean;
+    twoFactorCode?: string;
     holdLogin?: boolean;
     noChallenge?: boolean;
     kxVersion?: number;
@@ -212,6 +214,8 @@ function fixture(
               send({ loginResponse: { error: 'Wrong Password' } });
             else if (options.deny)
               send({ loginResponse: { error: 'Rejected' } });
+            else if (options.twoFactor)
+              send({ loginResponse: { error: '2FA Required' } });
             else
               send({
                 loginResponse: {
@@ -222,6 +226,18 @@ function fixture(
                   },
                 },
               });
+          } else if (message.auth_2fa) {
+            if (message.auth_2fa.code === (options.twoFactorCode ?? '123456'))
+              send({
+                loginResponse: {
+                  peerInfo: options.peerInfo ?? {
+                    platform: 'Windows',
+                    version: '1.4.9',
+                    displays: [{ x: 0, y: 0, width: 1920, height: 1080 }],
+                  },
+                },
+              });
+            else send({ loginResponse: { error: 'Wrong 2FA Code' } });
           }
         });
       }
@@ -297,6 +313,59 @@ test.each([0, 1])(
     await run;
   },
 );
+
+test('2FA Required keeps the session open and accepts a TOTP code after the password', async () => {
+  const f = fixture({ twoFactor: true });
+  const run = f.connect();
+  await until(() => f.states.at(-1) === 'awaitingApproval');
+  await f.session.submitPassword('synthetic');
+  await until(() => f.states.at(-1) === 'twoFactor');
+  // 2FA Required 不是认证失败，不能触发忘记密码或关闭通道。
+  expect(f.authentication).toEqual([]);
+  expect(f.errors).toEqual([]);
+  expect(f.session.authenticationForFiles()).toBeUndefined();
+
+  await f.session.submitTwoFactor('000000');
+  await until(
+    () => f.errors.includes('twoFactor') && f.states.at(-1) === 'twoFactor',
+  );
+  expect(f.authentication).toEqual([false]);
+
+  await f.session.submitTwoFactor('123456');
+  await until(() => f.states.at(-1) === 'connected');
+  expect(f.authentication).toEqual([false, true]);
+  expect(
+    f.clientMessages
+      .filter((message) => message.auth_2fa)
+      .map((message) => message.auth_2fa?.code),
+  ).toEqual(['000000', '123456']);
+  expect(
+    f.clientMessages.filter(
+      (message) => message.loginRequest?.password?.length,
+    ),
+  ).toHaveLength(1);
+  f.session.disconnect();
+  await run;
+});
+
+test('five wrong 2FA codes end the session', async () => {
+  const f = fixture({ twoFactor: true });
+  const run = f.connect();
+  await until(() => f.states.at(-1) === 'awaitingApproval');
+  await f.session.submitPassword('synthetic');
+  await until(() => f.states.at(-1) === 'twoFactor');
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    await f.session.submitTwoFactor('000000');
+    await until(() =>
+      attempt < 5
+        ? f.errors.filter((error) => error === 'twoFactor').length === attempt
+        : f.states.at(-1) === 'failed',
+    );
+  }
+  expect(f.states.at(-1)).toBe('failed');
+  expect(f.authentication.filter((value) => !value)).toHaveLength(5);
+  await run;
+});
 
 test.each(['Android', 'Linux', 'Mac OS'])(
   'non-Windows peer platform %s connects without a protocol error',

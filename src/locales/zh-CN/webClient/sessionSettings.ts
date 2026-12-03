@@ -104,6 +104,8 @@ export default {
   'webClient.state.securing': '校验身份',
   'webClient.state.authenticating': '等待验证',
   'webClient.state.awaitingApproval': '等待被控端确认',
+  'webClient.state.twoFactor': '双因素认证',
+  'webClient.error.twoFactor': '被控设备拒绝了该验证码，请重试。',
   'webClient.state.connected': '已连接',
   'webClient.state.closed': '已断开',
   'webClient.state.failed': '连接失败',

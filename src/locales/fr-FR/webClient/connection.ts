@@ -87,6 +87,11 @@ export default {
   'webClient.fullscreen': 'Plein écran',
   'webClient.password': 'Mot de passe de l’appareil',
   'webClient.authenticate': 'Connecter',
+  'webClient.twoFactorTitle': 'Saisissez le code de vérification',
+  'webClient.twoFactorHint':
+    'Cet appareil demande un code 2FA après le mot de passe. Saisissez le code actuel de votre application d’authentification.',
+  'webClient.twoFactorCode': 'Code de vérification',
+  'webClient.twoFactorSubmit': 'Vérifier',
   'webClient.approval':
     'Vous pouvez aussi approuver la connexion sur l’appareil distant.',
   'webClient.notice':

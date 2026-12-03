@@ -47,6 +47,7 @@ export type SessionState =
   | 'automaticAuthenticating'
   | 'authenticating'
   | 'awaitingApproval'
+  | 'twoFactor'
   | 'connected'
   | 'closed'
   | 'failed';
@@ -250,6 +251,7 @@ export class RemoteSession {
   private videoDisplay = 0;
   private sasEnabled = false;
   private attempts = 0;
+  private twoFactorAttempts = 0;
   private authenticationRequest = 0;
   private authTimer?: ReturnType<typeof setTimeout>;
   private permissions = {
@@ -306,6 +308,7 @@ export class RemoteSession {
       recording: true,
     };
     this.attempts = 0;
+    this.twoFactorAttempts = 0;
     try {
       await cryptoReady();
       this.current(generation);
@@ -568,6 +571,27 @@ export class RemoteSession {
           if (this.state === 'connected') throw new SessionError('protocol');
           const response = message.loginResponse;
           if (response.error) {
+            if (
+              response.error === '2FA Required' ||
+              response.error === 'Wrong 2FA Code'
+            ) {
+              // 原生被控端在校验密码后复用同一加密通道等待 TOTP，不能按普通登录错误断开。
+              ++this.authenticationRequest;
+              this.clearReuse();
+              if (response.error === 'Wrong 2FA Code') {
+                this.events.authentication?.(false);
+                if (++this.twoFactorAttempts >= 5) {
+                  this.fail('denied');
+                  return;
+                }
+                this.events.error('twoFactor');
+              } else {
+                this.twoFactorAttempts = 0;
+              }
+              this.transition('twoFactor');
+              this.armAuthenticationTimeout();
+              continue;
+            }
             if (response.error !== 'No Password Access')
               this.events.authentication?.(false);
             if (this.rememberedUsed) {
@@ -600,6 +624,7 @@ export class RemoteSession {
             )
               throw new SessionError('protocol');
             clearTimeout(this.authTimer);
+            this.twoFactorAttempts = 0;
             this.displays = response.peerInfo.displays || [];
             this.displayCatalog.updatePeer(response.peerInfo);
             this.videoDisplay = selected;
@@ -826,6 +851,18 @@ export class RemoteSession {
       return;
     this.remember = !!password && remember;
     return this.submitAuthentication(password, false);
+  }
+  async submitTwoFactor(code: string) {
+    if (this.state !== 'twoFactor') return;
+    const value = code.trim();
+    // 验证码只保留在当前加密会话，不写入日志、状态或持久化存储。
+    if (!value || value.length > 64) return;
+    try {
+      this.send({ auth_2fa: { code: value } });
+      this.armAuthenticationTimeout();
+    } catch (error) {
+      this.fail(error instanceof SessionError ? error.code : 'protocol');
+    }
   }
   private async submitAuthentication(
     password: string | undefined,

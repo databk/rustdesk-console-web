@@ -112,6 +112,9 @@ export default {
   'webClient.state.securing': 'Verifying identity',
   'webClient.state.authenticating': 'Authentication required',
   'webClient.state.awaitingApproval': 'Waiting for approval',
+  'webClient.state.twoFactor': 'Two-factor authentication',
+  'webClient.error.twoFactor':
+    'The remote device rejected this verification code. Try again.',
   'webClient.state.connected': 'Connected',
   'webClient.state.closed': 'Disconnected',
   'webClient.state.failed': 'Connection failed',

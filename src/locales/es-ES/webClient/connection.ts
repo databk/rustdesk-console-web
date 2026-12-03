@@ -92,6 +92,11 @@ export default {
   'webClient.fullscreen': 'Pantalla completa',
   'webClient.password': 'Contraseña del dispositivo remoto',
   'webClient.authenticate': 'Conectar',
+  'webClient.twoFactorTitle': 'Introduce el código de verificación',
+  'webClient.twoFactorHint':
+    'Este dispositivo solicita un código 2FA después de la contraseña. Introduce el código actual de tu aplicación de autenticación.',
+  'webClient.twoFactorCode': 'Código de verificación',
+  'webClient.twoFactorSubmit': 'Verificar',
   'webClient.approval':
     'También puedes aprobar la conexión en el dispositivo remoto.',
   'webClient.notice':
