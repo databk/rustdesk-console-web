@@ -101,6 +101,7 @@ export const FilePanel = forwardRef<
 ) {
   const [state, setState] = useState<SessionState>('idle');
   const [password, setPassword] = useState('');
+  const [twoFactorCode, setTwoFactorCode] = useState('');
   const [passwordEntry, setPasswordEntry] = useState(false);
   const [security, setSecurity] = useState<KxVersion>();
   const [error, setError] = useState('');
@@ -191,6 +192,7 @@ export const FilePanel = forwardRef<
     abortSink();
     setState('closed');
     setPassword('');
+    setTwoFactorCode('');
     setPasswordEntry(false);
     setSecurity(undefined);
     setEntries([]);
@@ -242,6 +244,7 @@ export const FilePanel = forwardRef<
         }
         if (event.state === 'connected') {
           setPassword('');
+          setTwoFactorCode('');
           setPasswordEntry(false);
         }
       } else if (event.type === 'files-security') setSecurity(event.kxVersion);
@@ -735,58 +738,134 @@ export const FilePanel = forwardRef<
     progress && !['done', 'skipped', 'cancelled'].includes(progress.phase);
   return (
     <div className={styles.filePicker}>
-      {['authenticating', 'awaitingApproval'].includes(state) && (
+      {(state === 'twoFactor' ||
+        ['authenticating', 'awaitingApproval'].includes(state)) && (
         <div className={styles.fileAuthentication}>
-          <span>
-            {text(
-              'fileApprovalHint',
-              'Waiting for the remote device. You can enter its password if needed.',
-            )}
-          </span>
-          {!passwordEntry && (
-            <Button size="small" onClick={() => setPasswordEntry(true)}>
-              {text('fileUsePassword', 'Use password')}
-            </Button>
-          )}
-          {passwordEntry && (
-            <div className={styles.fileAuth}>
-              <Input.Password
-                autoComplete="off"
-                aria-label={text('filePassword', 'File session password')}
-                value={password}
-                maxLength={4096}
-                onChange={(event) => setPassword(event.target.value)}
-                onPressEnter={() => {
-                  if (password) {
-                    post({
-                      type: 'files-password',
-                      password,
-                      fileGeneration: generation.current,
-                    });
-                    setPassword('');
+          {state === 'twoFactor' ? (
+            <>
+              <span>
+                {text(
+                  'fileTwoFactorHint',
+                  'Enter the 2FA verification code to continue the file session.',
+                )}
+              </span>
+              <div className={styles.fileAuth}>
+                <Input
+                  autoComplete="one-time-code"
+                  inputMode="numeric"
+                  aria-label={text('twoFactorCode', 'Verification code')}
+                  aria-invalid={error === 'twoFactor'}
+                  aria-describedby={
+                    error === 'twoFactor'
+                      ? 'web-client-file-2fa-error'
+                      : undefined
                   }
-                }}
-              />
-              <div className={styles.fileAuthActions}>
-                <Button onClick={disconnectFiles}>
-                  {text('cancelConnection', 'Cancel connection')}
-                </Button>
-                <Button
-                  type="primary"
-                  disabled={!password}
-                  onClick={() => {
-                    post({
-                      type: 'files-password',
-                      password,
-                      fileGeneration: generation.current,
-                    });
-                    setPassword('');
+                  value={twoFactorCode}
+                  maxLength={64}
+                  onChange={(event) => {
+                    setTwoFactorCode(event.target.value);
+                    if (error === 'twoFactor') setError('');
                   }}
-                >
-                  {text('authenticate', 'Connect')}
-                </Button>
+                  onPressEnter={() => {
+                    if (twoFactorCode.trim()) {
+                      if (error === 'twoFactor') setError('');
+                      post({
+                        type: 'files-2fa',
+                        code: twoFactorCode,
+                        fileGeneration: generation.current,
+                      });
+                      setTwoFactorCode('');
+                    }
+                  }}
+                />
+                {error === 'twoFactor' && (
+                  <p
+                    id="web-client-file-2fa-error"
+                    className={styles.fileError}
+                    role="alert"
+                  >
+                    {text(
+                      'error.twoFactor',
+                      'The remote device rejected this verification code. Try again.',
+                    )}
+                  </p>
+                )}
+                <div className={styles.fileAuthActions}>
+                  <Button onClick={disconnectFiles}>
+                    {text('cancelConnection', 'Cancel connection')}
+                  </Button>
+                  <Button
+                    type="primary"
+                    disabled={!twoFactorCode.trim()}
+                    onClick={() => {
+                      if (error === 'twoFactor') setError('');
+                      post({
+                        type: 'files-2fa',
+                        code: twoFactorCode,
+                        fileGeneration: generation.current,
+                      });
+                      setTwoFactorCode('');
+                    }}
+                  >
+                    {text('twoFactorSubmit', 'Verify')}
+                  </Button>
+                </div>
               </div>
-            </div>
+            </>
+          ) : (
+            <>
+              <span>
+                {text(
+                  'fileApprovalHint',
+                  'Waiting for the remote device. You can enter its password if needed.',
+                )}
+              </span>
+              {!passwordEntry && (
+                <Button size="small" onClick={() => setPasswordEntry(true)}>
+                  {text('fileUsePassword', 'Use password')}
+                </Button>
+              )}
+              {passwordEntry && (
+                <div className={styles.fileAuth}>
+                  <Input.Password
+                    autoComplete="off"
+                    aria-label={text('filePassword', 'File session password')}
+                    value={password}
+                    maxLength={4096}
+                    onChange={(event) => setPassword(event.target.value)}
+                    onPressEnter={() => {
+                      if (password) {
+                        post({
+                          type: 'files-password',
+                          password,
+                          fileGeneration: generation.current,
+                        });
+                        setPassword('');
+                      }
+                    }}
+                  />
+                  <div className={styles.fileAuthActions}>
+                    <Button onClick={disconnectFiles}>
+                      {text('cancelConnection', 'Cancel connection')}
+                    </Button>
+                    <Button
+                      type="primary"
+                      disabled={!password}
+                      onClick={() => {
+                        post({
+                          type: 'files-password',
+                          password,
+                          fileGeneration: generation.current,
+                        });
+                        setPassword('');
+                      }}
+                    >
+                      {text('authenticate', 'Connect')}
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </div>
       )}
@@ -1001,7 +1080,7 @@ export const FilePanel = forwardRef<
           {renderEntries(false)}
         </section>
       </div>
-      {error && (
+      {error && error !== 'twoFactor' && (
         <p className={styles.fileError} role="alert">
           {fileErrorMessage(error, text)}
         </p>

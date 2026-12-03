@@ -57,4 +57,6 @@ export default {
   'webClient.localKeepFile': 'Сохранить локальный файл',
   'webClient.localOverwriteFile': 'Заменить локальный файл',
   'webClient.fileUsePassword': 'Использовать пароль',
+  'webClient.fileTwoFactorHint':
+    'Введите код подтверждения 2FA, чтобы продолжить сеанс файлов.',
 };

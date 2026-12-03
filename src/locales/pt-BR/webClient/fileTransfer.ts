@@ -56,4 +56,6 @@ export default {
   'webClient.localKeepFile': 'Manter arquivo local',
   'webClient.localOverwriteFile': 'Substituir arquivo local',
   'webClient.fileUsePassword': 'Usar senha',
+  'webClient.fileTwoFactorHint':
+    'Digite o código de verificação 2FA para continuar a sessão de arquivos.',
 };

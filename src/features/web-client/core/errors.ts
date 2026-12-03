@@ -11,6 +11,7 @@ export type SessionErrorCode =
   | 'protocol'
   | 'offline'
   | 'password'
+  | 'twoFactor'
   | 'denied';
 
 // Do not attach received packets, credentials or raw server messages to errors.

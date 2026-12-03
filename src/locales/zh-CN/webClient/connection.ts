@@ -76,6 +76,11 @@ export default {
   'webClient.fullscreen': '全屏',
   'webClient.password': '被控设备密码',
   'webClient.authenticate': '连接',
+  'webClient.twoFactorTitle': '输入验证码',
+  'webClient.twoFactorHint':
+    '该设备在密码之后还要求双因素验证码，请输入认证器应用中的当前验证码。',
+  'webClient.twoFactorCode': '验证码',
+  'webClient.twoFactorSubmit': '验证',
   'webClient.approval': '也可以等待对方同意连接。',
   'webClient.notice':
     '仅连接配置的服务器；仍需原生密码或本机批准。扩展功能受远端权限和浏览器能力限制。',

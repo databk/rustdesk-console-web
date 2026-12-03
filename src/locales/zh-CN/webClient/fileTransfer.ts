@@ -52,4 +52,5 @@ export default {
   'webClient.localKeepFile': '保留本机文件',
   'webClient.localOverwriteFile': '替换本机文件',
   'webClient.fileUsePassword': '使用密码',
+  'webClient.fileTwoFactorHint': '请输入双因素验证码以继续文件会话。',
 };

@@ -519,6 +519,28 @@ test('文件等待状态不提前显示密码表单，真实失败仍可回退�
   });
 });
 
+test('文件会话 2FA 状态要求验证码并发送 files-2fa', () => {
+  emit({ type: 'files-state', state: 'twoFactor' });
+  expect(screen.queryByLabelText('File session password')).toBeNull();
+  const code = screen.getByLabelText('Verification code');
+  fireEvent.change(code, { target: { value: '654321' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Verify' }));
+  expect(post).toHaveBeenCalledWith(
+    expect.objectContaining({ type: 'files-2fa', code: '654321' }),
+  );
+  emit({ type: 'files-error', code: 'twoFactor' });
+  const message =
+    'The remote device rejected this verification code. Try again.';
+  expect(screen.getByText(message)).toBeTruthy();
+  expect(code.getAttribute('aria-invalid')).toBe('true');
+  expect(code.getAttribute('aria-describedby')).toBe(
+    'web-client-file-2fa-error',
+  );
+  fireEvent.change(code, { target: { value: '1' } });
+  expect(screen.queryByText(message)).toBeNull();
+  expect(code.getAttribute('aria-invalid')).toBe('false');
+});
+
 test('保存目标迟到后若文件权限已撤销，只中止旧写流而不发送下载', async () => {
   ready();
   const sink = downloadSink();

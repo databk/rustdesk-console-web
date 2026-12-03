@@ -162,6 +162,7 @@ export default function WebClientPage() {
   const audioEpoch = useRef(0);
   const [ready, setReady] = useState(false);
   const [password, setPassword] = useState('');
+  const [twoFactorCode, setTwoFactorCode] = useState('');
   const [rememberPassword, setRememberPassword] = useState(false);
   const [credentialStatus, setCredentialStatus] =
     useState<CredentialStatus>('none');
@@ -360,6 +361,7 @@ export default function WebClientPage() {
     setDisplayReady(false);
     setDisplays([]);
     setPassword('');
+    setTwoFactorCode('');
     setReadOnly(false);
     setViewStyle('fit');
     setViewOptions({
@@ -428,6 +430,7 @@ export default function WebClientPage() {
             setKxVersion(undefined);
             setReady(false);
             setPassword('');
+            setTwoFactorCode('');
 
             resetClipboard();
             ++generation.current;
@@ -494,6 +497,7 @@ export default function WebClientPage() {
               setKeyboardOpen(false);
               setKxVersion(undefined);
               setPassword('');
+              setTwoFactorCode('');
 
               resetClipboard();
               cursorRenderer.current?.clear();
@@ -560,6 +564,7 @@ export default function WebClientPage() {
             setDisplay(geometry);
             setCursorEmbedded(!!remote.cursorEmbedded);
             setPassword('');
+            setTwoFactorCode('');
             setError('');
             setDisplays(message.peer.displays || []);
             setSelectedDisplay(message.peer.currentDisplay || 0);
@@ -704,6 +709,7 @@ export default function WebClientPage() {
       cursorRenderer.current?.dispose();
       cursorRenderer.current = undefined;
       setPassword('');
+      setTwoFactorCode('');
       setClipboardFallback(false);
       setDisplay(undefined);
       setDisplayReady(false);
@@ -1089,6 +1095,7 @@ export default function WebClientPage() {
       setKxVersion(undefined);
       setError('');
       setPassword('');
+      setTwoFactorCode('');
       setRememberPassword(false);
       setCredentialStatus('none');
 
@@ -1180,6 +1187,13 @@ export default function WebClientPage() {
     if (!password) return;
     post({ type: 'password', password, remember: rememberPassword });
     setPassword('');
+    setError('');
+  };
+  const submitTwoFactor = () => {
+    const code = twoFactorCode.trim();
+    if (!code) return;
+    post({ type: '2fa', code });
+    setTwoFactorCode('');
     setError('');
   };
   const chooseTool = (next: ToolName | undefined) => {
@@ -1422,6 +1436,7 @@ export default function WebClientPage() {
     });
   };
   const authenticating = ['authenticating', 'awaitingApproval'].includes(state);
+  const twoFactor = state === 'twoFactor';
   const inputReason = !permissions.keyboard
     ? text(
         'captureRemoteDenied',
@@ -1634,50 +1649,117 @@ export default function WebClientPage() {
                         </span>
                         <h2>
                           {text(
-                            authenticating
-                              ? 'authTitle'
-                              : connected
-                                ? 'waitingFrame'
-                                : activeSession
-                                  ? 'state.' + state
-                                  : 'state.failed',
-                            authenticating
-                              ? 'Approve your connection'
-                              : connected
-                                ? 'Waiting for the desktop'
-                                : activeSession
-                                  ? state === 'checkingCredentials'
-                                    ? 'Checking saved password'
-                                    : state === 'automaticAuthenticating'
-                                      ? 'Signing in'
-                                      : state
-                                  : 'Connection failed',
+                            twoFactor
+                              ? 'twoFactorTitle'
+                              : authenticating
+                                ? 'authTitle'
+                                : connected
+                                  ? 'waitingFrame'
+                                  : activeSession
+                                    ? 'state.' + state
+                                    : 'state.failed',
+                            twoFactor
+                              ? 'Enter the verification code'
+                              : authenticating
+                                ? 'Approve your connection'
+                                : connected
+                                  ? 'Waiting for the desktop'
+                                  : activeSession
+                                    ? state === 'checkingCredentials'
+                                      ? 'Checking saved password'
+                                      : state === 'automaticAuthenticating'
+                                        ? 'Signing in'
+                                        : state
+                                    : 'Connection failed',
                           )}
                         </h2>
                       </>
                     )}
                     <p>
                       {text(
-                        authenticating
-                          ? 'approval'
-                          : state === 'checkingCredentials'
-                            ? 'checkingCredentialsHint'
-                            : state === 'automaticAuthenticating'
-                              ? 'automaticAuthenticationHint'
-                              : activeSession
-                                ? 'connectingHint'
-                                : 'idleHint',
-                        authenticating
-                          ? 'You can also approve the connection on the remote device.'
-                          : state === 'checkingCredentials'
-                            ? 'Checking the saved password for this device.'
-                            : state === 'automaticAuthenticating'
-                              ? 'Connecting with your saved password.'
-                              : activeSession
-                                ? 'The session is being prepared. You can disconnect at any time.'
-                                : 'Choose a device below, or enter its ID to connect.',
+                        twoFactor
+                          ? 'twoFactorHint'
+                          : authenticating
+                            ? 'approval'
+                            : state === 'checkingCredentials'
+                              ? 'checkingCredentialsHint'
+                              : state === 'automaticAuthenticating'
+                                ? 'automaticAuthenticationHint'
+                                : activeSession
+                                  ? 'connectingHint'
+                                  : 'idleHint',
+                        twoFactor
+                          ? 'This device asks for a 2FA code after the password. Enter the current code from your authenticator app.'
+                          : authenticating
+                            ? 'You can also approve the connection on the remote device.'
+                            : state === 'checkingCredentials'
+                              ? 'Checking the saved password for this device.'
+                              : state === 'automaticAuthenticating'
+                                ? 'Connecting with your saved password.'
+                                : activeSession
+                                  ? 'The session is being prepared. You can disconnect at any time.'
+                                  : 'Choose a device below, or enter its ID to connect.',
                       )}
                     </p>
+                    {twoFactor && (
+                      <div className={styles.authForm}>
+                        <Input
+                          aria-label={text(
+                            'twoFactorCode',
+                            'Verification code',
+                          )}
+                          placeholder={text(
+                            'twoFactorCode',
+                            'Verification code',
+                          )}
+                          autoComplete="one-time-code"
+                          inputMode="numeric"
+                          aria-invalid={error === 'twoFactor'}
+                          aria-describedby={
+                            error === 'twoFactor'
+                              ? 'web-client-2fa-error'
+                              : undefined
+                          }
+                          value={twoFactorCode}
+                          onChange={(event) => {
+                            setTwoFactorCode(event.target.value);
+                            if (error === 'twoFactor') setError('');
+                          }}
+                          onPressEnter={submitTwoFactor}
+                          maxLength={64}
+                          autoFocus
+                        />
+                        {error === 'twoFactor' && (
+                          <p
+                            id="web-client-2fa-error"
+                            className={styles.credentialHint}
+                            role="alert"
+                          >
+                            {text(
+                              'error.twoFactor',
+                              'The remote device rejected this verification code. Try again.',
+                            )}
+                          </p>
+                        )}
+                        <div className={styles.authActions}>
+                          <div
+                            className={styles.stageActions}
+                            data-stage-actions
+                          >
+                            <Button onClick={disconnect}>
+                              {text('cancelConnection', 'Cancel connection')}
+                            </Button>
+                            <Button
+                              type="primary"
+                              onClick={submitTwoFactor}
+                              disabled={!twoFactorCode.trim()}
+                            >
+                              {text('twoFactorSubmit', 'Verify')}
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                     {authenticating && (
                       <div className={styles.authForm}>
                         <Input.Password
@@ -1732,7 +1814,7 @@ export default function WebClientPage() {
                         )}
                       </div>
                     )}
-                    {!authenticating && (
+                    {!authenticating && !twoFactor && (
                       <div className={styles.stageActions} data-stage-actions>
                         <Button onClick={disconnect}>
                           {text('cancelConnection', 'Cancel connection')}

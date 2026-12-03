@@ -113,6 +113,9 @@ export default {
   'webClient.state.securing': 'Проверка личности',
   'webClient.state.authenticating': 'Требуется аутентификация',
   'webClient.state.awaitingApproval': 'Ожидание подтверждения',
+  'webClient.state.twoFactor': 'Двухфакторная аутентификация',
+  'webClient.error.twoFactor':
+    'Удалённое устройство отклонило этот код подтверждения. Повторите попытку.',
   'webClient.state.connected': 'Подключено',
   'webClient.state.closed': 'Отключено',
   'webClient.state.failed': 'Ошибка подключения',

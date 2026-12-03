@@ -95,6 +95,11 @@ export default {
   'webClient.fullscreen': 'Полный экран',
   'webClient.password': 'Пароль удалённого устройства',
   'webClient.authenticate': 'Подключить',
+  'webClient.twoFactorTitle': 'Введите код подтверждения',
+  'webClient.twoFactorHint':
+    'Это устройство запрашивает код 2FA после пароля. Введите текущий код из приложения-аутентификатора.',
+  'webClient.twoFactorCode': 'Код подтверждения',
+  'webClient.twoFactorSubmit': 'Проверить',
   'webClient.approval':
     'Можно также подтвердить подключение на удалённом устройстве.',
   'webClient.notice':

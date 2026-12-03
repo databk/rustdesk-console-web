@@ -1131,6 +1131,11 @@ globalThis.onmessage = (event: MessageEvent<Command>) => {
   )
     void fileSession?.submitPassword(command.password);
   else if (
+    command.type === 'files-2fa' &&
+    command.fileGeneration === fileGeneration
+  )
+    void fileSession?.submitTwoFactor(command.code);
+  else if (
     command.type === 'files-command' &&
     command.fileGeneration === fileGeneration
   )
@@ -1139,6 +1144,7 @@ globalThis.onmessage = (event: MessageEvent<Command>) => {
     void (command.remember === true
       ? session.submitPassword(command.password, true)
       : session.submitPassword(command.password));
+  else if (command.type === '2fa') void session.submitTwoFactor(command.code);
   else if (command.type === 'forget-password') session.forgetPassword();
   else if (command.type === 'disconnect') session.disconnect();
   else if (command.type === 'clipboard-context') {
