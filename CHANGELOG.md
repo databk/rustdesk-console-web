@@ -1,3 +1,16 @@
+## [1.8.1](https://github.com/databk/rustdesk-console-web/compare/1.8.0...1.8.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **devices:** encode device UUID in API paths ([#433](https://github.com/databk/rustdesk-console-web/issues/433)) ([f3d3a11](https://github.com/databk/rustdesk-console-web/commit/f3d3a11864d95a8cc73cb764dbfd1eccc0a00dfa)), closes [#534](https://github.com/databk/rustdesk-console-web/issues/534)
+* **server:** support WebSocket upgrades, streaming uploads, and proxy headers in native server ([#441](https://github.com/databk/rustdesk-console-web/issues/441)) ([6156fc4](https://github.com/databk/rustdesk-console-web/commit/6156fc44e46891ff26e562a6dd32009a4c5e59f8))
+* **updater:** replace Done+Close with Refresh page and hide stale succeeded banner ([#443](https://github.com/databk/rustdesk-console-web/issues/443)) ([09303e0](https://github.com/databk/rustdesk-console-web/commit/09303e09ec49e407fb4b2830749312e003e4b86a))
+* **updater:** suppress transient polling error toasts during update restarts ([#440](https://github.com/databk/rustdesk-console-web/issues/440)) ([8f64d50](https://github.com/databk/rustdesk-console-web/commit/8f64d506cfbc7956d3c3caf0feb4a6a54b329055))
+* **web-client:** support TOTP two-factor authentication ([#572](https://github.com/databk/rustdesk-console-web/issues/572)) ([#445](https://github.com/databk/rustdesk-console-web/issues/445)) ([37df323](https://github.com/databk/rustdesk-console-web/commit/37df323105c046ed2384a5c52b240144d80c2b12))
+
+
+
 # [1.8.0](https://github.com/databk/rustdesk-console-web/compare/1.7.0...1.8.0) (2026-11-22)
 
 
@@ -113,17 +126,6 @@
 * **settings:** use two-column masonry layout for general settings ([#321](https://github.com/databk/rustdesk-console-web/issues/321)) ([d9fd1ff](https://github.com/databk/rustdesk-console-web/commit/d9fd1ff26b2389cc1dfab013a2441d6d3f86393e))
 * **strategy:** localize strategy configuration options ([#293](https://github.com/databk/rustdesk-console-web/issues/293)) ([265ece7](https://github.com/databk/rustdesk-console-web/commit/265ece73c03a34d079a9bbfc4228d2437606d632))
 * **users:** add admin password reset in security modal ([#299](https://github.com/databk/rustdesk-console-web/issues/299)) ([d4c9c1e](https://github.com/databk/rustdesk-console-web/commit/d4c9c1e533b48dbb83cfbf17ef704ce5c1099774))
-
-
-
-## [1.5.1](https://github.com/databk/rustdesk-console-web/compare/1.5.0...1.5.1) (2026-08-12)
-
-
-### Bug Fixes
-
-* **i18n:** add missing pt-BR translations and remove unused keys ([#270](https://github.com/databk/rustdesk-console-web/issues/270)) ([7c6249d](https://github.com/databk/rustdesk-console-web/commit/7c6249d1ea544fd92e5d8bcc818026e69215af3a))
-* localize /user/center title via explicit route locale ([#265](https://github.com/databk/rustdesk-console-web/issues/265)) ([43b06ab](https://github.com/databk/rustdesk-console-web/commit/43b06ab9d8180f3ccef3dcf3ad324f9855716a09))
-* prevent page title suffix from leaking into PageContainer ([#263](https://github.com/databk/rustdesk-console-web/issues/263)) ([d39b7f7](https://github.com/databk/rustdesk-console-web/commit/d39b7f78c2f9b020f5aa5388615411b09385daf6)), closes [#261](https://github.com/databk/rustdesk-console-web/issues/261)
 
 
 
