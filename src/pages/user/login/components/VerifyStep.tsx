@@ -85,6 +85,7 @@ const VerifyStep: React.FC<VerifyStepProps> = ({
         variant="outlined"
         size="large"
         autoFocus
+        disabled={submitting}
         className={styles.otpInput}
       />
 

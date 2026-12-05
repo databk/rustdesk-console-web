@@ -17,7 +17,7 @@ interface TwoFactorPreferenceSectionProps {
   emailEnabled: boolean;
   emailLocked: boolean;
   onSave: (order: API.TfaMethod[]) => Promise<void>;
-  onToggleEmail: (enabled: boolean) => Promise<void>;
+  onToggleEmail: (enabled: boolean, order: API.TfaMethod[]) => Promise<void>;
 }
 
 const METHOD_LABELS: Record<
@@ -184,7 +184,12 @@ const TwoFactorPreferenceSection: React.FC<TwoFactorPreferenceSectionProps> = ({
               loading={saving}
               disabled={emailLocked || saving}
               onChange={(checked) => {
-                void onToggleEmail(checked);
+                const next: API.TfaMethod[] = checked
+                  ? order.includes('email')
+                    ? order
+                    : [...order, 'email']
+                  : order.filter((method) => method !== 'email');
+                void onToggleEmail(checked, next);
               }}
             />
           </Flex>

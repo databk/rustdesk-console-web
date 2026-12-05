@@ -14,7 +14,13 @@ import {
   useModel,
 } from '@umijs/max';
 import { App, Button, Checkbox, Divider, Form } from 'antd';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { flushSync } from 'react-dom';
 import { Footer } from '@/components';
 import {
@@ -70,6 +76,8 @@ const Login: React.FC = () => {
   const { message } = App.useApp();
   const intl = useIntl();
   const [accountForm] = Form.useForm();
+  const tfaRequestEpoch = useRef(0);
+  const tfaBusyEpoch = useRef(0);
 
   const isVerifyStep =
     authStep === 'email_check' ||
@@ -261,9 +269,17 @@ const Login: React.FC = () => {
   ]);
 
   const handleSelectTfaMethod = useCallback(
-    async (method: API.TfaMethod, source?: VerifySession): Promise<boolean> => {
+    async (
+      method: API.TfaMethod,
+      source?: VerifySession,
+      internal = false,
+    ): Promise<boolean> => {
       const session = source ?? verifySession;
-      if (!session?.secret) return false;
+      if (!session?.secret || (!internal && tfaBusyEpoch.current !== 0)) {
+        return false;
+      }
+      const epoch = ++tfaRequestEpoch.current;
+      tfaBusyEpoch.current = epoch;
       setLoginError('');
       setSubmitting(true);
       try {
@@ -272,6 +288,7 @@ const Login: React.FC = () => {
           method,
           deviceInfo: getDeviceInfo(),
         });
+        if (epoch !== tfaRequestEpoch.current) return false;
         if (msg.type === 'access_token' && msg.access_token) {
           await handleLoginSuccess(msg.access_token, msg.user);
           return true;
@@ -289,17 +306,40 @@ const Login: React.FC = () => {
         );
         return false;
       } catch (error: unknown) {
-        handleLoginError(
-          error,
-          'pages.login.tfa.switchFailed',
-          'Failed to switch verification method',
-        );
+        if (epoch === tfaRequestEpoch.current) {
+          handleLoginError(
+            error,
+            'pages.login.tfa.switchFailed',
+            'Failed to switch verification method',
+          );
+        }
         return false;
       } finally {
-        setSubmitting(false);
+        if (tfaBusyEpoch.current === epoch) {
+          tfaBusyEpoch.current = 0;
+          setSubmitting(false);
+        }
       }
     },
     [verifySession, enterTfaState, handleLoginSuccess, handleLoginError, intl],
+  );
+
+  const enterTfaStateWithFallback = useCallback(
+    async (state: TfaState): Promise<void> => {
+      if (state.step === 'passkey_check' && !passkeySupported) {
+        const fallback = state.session.tfaMethods?.find(
+          (method) => method !== 'passkey',
+        );
+        if (
+          fallback &&
+          (await handleSelectTfaMethod(fallback, state.session, true))
+        ) {
+          return;
+        }
+      }
+      enterTfaState(state);
+    },
+    [passkeySupported, handleSelectTfaMethod, enterTfaState],
   );
 
   const handlePasskeyLogin = useCallback(async () => {
@@ -347,20 +387,7 @@ const Login: React.FC = () => {
 
         const state = buildTfaState(msg, values.username?.trim() || '');
         if (state) {
-          // Browsers without WebAuthn cannot use the Passkey path. Switch to
-          // the next method the server offered instead of showing a dead end.
-          if (state.step === 'passkey_check' && !passkeySupported) {
-            const fallback = state.session.tfaMethods?.find(
-              (method) => method !== 'passkey',
-            );
-            if (
-              fallback &&
-              (await handleSelectTfaMethod(fallback, state.session))
-            ) {
-              return;
-            }
-          }
-          enterTfaState(state);
+          await enterTfaStateWithFallback(state);
           return;
         }
 
@@ -384,7 +411,7 @@ const Login: React.FC = () => {
       rememberMe,
       intl,
       message,
-      passkeySupported,
+      enterTfaStateWithFallback,
       handleSelectTfaMethod,
       enterTfaState,
       handleLoginSuccess,
@@ -394,7 +421,11 @@ const Login: React.FC = () => {
 
   const handleVerifySubmit = useCallback(
     async (code: string) => {
-      if (!verifySession || code.length < 6) return;
+      if (!verifySession || code.length < 6 || tfaBusyEpoch.current !== 0) {
+        return;
+      }
+      const epoch = ++tfaRequestEpoch.current;
+      tfaBusyEpoch.current = epoch;
       setLoginError('');
       setSubmitting(true);
       try {
@@ -416,6 +447,8 @@ const Login: React.FC = () => {
 
         const msg = await login(params);
 
+        if (epoch !== tfaRequestEpoch.current) return;
+
         if (msg.type === 'access_token' && msg.access_token) {
           await handleLoginSuccess(msg.access_token, msg.user);
           return;
@@ -423,7 +456,7 @@ const Login: React.FC = () => {
 
         const state = buildTfaState(msg, verifySession.username);
         if (state) {
-          enterTfaState(state);
+          await enterTfaStateWithFallback(state);
           return;
         }
 
@@ -434,13 +467,18 @@ const Login: React.FC = () => {
           }),
         );
       } catch (error: unknown) {
-        handleLoginError(
-          error,
-          'pages.login.verifyCode.invalid',
-          'Invalid verification code',
-        );
+        if (epoch === tfaRequestEpoch.current) {
+          handleLoginError(
+            error,
+            'pages.login.verifyCode.invalid',
+            'Invalid verification code',
+          );
+        }
       } finally {
-        setSubmitting(false);
+        if (tfaBusyEpoch.current === epoch) {
+          tfaBusyEpoch.current = 0;
+          setSubmitting(false);
+        }
       }
     },
     [
@@ -449,16 +487,19 @@ const Login: React.FC = () => {
       rememberMe,
       intl,
       message,
-      enterTfaState,
+      enterTfaStateWithFallback,
       handleLoginSuccess,
       handleLoginError,
     ],
   );
 
   const handleBackToAccount = useCallback(() => {
+    tfaRequestEpoch.current += 1;
+    tfaBusyEpoch.current = 0;
     setAuthStep('account');
     setVerifySession(null);
     setLoginError('');
+    setSubmitting(false);
   }, []);
 
   const handleForgotPassword = () => {

@@ -77,7 +77,7 @@ const SecuritySetting: React.FC = () => {
   const emailAvailable = !!currentUser?.email;
 
   const availableTfaMethods: API.TfaMethod[] = [];
-  if (isPasskeyTfaEnabled && passkeyList.length > 0 && passkeySupported) {
+  if (isPasskeyTfaEnabled && passkeyList.length > 0) {
     availableTfaMethods.push('passkey');
   }
   if (is2FAEnabled) {
@@ -282,12 +282,17 @@ const SecuritySetting: React.FC = () => {
     }
   };
 
-  const handleToggleEmailMethod = async (enabled: boolean) => {
+  const handleToggleEmailMethod = async (
+    enabled: boolean,
+    currentOrder: API.TfaMethod[],
+  ) => {
     setTfaPreferenceSaving(true);
     try {
       const order: API.TfaMethod[] = enabled
-        ? [...orderedTfaMethods.filter((method) => method !== 'email'), 'email']
-        : orderedTfaMethods.filter((method) => method !== 'email');
+        ? currentOrder.includes('email')
+          ? currentOrder
+          : [...currentOrder, 'email']
+        : currentOrder.filter((method) => method !== 'email');
       await updateTfaPreference({ order, email_enabled: enabled });
       messageApi.success(
         intl.formatMessage({
