@@ -9,6 +9,15 @@ export async function login(body: API.LoginParams) {
   });
 }
 
+export async function selectTfaMethod(body: API.SelectTfaParams) {
+  return request<API.LoginResponse>('/api/2fa/select', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    data: body,
+    skipErrorHandler: true,
+  });
+}
+
 export async function logout(
   body?: { id?: string; uuid?: string },
   token?: string,

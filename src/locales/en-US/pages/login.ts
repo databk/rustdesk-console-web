@@ -60,7 +60,14 @@ export default {
   'pages.login.passkey.verify': 'Verify with Passkey',
   'pages.login.passkey.cancelled': 'Passkey verification was cancelled',
   'pages.login.passkey.failed': 'Passkey verification failed',
+  'pages.login.passkey.unsupported':
+    'This browser does not support Passkey. Please use a supported browser or choose another verification method.',
   'pages.login.passkeyCheck.title': 'Passkey Verification',
   'pages.login.passkeyCheck.description':
     'Use your Passkey to complete sign-in',
+  'pages.login.tfa.useAnother': 'Use another method',
+  'pages.login.tfa.passkey': 'Use a passkey instead',
+  'pages.login.tfa.totp': 'Use an authenticator app instead',
+  'pages.login.tfa.email': 'Email me a code instead',
+  'pages.login.tfa.switchFailed': 'Failed to switch verification method',
 };

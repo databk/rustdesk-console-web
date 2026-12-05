@@ -101,6 +101,32 @@ export default {
     '2FA par Passkey désactivée',
   'pages.user.center.security.passkey.tfaToggleFailed':
     'Échec du basculement de la 2FA par Passkey',
+  'pages.user.center.security.tfaPreference.title': 'Préférence de 2FA',
+  'pages.user.center.security.tfaPreference.description':
+    "Choisissez l'ordre dans lequel les méthodes de vérification sont proposées à la connexion. Le client RustDesk, qui ne peut pas changer de méthode, utilise la première méthode disponible.",
+  'pages.user.center.security.tfaPreference.noMethods':
+    'Activez au moins une méthode de 2FA pour définir une préférence.',
+  'pages.user.center.security.tfaPreference.passkey': 'Passkey',
+  'pages.user.center.security.tfaPreference.totp':
+    "Application d'authentification",
+  'pages.user.center.security.tfaPreference.email': 'Code par e-mail',
+  'pages.user.center.security.tfaPreference.emailMethod':
+    'Code de vérification par e-mail',
+  'pages.user.center.security.tfaPreference.emailRequired':
+    "Requis par l'administrateur",
+  'pages.user.center.security.tfaPreference.emailEnabled':
+    'Code de vérification par e-mail activé',
+  'pages.user.center.security.tfaPreference.emailDisabled':
+    'Code de vérification par e-mail désactivé',
+  'pages.user.center.security.tfaPreference.emailToggleFailed':
+    'Échec de la mise à jour du code de vérification par e-mail',
+  'pages.user.center.security.tfaPreference.moveUp': 'Monter',
+  'pages.user.center.security.tfaPreference.moveDown': 'Descendre',
+  'pages.user.center.security.tfaPreference.save': 'Enregistrer la préférence',
+  'pages.user.center.security.tfaPreference.saved':
+    'Préférence de 2FA enregistrée',
+  'pages.user.center.security.tfaPreference.saveFailed':
+    "Échec de l'enregistrement de la préférence de 2FA",
   'pages.user.center.security.sessions.title': 'Sessions de connexion',
   'pages.user.center.security.sessions.device': 'Appareil',
   'pages.user.center.security.sessions.type': 'Type',

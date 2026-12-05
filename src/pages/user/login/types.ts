@@ -9,4 +9,12 @@ export type VerifySession = {
   secret: string;
   emailHint?: string;
   passkeyOptions?: API.PublicKeyCredentialRequestOptionsJSON;
+  /** Available methods in the user's preferred order */
+  tfaMethods?: API.TfaMethod[];
+};
+
+export type TfaAlternative = {
+  method: API.TfaMethod;
+  label: string;
+  onClick: () => void;
 };

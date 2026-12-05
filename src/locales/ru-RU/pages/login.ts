@@ -60,7 +60,14 @@ export default {
   'pages.login.passkey.verify': 'Подтвердить с Passkey',
   'pages.login.passkey.cancelled': 'Подтверждение Passkey отменено',
   'pages.login.passkey.failed': 'Ошибка подтверждения Passkey',
+  'pages.login.passkey.unsupported':
+    'Этот браузер не поддерживает Passkey. Используйте поддерживаемый браузер или выберите другой способ проверки.',
   'pages.login.passkeyCheck.title': 'Подтверждение Passkey',
   'pages.login.passkeyCheck.description':
     'Используйте Passkey для завершения входа',
+  'pages.login.tfa.useAnother': 'Использовать другой способ',
+  'pages.login.tfa.passkey': 'Использовать Passkey',
+  'pages.login.tfa.totp': 'Использовать приложение-аутентификатор',
+  'pages.login.tfa.email': 'Отправить код по электронной почте',
+  'pages.login.tfa.switchFailed': 'Не удалось сменить способ проверки',
 };

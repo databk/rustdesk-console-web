@@ -95,6 +95,31 @@ export default {
     'TFA через Passkey отключена',
   'pages.user.center.security.passkey.tfaToggleFailed':
     'Не удалось изменить состояние TFA через Passkey',
+  'pages.user.center.security.tfaPreference.title': 'Предпочтение 2FA',
+  'pages.user.center.security.tfaPreference.description':
+    'Выберите порядок, в котором способы проверки предлагаются при входе. Клиент RustDesk, не поддерживающий переключение, использует первый доступный способ.',
+  'pages.user.center.security.tfaPreference.noMethods':
+    'Включите хотя бы один способ 2FA, чтобы задать предпочтение.',
+  'pages.user.center.security.tfaPreference.passkey': 'Passkey',
+  'pages.user.center.security.tfaPreference.totp': 'Приложение-аутентификатор',
+  'pages.user.center.security.tfaPreference.email': 'Код по электронной почте',
+  'pages.user.center.security.tfaPreference.emailMethod':
+    'Код подтверждения по электронной почте',
+  'pages.user.center.security.tfaPreference.emailRequired':
+    'Требуется администратором',
+  'pages.user.center.security.tfaPreference.emailEnabled':
+    'Код подтверждения по электронной почте включен',
+  'pages.user.center.security.tfaPreference.emailDisabled':
+    'Код подтверждения по электронной почте отключен',
+  'pages.user.center.security.tfaPreference.emailToggleFailed':
+    'Не удалось обновить код подтверждения по электронной почте',
+  'pages.user.center.security.tfaPreference.moveUp': 'Вверх',
+  'pages.user.center.security.tfaPreference.moveDown': 'Вниз',
+  'pages.user.center.security.tfaPreference.save': 'Сохранить предпочтение',
+  'pages.user.center.security.tfaPreference.saved':
+    'Предпочтение 2FA сохранено',
+  'pages.user.center.security.tfaPreference.saveFailed':
+    'Не удалось сохранить предпочтение 2FA',
   'pages.user.center.security.sessions.title': 'Сессии входа',
   'pages.user.center.security.sessions.device': 'Устройство',
   'pages.user.center.security.sessions.type': 'Тип',

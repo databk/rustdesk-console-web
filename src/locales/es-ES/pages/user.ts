@@ -100,6 +100,32 @@ export default {
     '2FA con llave de acceso desactivada',
   'pages.user.center.security.passkey.tfaToggleFailed':
     'No se pudo cambiar la 2FA con llave de acceso',
+  'pages.user.center.security.tfaPreference.title': 'Preferencia de 2FA',
+  'pages.user.center.security.tfaPreference.description':
+    'Elige el orden en que se ofrecen los métodos de verificación al iniciar sesión. El cliente de RustDesk, que no puede cambiar de método, usará el primer método disponible.',
+  'pages.user.center.security.tfaPreference.noMethods':
+    'Activa al menos un método de 2FA para configurar una preferencia.',
+  'pages.user.center.security.tfaPreference.passkey': 'Llave de acceso',
+  'pages.user.center.security.tfaPreference.totp':
+    'Aplicación de autenticación',
+  'pages.user.center.security.tfaPreference.email': 'Código por correo',
+  'pages.user.center.security.tfaPreference.emailMethod':
+    'Código de verificación por correo',
+  'pages.user.center.security.tfaPreference.emailRequired':
+    'Requerido por el administrador',
+  'pages.user.center.security.tfaPreference.emailEnabled':
+    'Código de verificación por correo activado',
+  'pages.user.center.security.tfaPreference.emailDisabled':
+    'Código de verificación por correo desactivado',
+  'pages.user.center.security.tfaPreference.emailToggleFailed':
+    'No se pudo actualizar el código de verificación por correo',
+  'pages.user.center.security.tfaPreference.moveUp': 'Subir',
+  'pages.user.center.security.tfaPreference.moveDown': 'Bajar',
+  'pages.user.center.security.tfaPreference.save': 'Guardar preferencia',
+  'pages.user.center.security.tfaPreference.saved':
+    'Preferencia de 2FA guardada',
+  'pages.user.center.security.tfaPreference.saveFailed':
+    'No se pudo guardar la preferencia de 2FA',
   'pages.user.center.security.sessions.title': 'Sesiones iniciadas',
   'pages.user.center.security.sessions.device': 'Dispositivo',
   'pages.user.center.security.sessions.type': 'Tipo',

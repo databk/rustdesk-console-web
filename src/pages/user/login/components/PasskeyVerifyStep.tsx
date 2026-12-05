@@ -2,12 +2,16 @@ import { ArrowLeftOutlined, KeyOutlined } from '@ant-design/icons';
 import { useIntl } from '@umijs/max';
 import { Button, Typography } from 'antd';
 import React, { useEffect, useRef } from 'react';
-import LoginMessage from './LoginMessage';
+import { isWebAuthnSupported } from '@/utils/webauthn';
 import { useStyles } from '../styles';
+import type { TfaAlternative } from '../types';
+import LoginMessage from './LoginMessage';
+import TfaAlternatives from './TfaAlternatives';
 
 interface PasskeyVerifyStepProps {
   error: string;
   submitting: boolean;
+  alternatives?: TfaAlternative[];
   onVerify: () => void;
   onBack: () => void;
 }
@@ -15,6 +19,7 @@ interface PasskeyVerifyStepProps {
 const PasskeyVerifyStep: React.FC<PasskeyVerifyStepProps> = ({
   error,
   submitting,
+  alternatives,
   onVerify,
   onBack,
 }) => {
@@ -22,14 +27,26 @@ const PasskeyVerifyStep: React.FC<PasskeyVerifyStepProps> = ({
   const intl = useIntl();
   const verifyRef = useRef(onVerify);
   verifyRef.current = onVerify;
+  const supported = isWebAuthnSupported();
 
   useEffect(() => {
-    verifyRef.current();
-  }, []);
+    if (supported) {
+      verifyRef.current();
+    }
+  }, [supported]);
 
   return (
     <div className={styles.verifySection}>
       {error && <LoginMessage content={error} />}
+      {!supported && (
+        <LoginMessage
+          content={intl.formatMessage({
+            id: 'pages.login.passkey.unsupported',
+            defaultMessage:
+              'This browser does not support Passkey. Please use a supported browser or choose another verification method.',
+          })}
+        />
+      )}
 
       <div style={{ textAlign: 'center', marginBottom: 24 }}>
         <KeyOutlined className={styles.verifyIcon} />
@@ -51,6 +68,7 @@ const PasskeyVerifyStep: React.FC<PasskeyVerifyStepProps> = ({
         type="primary"
         size="large"
         block
+        disabled={!supported}
         loading={submitting}
         icon={<KeyOutlined />}
         onClick={onVerify}
@@ -60,6 +78,11 @@ const PasskeyVerifyStep: React.FC<PasskeyVerifyStepProps> = ({
           defaultMessage: 'Verify with Passkey',
         })}
       </Button>
+
+      <TfaAlternatives
+        alternatives={alternatives ?? []}
+        disabled={submitting}
+      />
 
       <Button
         size="large"

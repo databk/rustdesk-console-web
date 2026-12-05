@@ -12,6 +12,7 @@ import {
   revokeSession,
   setup2FA,
   togglePasskeyTfa,
+  updateTfaPreference,
   verify2FA,
 } from '@/services/rustdesk-console';
 import { getTokenJti } from '@/utils/auth';
@@ -20,6 +21,7 @@ import {
   prepareCreationOptions,
   serializeRegistrationResponse,
 } from '@/utils/webauthn';
+import TwoFactorPreferenceSection from './components/TwoFactorPreferenceSection';
 import TwoFactorSection from './components/TwoFactorSection';
 import PasskeySection from './components/PasskeySection';
 import PasswordSection from './components/PasswordSection';
@@ -60,6 +62,7 @@ const SecuritySetting: React.FC = () => {
   const [pendingRegistration, setPendingRegistration] =
     useState<API.RegistrationResponseJSON | null>(null);
   const [passkeyTfaLoading, setPasskeyTfaLoading] = useState(false);
+  const [tfaPreferenceSaving, setTfaPreferenceSaving] = useState(false);
 
   const [sessionList, setSessionList] = useState<API.SessionItem[]>([]);
   const [sessionListLoading, setSessionListLoading] = useState(false);
@@ -69,6 +72,25 @@ const SecuritySetting: React.FC = () => {
   const isPasskeyTfaEnabled =
     currentUser?.info?.other?.passkey_tfa_enabled === true;
   const passkeySupported = isWebAuthnSupported();
+  const emailRequired = currentUser?.info?.email_verification === true;
+  const emailOptIn = currentUser?.info?.other?.tfa_email_enabled === true;
+  const emailAvailable = !!currentUser?.email;
+
+  const availableTfaMethods: API.TfaMethod[] = [];
+  if (isPasskeyTfaEnabled && passkeyList.length > 0) {
+    availableTfaMethods.push('passkey');
+  }
+  if (is2FAEnabled) {
+    availableTfaMethods.push('totp');
+  }
+  if (emailAvailable && (emailRequired || emailOptIn)) {
+    availableTfaMethods.push('email');
+  }
+  const storedTfaOrder = currentUser?.info?.other?.tfa_order ?? [];
+  const orderedTfaMethods: API.TfaMethod[] = [
+    ...storedTfaOrder.filter((method) => availableTfaMethods.includes(method)),
+    ...availableTfaMethods.filter((method) => !storedTfaOrder.includes(method)),
+  ];
 
   const fetchPasskeyList = async () => {
     setPasskeyListLoading(true);
@@ -232,6 +254,68 @@ const SecuritySetting: React.FC = () => {
       );
     } finally {
       setPasskeyTfaLoading(false);
+    }
+  };
+
+  const handleSaveTfaPreference = async (order: API.TfaMethod[]) => {
+    setTfaPreferenceSaving(true);
+    try {
+      await updateTfaPreference({ order });
+      messageApi.success(
+        intl.formatMessage({
+          id: 'pages.user.center.security.tfaPreference.saved',
+          defaultMessage: 'Two-factor preference saved',
+        }),
+      );
+      await refresh();
+    } catch (error: any) {
+      messageApi.error(
+        error?.data?.message ||
+          error?.data?.error ||
+          intl.formatMessage({
+            id: 'pages.user.center.security.tfaPreference.saveFailed',
+            defaultMessage: 'Failed to save two-factor preference',
+          }),
+      );
+    } finally {
+      setTfaPreferenceSaving(false);
+    }
+  };
+
+  const handleToggleEmailMethod = async (
+    enabled: boolean,
+    currentOrder: API.TfaMethod[],
+  ) => {
+    setTfaPreferenceSaving(true);
+    try {
+      const order: API.TfaMethod[] = enabled
+        ? currentOrder.includes('email')
+          ? currentOrder
+          : [...currentOrder, 'email']
+        : currentOrder.filter((method) => method !== 'email');
+      await updateTfaPreference({ order, email_enabled: enabled });
+      messageApi.success(
+        intl.formatMessage({
+          id: enabled
+            ? 'pages.user.center.security.tfaPreference.emailEnabled'
+            : 'pages.user.center.security.tfaPreference.emailDisabled',
+          defaultMessage: enabled
+            ? 'Email verification code enabled'
+            : 'Email verification code disabled',
+        }),
+      );
+      await refresh();
+    } catch (error: any) {
+      messageApi.error(
+        error?.data?.message ||
+          error?.data?.error ||
+          intl.formatMessage({
+            id: 'pages.user.center.security.tfaPreference.emailToggleFailed',
+            defaultMessage: 'Failed to update email verification code',
+          }),
+      );
+    } finally {
+      setTfaPreferenceSaving(false);
     }
   };
 
@@ -412,6 +496,18 @@ const SecuritySetting: React.FC = () => {
             setRegisterModalOpen(false);
             setPendingRegistration(null);
           }}
+        />
+      </Col>
+
+      <Col xs={24}>
+        <TwoFactorPreferenceSection
+          methods={orderedTfaMethods}
+          saving={tfaPreferenceSaving}
+          emailAvailable={emailAvailable}
+          emailEnabled={emailRequired || emailOptIn}
+          emailLocked={emailRequired}
+          onSave={handleSaveTfaPreference}
+          onToggleEmail={handleToggleEmailMethod}
         />
       </Col>
 
