@@ -147,9 +147,11 @@ test('损坏封装删除并回退，无存储或缺账号不改成明文保存',
 
 // 可控 IDL 事务替身：put 只排队，必须等 complete 才提交；abort 丢弃全部更改。
 // 这里检查生产 IndexedCredentials 的事务控制，不冒充真实浏览器 IndexedDB。
-async function indexedFixture() {
+async function indexedFixture(initialVersion = 2) {
   type Stored = Parameters<CredentialPersistence['write']>[0];
   const records = new Map<string, Stored>();
+  const stores = new Set<string>(initialVersion > 0 ? ['records', 'keys'] : []);
+  let dbVersion = initialVersion;
   let key = await crypto.subtle.generateKey(
     { name: 'AES-GCM', length: 256 },
     false,
@@ -157,15 +159,29 @@ async function indexedFixture() {
   );
   const fixture = {
     records,
+    stores,
     afterPut: () => {},
     opened: 0,
     closed: 0,
     puts: 0,
     aborts: 0,
+    deletedStores: [] as string[],
   };
-  const open = () => {
+  const open = (_name: string, requestedVersion = 1) => {
     fixture.opened++;
     const database = {
+      objectStoreNames: {
+        contains: (name: string) => stores.has(name),
+      },
+      createObjectStore: (name: string) => {
+        stores.add(name);
+      },
+      deleteObjectStore: (name: string) => {
+        fixture.deletedStores.push(name);
+        stores.delete(name);
+        if (name === 'records') records.clear();
+        if (name === 'keys') key = undefined as unknown as CryptoKey;
+      },
       close: () => fixture.closed++,
       transaction: (name: string) => {
         const staged = new Map(records);
@@ -229,10 +245,21 @@ async function indexedFixture() {
         return tx;
       },
     };
-    const value: { result: typeof database; onsuccess?: () => void } = {
+    const value: {
+      result: typeof database;
+      onupgradeneeded?: (event: { oldVersion: number }) => void;
+      onsuccess?: () => void;
+    } = {
       result: database,
     };
-    setImmediate(() => value.onsuccess?.());
+    setImmediate(() => {
+      if (requestedVersion > dbVersion) {
+        const prev = dbVersion;
+        dbVersion = requestedVersion;
+        value.onupgradeneeded?.({ oldVersion: prev });
+      }
+      value.onsuccess?.();
+    });
     return value;
   };
   Object.defineProperty(globalThis, 'indexedDB', {
@@ -282,4 +309,31 @@ test('正常提交后解除abort监听，之后cancel不会撤销已保存记录
   expect(fixture.records.size).toBe(1);
   expect(await store.load(binding)).toEqual(first);
   expect(fixture.closed).toBe(fixture.opened);
+});
+
+test('IndexedDB v1 升级到 v2 时清除所有无法再按旧索引定位的残留密码等价记录与旧密钥', async () => {
+  const fixture = await indexedFixture(1);
+  fixture.records.set('legacy-v1-sha256-hash', {
+    id: 'legacy-v1-sha256-hash',
+    peerKey: binding.peerKey,
+    salt: binding.salt,
+    iv: new Uint8Array(12),
+    ciphertext: new ArrayBuffer(48),
+    updated: 1,
+  });
+
+  const statuses = jest.fn();
+  const store = new RememberedCredentials(statuses);
+  store.begin('fixture-account', binding.profile, binding.targetId);
+  await store.forget();
+
+  expect(fixture.deletedStores).toEqual(['records', 'keys']);
+  expect(fixture.records.size).toBe(0);
+
+  const first = new Uint8Array(32).fill(14);
+  expect(await store.save(binding, first)).toBe(true);
+  expect(fixture.records.size).toBe(1);
+  expect(await store.load(binding)).toEqual(first);
+  await store.forget();
+  expect(fixture.records.size).toBe(0);
 });

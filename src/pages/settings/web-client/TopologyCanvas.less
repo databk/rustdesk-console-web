@@ -1,0 +1,516 @@
+@keyframes flowDash {
+  from {
+    stroke-dashoffset: 28;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes pulseSoft {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Topology Canvas */
+.topoCanvas {
+  position: relative;
+  border-bottom: 1px solid var(--wcs-border-soft);
+  background-color: var(--wcs-content);
+  background-image: radial-gradient(
+      ellipse 68% 85% at 18% 50%,
+      color-mix(in srgb, var(--wcs-primary) 8%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 58% 85% at 84% 50%,
+      color-mix(in srgb, var(--wcs-success) 7%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      color-mix(in srgb, var(--wcs-border) 88%, transparent) 1px,
+      transparent 1px
+    );
+  background-size: 100% 100%, 100% 100%, 22px 22px;
+  background-position: 0 0, 0 0, 11px 11px;
+}
+
+.topoCanvasWebrtc {
+  background-image: radial-gradient(
+      ellipse 65% 85% at 24% 62%,
+      color-mix(in srgb, var(--wcs-primary) 11%, transparent),
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 62% 85% at 78% 58%,
+      color-mix(in srgb, var(--wcs-purple) 10%, transparent),
+      transparent 72%
+    ),
+    radial-gradient(
+      color-mix(in srgb, var(--wcs-border) 88%, transparent) 1px,
+      transparent 1px
+    );
+}
+
+.canvasMeta {
+  width: 100%;
+  padding: 8px 20px 2px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--wcs-muted);
+}
+
+.canvasTip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.canvasTipDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--wcs-primary);
+}
+
+.canvasMetaRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.metaChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--wcs-card);
+  border: 1px solid var(--wcs-border);
+  font-size: 12px;
+  color: var(--wcs-muted);
+  white-space: nowrap;
+}
+
+.stageScroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.stageInner {
+  position: relative;
+  max-width: 1200px;
+  min-width: 920px;
+  margin: 0 auto;
+  padding: 14px 10px 52px;
+}
+
+.wireSvg {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.edgeOverlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 20;
+}
+
+.edgeFlowing {
+  stroke-dasharray: 8 6;
+  animation: flowDash 0.9s linear infinite;
+}
+
+.edgeBrokenFlow {
+  stroke-dasharray: 7 5;
+  animation: flowDash 0.72s linear infinite;
+}
+
+.wireBreakBadge {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.wirePathText {
+  font-size: 9.5px;
+  font-weight: 500;
+  fill: var(--wcs-muted);
+  paint-order: stroke;
+  stroke: var(--wcs-content);
+  stroke-width: 3.5px;
+  stroke-linejoin: round;
+  pointer-events: auto;
+  cursor: pointer;
+  letter-spacing: -0.02em;
+
+  &:hover {
+    fill: var(--wcs-primary);
+  }
+}
+
+.wirePathTextOk {
+  fill: color-mix(in srgb, var(--wcs-success) 82%, var(--wcs-fg));
+}
+
+.wirePathTextError {
+  fill: var(--wcs-error);
+  font-weight: 600;
+}
+
+.edgeFlowingFast {
+  stroke-dasharray: 10 6;
+  animation: flowDash 0.65s linear infinite;
+}
+
+.edgeProbing {
+  stroke-dasharray: 5 5;
+  animation: flowDash 0.45s linear infinite,
+    pulseSoft 0.85s ease-in-out infinite;
+}
+
+.edgeDashed {
+  stroke-dasharray: 4 5;
+}
+
+.routeGrid {
+  position: relative;
+  z-index: 10;
+  pointer-events: none;
+  display: grid;
+  grid-template-columns:
+    156px minmax(122px, 1.35fr) 152px minmax(144px, 2fr) 166px minmax(
+      34px,
+      0.5fr
+    )
+    126px;
+  gap: 0;
+  align-items: center;
+}
+
+.colBrowser {
+  grid-column: 1;
+}
+
+.colConsole {
+  grid-column: 3;
+}
+
+.colServers {
+  grid-column: 5;
+}
+
+.colPeer {
+  grid-column: 7;
+}
+
+.stackedCol {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.routeNode {
+  position: relative;
+  pointer-events: auto;
+  overflow: hidden;
+  border-radius: 12px;
+  padding: 9px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  background: linear-gradient(
+    180deg,
+    var(--wcs-card) 0%,
+    color-mix(in srgb, var(--wcs-content) 38%, var(--wcs-card)) 100%
+  );
+  border: 1.5px solid var(--wcs-border);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--wcs-fg) 4%, transparent);
+  transition: transform 160ms ease, border-color 180ms ease,
+    box-shadow 180ms ease;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 2.5px;
+    background: var(--node-accent, var(--wcs-primary));
+    opacity: 0.72;
+  }
+
+  &:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(
+      in srgb,
+      var(--node-accent, var(--wcs-primary)) 65%,
+      var(--wcs-border)
+    );
+    box-shadow: 0 8px 20px -6px color-mix(in srgb, var(
+            --node-accent,
+            var(--wcs-primary)
+          )
+          22%, transparent);
+  }
+
+  &:has(.nodeHitArea:focus-visible) {
+    outline: 2px solid var(--wcs-primary);
+    outline-offset: 2px;
+  }
+}
+
+.nodeHitArea {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.nodeHelpWrap {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.routeNodeCompact {
+  padding: 6px 9px;
+}
+
+.routeNodeActive {
+  box-shadow: 0 0 0 2px var(--wcs-primary),
+    0 8px 20px -6px color-mix(in srgb, var(--wcs-primary) 24%, transparent);
+}
+
+.nodeStateOk {
+  border-color: color-mix(in srgb, var(--wcs-success) 52%, var(--wcs-border));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--wcs-success) 5%, var(--wcs-card)) 0%,
+    var(--wcs-card) 100%
+  );
+}
+
+.nodeStateError {
+  border-color: color-mix(in srgb, var(--wcs-error) 68%, var(--wcs-border));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--wcs-error) 5%, var(--wcs-card)) 0%,
+    var(--wcs-card) 100%
+  );
+
+  &::before {
+    background: var(--wcs-error);
+    opacity: 0.9;
+  }
+
+  .nodeSub {
+    color: var(--wcs-error);
+    font-weight: 500;
+  }
+}
+
+.nodeStateWarn {
+  border-color: color-mix(in srgb, var(--wcs-warning) 62%, var(--wcs-border));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--wcs-warning) 6%, var(--wcs-card)) 0%,
+    var(--wcs-card) 100%
+  );
+  &::before {
+    background: var(--wcs-warning);
+    opacity: 0.95;
+  }
+}
+
+.nodeStatePlanned {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--wcs-primary) 48%, var(--wcs-border));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--wcs-primary) 5%, var(--wcs-card)) 0%,
+    var(--wcs-card) 100%
+  );
+}
+
+.nodeIcon {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 14px;
+  color: var(--node-accent, var(--wcs-primary));
+  background: color-mix(
+    in srgb,
+    var(--node-accent, var(--wcs-primary)) 13%,
+    transparent
+  );
+  border: 1px solid
+    color-mix(in srgb, var(--node-accent, var(--wcs-primary)) 22%, transparent);
+}
+
+.nodeErrorBadge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  background: var(--wcs-error);
+  color: #ffffff;
+  border: 1.5px solid var(--wcs-card);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nodeIconSmall {
+  width: 25px;
+  height: 25px;
+  font-size: 12.5px;
+}
+
+.nodeStateError .nodeIcon {
+  color: var(--wcs-error);
+  background: color-mix(in srgb, var(--wcs-error) 12%, transparent);
+  border-color: color-mix(in srgb, var(--wcs-error) 30%, transparent);
+}
+
+.nodeFooterWrap {
+  position: relative;
+  z-index: 2;
+  margin-top: 4px;
+}
+
+.nodeSwitchRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.nodeSwitchText {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--wcs-muted);
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.nodeSwitchTextOn {
+  color: var(--wcs-success);
+}
+
+.nodeStateWarn .nodeIcon {
+  color: var(--wcs-warning);
+  background: color-mix(in srgb, var(--wcs-warning) 14%, transparent);
+  border-color: color-mix(in srgb, var(--wcs-warning) 28%, transparent);
+}
+
+.nodeBody {
+  min-width: 0;
+  flex: 1;
+}
+
+.nodeTitleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.nodeTitle {
+  font-size: 12px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--wcs-fg);
+}
+
+.nodeSub {
+  font-size: 11.5px;
+  color: var(--wcs-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-top: 2px;
+}
+
+.wireChip {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  background: var(--wcs-card);
+  border: 1px solid var(--wcs-border);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--wcs-fg) 6%, transparent);
+  transition: transform 140ms ease;
+
+  &:hover {
+    transform: translate(-50%, -50%) scale(1.05);
+  }
+}
+
+.chipOk {
+  color: var(--wcs-success);
+  border-color: color-mix(in srgb, var(--wcs-success) 48%, var(--wcs-border));
+  background: color-mix(in srgb, var(--wcs-success) 7%, var(--wcs-card));
+}
+
+.chipError {
+  color: var(--wcs-error);
+  border-color: color-mix(in srgb, var(--wcs-error) 55%, var(--wcs-border));
+  background: color-mix(in srgb, var(--wcs-error) 8%, var(--wcs-card));
+}
+
+.chipWarn {
+  color: var(--wcs-warning);
+  border-color: color-mix(in srgb, var(--wcs-warning) 50%, var(--wcs-border));
+  background: color-mix(in srgb, var(--wcs-warning) 8%, var(--wcs-card));
+}
+
+.chipPrimary {
+  color: var(--wcs-primary);
+  border-color: color-mix(in srgb, var(--wcs-primary) 50%, var(--wcs-border));
+  background: color-mix(in srgb, var(--wcs-primary) 8%, var(--wcs-card));
+}
+
+.chipIdle {
+  color: var(--wcs-muted);
+}

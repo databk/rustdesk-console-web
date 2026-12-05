@@ -24,7 +24,12 @@ async function webClientRequest<T>(url: string, options: RequestOptions, refresh
   catch (error) { handleWebClientAuthError(error, refreshPermissions); throw error; }
 }
 
-export type WebClientConfiguration = { enabled: false } | ({ enabled: true } & ServerProfile);
+export type WebClientConfiguration =
+  | { enabled: false }
+  | ({
+      enabled: true;
+      gatewayPath?: '/api/web-client/socket';
+    } & ServerProfile);
 
 export interface WebClientSessionNetwork {
   api_version: 1;

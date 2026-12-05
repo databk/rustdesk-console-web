@@ -1,6 +1,11 @@
 /** @jest-environment node */
 import { expect, jest, test } from '@jest/globals';
-import { gatewaySocketFactory, type WebClientGrant } from './gateway';
+import {
+  gatewaySocketFactory,
+  probeGatewaySocket,
+  type WebClientGrant,
+} from './gateway';
+import { GATEWAY_RELAY_TARGET, GATEWAY_RENDEZVOUS_TARGET } from './profile';
 import { BinaryTransport } from './transport';
 const profile = {
   idServerUrl: 'wss://fixed.test/id',
@@ -164,4 +169,152 @@ test('错误认证回复与二次文本帧拒绝，不交给protobuf', async () 
   socket.open();
   socket.message('{"ready":false}');
   await expect(opening).rejects.toMatchObject({ code: 'authorization' });
+});
+
+test('支持逻辑网关目标与本机环回 http://localhost，拒绝非本机明文 http', async () => {
+  const socket = new Socket();
+  const create = jest.fn((_url: string) => socket as unknown as WebSocket);
+  const gatewayOnlyProfile = { serverPublicKey: 'pk' };
+  const factory = gatewaySocketFactory(
+    grant(),
+    gatewayOnlyProfile,
+    'http://localhost:21114',
+    create,
+  );
+  const transport = new BinaryTransport(factory);
+  const opening = transport.open(GATEWAY_RENDEZVOUS_TARGET);
+  socket.open();
+  expect(create.mock.calls[0]?.[0]).toBe(
+    'ws://localhost:21114/api/web-client/socket',
+  );
+  expect(socket.send).toHaveBeenCalledWith('{"ticket":"id-ticket"}');
+  socket.message('{"ready":true}');
+  await opening;
+  transport.close();
+
+  const relaySocket = new Socket();
+  const relayFactory = gatewaySocketFactory(
+    grant(),
+    gatewayOnlyProfile,
+    'http://127.0.0.1:21114',
+    () => relaySocket as unknown as WebSocket,
+  );
+  const relayTransport = new BinaryTransport(relayFactory);
+  const relayOpening = relayTransport.open(GATEWAY_RELAY_TARGET);
+  relaySocket.open();
+  expect(relaySocket.send).toHaveBeenCalledWith('{"ticket":"relay-ticket"}');
+  relaySocket.message('{"ready":true}');
+  await relayOpening;
+  relayTransport.close();
+
+  expect(() =>
+    gatewaySocketFactory(
+      grant(),
+      gatewayOnlyProfile,
+      'http://192.168.1.10:21114',
+    ),
+  ).toThrow();
+});
+
+test('probeGatewaySocket 验证一次性反代探针握手与异常分类', async () => {
+  const socket = new Socket();
+  const create = jest.fn((_url: string) => socket as unknown as WebSocket);
+  const probing = probeGatewaySocket(
+    {
+      gatewayPath: '/api/web-client/socket',
+      ticket: 'probe-tok',
+      expiresAt: new Date(Date.now() + 15000).toISOString(),
+    },
+    'https://console.test',
+    2000,
+    create,
+  );
+  socket.open();
+  expect(create.mock.calls[0]?.[0]).toBe(
+    'wss://console.test/api/web-client/socket',
+  );
+  expect(socket.send).toHaveBeenCalledWith('{"probe":"probe-tok"}');
+  socket.message(
+    '{"probe":"ok","origin":"https://console.test","entryDirect":false}',
+  );
+  await expect(probing).resolves.toMatchObject({
+    status: 'ok',
+    code: 'ok',
+    entryDirect: false,
+  });
+
+  await expect(
+    probeGatewaySocket(
+      {
+        gatewayPath: '/api/web-client/socket',
+        ticket: 'probe-tok',
+        expiresAt: new Date(Date.now() + 15000).toISOString(),
+      },
+      'http://192.168.1.10:21114',
+    ),
+  ).resolves.toEqual({
+    status: 'error',
+    code: 'insecure_origin',
+    latencyMs: null,
+  });
+
+  // Expired or empty probe tickets are rejected without opening a socket.
+  const neverCalled = jest.fn(
+    (_url: string) => new Socket() as unknown as WebSocket,
+  );
+  await expect(
+    probeGatewaySocket(
+      {
+        gatewayPath: '/api/web-client/socket',
+        ticket: 'probe-tok',
+        expiresAt: new Date(Date.now() - 1000).toISOString(),
+      },
+      'https://console.test',
+      2000,
+      neverCalled,
+    ),
+  ).resolves.toEqual({ status: 'error', code: 'rejected', latencyMs: null });
+  expect(neverCalled).not.toHaveBeenCalled();
+
+  // Loopback IPv4/IPv6 HTTP origins use ws:// and close with rejected on 4403.
+  const rejectedSocket = new Socket();
+  const rejectedPromise = probeGatewaySocket(
+    {
+      gatewayPath: '/api/web-client/socket',
+      ticket: 'probe-tok',
+      expiresAt: new Date(Date.now() + 15000).toISOString(),
+    },
+    'http://[::1]:8000',
+    2000,
+    (url) => {
+      expect(url).toBe('ws://[::1]:8000/api/web-client/socket');
+      return rejectedSocket as unknown as WebSocket;
+    },
+  );
+  rejectedSocket.open();
+  rejectedSocket.onclose?.({ code: 4403 } as CloseEvent);
+  await expect(rejectedPromise).resolves.toEqual({
+    status: 'error',
+    code: 'rejected',
+    latencyMs: null,
+  });
+
+  // Timeout closes the socket and reports timeout cleanly.
+  const slowSocket = new Socket();
+  const timeoutPromise = probeGatewaySocket(
+    {
+      gatewayPath: '/api/web-client/socket',
+      ticket: 'probe-tok',
+      expiresAt: new Date(Date.now() + 15000).toISOString(),
+    },
+    'http://localhost:8000',
+    20,
+    () => slowSocket as unknown as WebSocket,
+  );
+  await expect(timeoutPromise).resolves.toEqual({
+    status: 'error',
+    code: 'timeout',
+    latencyMs: null,
+  });
+  expect(slowSocket.close).toHaveBeenCalled();
 });

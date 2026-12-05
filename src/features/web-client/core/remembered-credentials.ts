@@ -27,6 +27,8 @@ export interface CredentialPersistence {
   remove(id: string, valid?: () => boolean): Promise<void>;
 }
 
+const CREDENTIAL_DB_VERSION = 2;
+
 class IndexedCredentials implements CredentialPersistence {
   private async database() {
     return new Promise<IDBDatabase>((resolve, reject) => {
@@ -34,15 +36,36 @@ class IndexedCredentials implements CredentialPersistence {
         reject(new Error('Storage unavailable'));
         return;
       }
-      const request = indexedDB.open('rustdesk-web-credentials', 1);
+      const request = indexedDB.open(
+        'rustdesk-web-credentials',
+        CREDENTIAL_DB_VERSION,
+      );
       let ended = false;
       const timer = setTimeout(() => {
         ended = true;
         reject(new Error('Storage timeout'));
       }, 3000);
-      request.onupgradeneeded = () => {
-        request.result.createObjectStore('records', { keyPath: 'id' });
-        request.result.createObjectStore('keys');
+      request.onupgradeneeded = (event) => {
+        const db = request.result;
+        const oldVersion = event?.oldVersion ?? 0;
+        // v1 records were keyed by SHA-256([account, idServerUrl, relayServerUrl,
+        // serverPublicKey, targetId]). Because v2 removes upstream URLs from the
+        // browser profile, v1 entries can no longer be addressed or forgotten
+        // individually; purge both stores once on v1 -> v2 schema upgrade.
+        if (oldVersion > 0 && oldVersion < 2) {
+          if (db.objectStoreNames.contains('records')) {
+            db.deleteObjectStore('records');
+          }
+          if (db.objectStoreNames.contains('keys')) {
+            db.deleteObjectStore('keys');
+          }
+        }
+        if (!db.objectStoreNames.contains('records')) {
+          db.createObjectStore('records', { keyPath: 'id' });
+        }
+        if (!db.objectStoreNames.contains('keys')) {
+          db.createObjectStore('keys');
+        }
       };
       request.onsuccess = () => {
         clearTimeout(timer);
@@ -185,15 +208,11 @@ export class RememberedCredentials {
       account && account.length <= 256
         ? JSON.stringify([
             account,
-            profile.idServerUrl,
-            profile.relayServerUrl,
             profile.serverPublicKey,
             normalizeTargetId(targetId),
           ])
         : undefined;
     this.target = JSON.stringify([
-      profile.idServerUrl,
-      profile.relayServerUrl,
       profile.serverPublicKey,
       normalizeTargetId(targetId),
     ]);
@@ -231,12 +250,7 @@ export class RememberedCredentials {
       binding.salt.length > 0 &&
       binding.salt.length <= 4096 &&
       this.target ===
-        JSON.stringify([
-          binding.profile.idServerUrl,
-          binding.profile.relayServerUrl,
-          binding.profile.serverPublicKey,
-          binding.targetId,
-        ])
+        JSON.stringify([binding.profile.serverPublicKey, binding.targetId])
     );
   }
   async load(binding: CredentialBinding) {

@@ -3,41 +3,51 @@ export default {
   'pages.webClientSettings.description':
     'Configura el cliente de control remoto basado en navegador que ofrece la pasarela de la consola',
   'pages.webClientSettings.enabled': 'Activar cliente web',
+  'pages.webClientSettings.enableShort': 'Activar',
   'pages.webClientSettings.enabledHelp':
     'Si se activa, la configuración siguiente debe estar completa y ser válida',
+  'pages.webClientSettings.unsaved': 'Sin guardar',
+  'pages.webClientSettings.probeButton': 'Probar conectividad',
   'pages.webClientSettings.allowedOrigin': 'Origen permitido',
+  'pages.webClientSettings.allowedOriginList':
+    'Lista de orígenes permitidos (Origin)',
   'pages.webClientSettings.allowedOriginRequired':
     'Introduce el origen permitido',
   'pages.webClientSettings.allowedOriginInvalid':
-    'Debe ser un origen HTTPS exacto, p. ej. https://console.example.com',
+    'Debe ser un origen https:// o local http://localhost / 127.0.0.1',
   'pages.webClientSettings.allowedOriginHelp':
-    'Origen HTTPS exacto del sitio autorizado para abrir el cliente web, p. ej. https://console.example.com',
-  'pages.webClientSettings.idServerUrl': 'URL del servidor de ID',
+    'Orígenes de navegador permitidos; déjalo vacío para heredar la URL del frontend del sitio',
+  'pages.webClientSettings.originAddInvalid':
+    'Formato no válido: usa https:// o http://localhost / 127.0.0.1 (incluye puertos no estándar, sin ruta).',
+  'pages.webClientSettings.idServerUrl': 'Servidor de ID (hbbs)',
   'pages.webClientSettings.idServerUrlRequired':
     'Introduce la URL del servidor de ID',
-  'pages.webClientSettings.idServerUrlInvalid': 'Debe ser una URL wss://',
+  'pages.webClientSettings.idServerUrlInvalid':
+    'Debe ser una URL ws:// o wss://',
   'pages.webClientSettings.idServerUrlHelp':
-    'URL WebSocket pública del servidor de ID, p. ej. wss://console.example.com/ws/id',
-  'pages.webClientSettings.relayServerUrl': 'URL del servidor de retransmisión',
+    'URL WebSocket usada por el backend de Console para conectar con hbbs, p. ej. ws://hbbs:21118',
+  'pages.webClientSettings.relayServerUrl': 'Servidor de retransmisión (hbbr)',
   'pages.webClientSettings.relayServerUrlRequired':
     'Introduce la URL del servidor de retransmisión',
-  'pages.webClientSettings.relayServerUrlInvalid': 'Debe ser una URL wss://',
+  'pages.webClientSettings.relayServerUrlInvalid':
+    'Debe ser una URL ws:// o wss://',
   'pages.webClientSettings.relayServerUrlHelp':
-    'URL WebSocket pública del servidor de retransmisión, p. ej. wss://console.example.com/ws/relay',
-  'pages.webClientSettings.serverPublicKey': 'Clave pública del servidor',
+    'URL WebSocket usada por el backend de Console para conectar con hbbr, p. ej. ws://hbbr:21119',
+  'pages.webClientSettings.serverPublicKey':
+    'Clave pública del servidor (id_ed25519.pub)',
   'pages.webClientSettings.serverPublicKeyRequired':
     'Introduce la clave pública del servidor',
   'pages.webClientSettings.serverPublicKeyInvalid':
-    'Debe ser una clave de 32 bytes codificada en base64 (la misma del par de claves de hbbs/hbbr)',
+    'Debe ser una clave Ed25519 de 32 bytes en Base64 (igual que hbbs/hbbr)',
   'pages.webClientSettings.serverPublicKeyHelp':
-    'Clave pública de 32 bytes codificada en base64 generada por hbbs/hbbr (contenido de id_ed25519.pub)',
+    'Clave pública Base64 de 32 bytes generada por hbbs/hbbr (id_ed25519.pub)',
   'pages.webClientSettings.upstreamTitle': 'Destinos internos (opcional)',
   'pages.webClientSettings.upstreamHelp':
-    'Puntos de conexión WebSocket internos a los que la pasarela reenvía el tráfico. Déjalos vacíos para usar los valores predeterminados de la pasarela de la consola.',
+    'Unificados en las URL anteriores; introduce ws:// o wss:// directamente.',
   'pages.webClientSettings.iceTitle': 'Servidores ICE de WebRTC (opcional)',
   'pages.webClientSettings.iceServers': 'Servidores ICE',
   'pages.webClientSettings.iceServersHelp':
-    'Uno por línea. Servidores STUN/TURN para WebRTC P2P en el navegador, p. ej. "stun:stun.example.com:3478" o "turn:turn.example.com:3478 usuario credencial". Déjalo vacío para usar los valores predeterminados integrados. Solo se guarda en este navegador.',
+    'Servidores STUN/TURN para el cruce NAT de WebRTC P2P en el navegador.',
   'pages.webClientSettings.idUpstreamUrl': 'URL interna de ID',
   'pages.webClientSettings.idUpstreamUrlInvalid':
     'Debe ser una URL ws:// o wss://',
@@ -45,9 +55,11 @@ export default {
   'pages.webClientSettings.relayUpstreamUrlInvalid':
     'Debe ser una URL ws:// o wss://',
   'pages.webClientSettings.saveSuccess':
-    'Configuración del cliente web guardada correctamente',
+    'Configuración del cliente web guardada y activa de inmediato',
   'pages.webClientSettings.saveFailed':
     'No se pudo guardar la configuración del cliente web',
+  'pages.webClientSettings.saveIncomplete':
+    'No se puede guardar. Corrige: {fields}',
   'pages.webClientSettings.loadFailed':
     'No se pudo cargar la configuración del cliente web',
   'pages.webClientSettings.createdAt': 'Fecha de creación',
@@ -64,4 +76,293 @@ export default {
     'URL interna de ID no válida',
   'pages.webClientSettings.validation.relayUpstreamUrl':
     'URL interna de retransmisión no válida',
+
+  'pages.webClientSettings.overall.ready': 'Todos los enlaces listos',
+  'pages.webClientSettings.overall.error': 'Ruta bloqueada',
+  'pages.webClientSettings.overall.probing': 'Probando…',
+  'pages.webClientSettings.overall.deviceNotReady': 'Equipo no listo',
+  'pages.webClientSettings.overall.incomplete': 'Incompleto',
+  'pages.webClientSettings.overall.disabled': 'Desactivado',
+
+  'pages.webClientSettings.tab.relay': 'Retransmisión controlada',
+  'pages.webClientSettings.tab.defaultTag': 'Predeterminado',
+  'pages.webClientSettings.tab.webrtc': 'Aceleración WebRTC P2P',
+  'pages.webClientSettings.tab.plannedTag': 'Fase 3',
+
+  'pages.webClientSettings.topo.tip':
+    'Haz clic en cualquier nodo o etiqueta de estado para ir a su configuración',
+  'pages.webClientSettings.topo.observeDevice': 'Equipo observado',
+  'pages.webClientSettings.topo.noDeviceSelected': 'Solo ruta global',
+  'pages.webClientSettings.topo.lastChecked': 'Última prueba {time}',
+  'pages.webClientSettings.topo.neverChecked': 'Sin probar',
+  'pages.webClientSettings.topo.browser': 'Navegador',
+  'pages.webClientSettings.topo.console': 'Pasarela Console',
+  'pages.webClientSettings.topo.consoleLocal': 'Activo · Auto local',
+  'pages.webClientSettings.topo.consoleOn': 'Activo · Protegido',
+  'pages.webClientSettings.topo.consoleOff': 'Desactivado',
+  'pages.webClientSettings.topo.switchOn': 'Activado',
+  'pages.webClientSettings.topo.switchOff': 'Apagado',
+  'pages.webClientSettings.status.connectedShort': 'OK {ms}ms',
+  'pages.webClientSettings.status.pendingShort': 'Pendiente',
+  'pages.webClientSettings.topo.hbbs': 'hbbs · ID y clave',
+  'pages.webClientSettings.topo.hbbr': 'hbbr · Retransmisión',
+  'pages.webClientSettings.topo.keyOk': 'Clave ✓',
+  'pages.webClientSettings.topo.keyInvalid': 'Clave inválida',
+  'pages.webClientSettings.topo.keyMissing': 'Sin clave',
+  'pages.webClientSettings.topo.peerDefault': 'Equipo destino',
+  'pages.webClientSettings.topo.peerGlobalReady': 'Ruta lista',
+  'pages.webClientSettings.topo.peerWaiting': 'Pendiente',
+  'pages.webClientSettings.topo.peerAllReady': '{passed}/{total} Listo',
+  'pages.webClientSettings.topo.rtcBrowser': 'Navegador',
+  'pages.webClientSettings.topo.rtcBrowserSub': 'Inicia WebRTC P2P',
+  'pages.webClientSettings.topo.rtcConsole': 'Auth Console',
+  'pages.webClientSettings.topo.rtcConsoleSub': 'Solo auth y señalización',
+  'pages.webClientSettings.topo.rtcHbbs': 'hbbs · Señalización',
+  'pages.webClientSettings.topo.rtcHbbsSub': 'Intercambia SDP e ICE',
+  'pages.webClientSettings.topo.rtcIceSub': 'Detección NAT y P2P',
+  'pages.webClientSettings.topo.rtcIceInvalid': 'URI inválida',
+  'pages.webClientSettings.topo.rtcIceOff': 'Desactivado',
+  'pages.webClientSettings.topo.rtcIcePlanned': 'Plan Fase 3',
+  'pages.webClientSettings.topo.signaling': 'Señalización',
+  'pages.webClientSettings.topo.p2pRail':
+    'Canal directo WebRTC P2P · Respaldo automático hbbr tras 2,5s',
+  'pages.webClientSettings.topo.p2pRailFallback':
+    'Equipo no disponible o < 1.5.0 · Respaldo por hbbr',
+  'pages.webClientSettings.topo.p2pRailPlanned':
+    'WebRTC P2P directo (Plan Fase 3)',
+  'pages.webClientSettings.topo.p2pRailPending':
+    'WebRTC P2P activado · Pendiente probar señalización',
+  'pages.webClientSettings.topo.p2pRailBlockedSignal':
+    'WebRTC P2P bloqueado · Puerta o señalización hbbs inaccesible',
+  'pages.webClientSettings.topo.p2pRailBlockedIce':
+    'WebRTC P2P bloqueado · URI STUN / TURN no válida',
+  'pages.webClientSettings.topo.p2pRailBlockedPeer':
+    'WebRTC P2P bloqueado · Equipo o permiso no listo',
+
+  'pages.webClientSettings.status.connectedMs': 'OK {ms}ms',
+  'pages.webClientSettings.status.probingShort': 'Probando',
+  'pages.webClientSettings.status.unreachableShort': 'Inalcanzable',
+  'pages.webClientSettings.status.proxyErrorShort': 'Error proxy',
+  'pages.webClientSettings.status.unset': 'Sin definir',
+
+  'pages.webClientSettings.section.entry': 'Entrada y orígenes',
+  'pages.webClientSettings.section.entryDesc':
+    'URLs de navegador autorizadas a conectar.',
+  'pages.webClientSettings.section.proxy': 'Proxy inverso',
+  'pages.webClientSettings.section.proxyDesc':
+    'Comprueba el paso WebSocket del proxy externo.',
+  'pages.webClientSettings.section.servers': 'Servidores RustDesk',
+  'pages.webClientSettings.section.serversDesc':
+    'Solo conexión de backend, oculta al navegador.',
+  'pages.webClientSettings.section.access': 'Permisos y equipo',
+  'pages.webClientSettings.section.accessDesc':
+    'Comprueba tus permisos y el equipo seleccionado.',
+
+  'pages.webClientSettings.origin.insecureHttp': 'HTTP plano restringido',
+  'pages.webClientSettings.origin.unconfigured': 'Sin orígenes',
+  'pages.webClientSettings.origin.currentNotListed': 'URL actual no listada',
+  'pages.webClientSettings.origin.inherited': 'Heredado del sitio',
+  'pages.webClientSettings.origin.countAllowed': '{count} orígenes permitidos',
+  'pages.webClientSettings.origin.emptyList':
+    'Sin orígenes permitidos. Añade uno abajo o configura la URL del frontend en Ajustes generales.',
+  'pages.webClientSettings.origin.goGeneral': 'Ajustes generales ›',
+  'pages.webClientSettings.origin.tagInherited': 'Predeterminado',
+  'pages.webClientSettings.origin.tagSite': 'URL del sitio',
+  'pages.webClientSettings.origin.tagLoopback': 'Localhost',
+  'pages.webClientSettings.origin.tagCustom': 'Personalizado',
+  'pages.webClientSettings.origin.tagCurrent': 'Actual',
+  'pages.webClientSettings.origin.remove': 'Quitar',
+  'pages.webClientSettings.origin.inputPlaceholder':
+    'Introduce origen, p. ej. https://rd.example.com o http://localhost:21114',
+  'pages.webClientSettings.origin.addBtn': '+ Añadir',
+  'pages.webClientSettings.origin.siteDefaultShort': 'Sitio predeterminado',
+  'pages.webClientSettings.origin.currentShort': 'URL actual',
+  'pages.webClientSettings.origin.resetInherit':
+    'Restaurar solo predeterminado del sitio',
+
+  'pages.webClientSettings.proxy.probing':
+    'Probando WebSocket en /api/web-client/socket…',
+  'pages.webClientSettings.proxy.insecureHttp':
+    'HTTP en red local desactiva la decodificación de vídeo. Usa HTTPS o localhost.',
+  'pages.webClientSettings.proxy.ok':
+    'El proxy inverso reenvió WebSocket Upgrade correctamente ({ms}ms).',
+  'pages.webClientSettings.proxy.rejected':
+    'La pasarela rechazó la sonda. Revisa el reenvío del encabezado Origin.',
+  'pages.webClientSettings.proxy.timeout':
+    'Tiempo agotado en /api/web-client/socket.',
+  'pages.webClientSettings.proxy.upgradeFailed':
+    'Falló WebSocket Upgrade en /api/web-client/socket. Revisa los encabezados abajo.',
+  'pages.webClientSettings.proxy.idle':
+    'Haz clic en «Probar conectividad» para verificar el proxy inverso.',
+  'pages.webClientSettings.proxy.showNginx': 'Ver fragmento mínimo de Nginx',
+  'pages.webClientSettings.proxy.hideNginx': 'Ocultar fragmento de Nginx',
+  'pages.webClientSettings.proxy.copy': 'Copiar',
+  'pages.webClientSettings.proxy.copied': 'Copiado',
+
+  'pages.webClientSettings.servers.modeLocal': 'En este servidor',
+  'pages.webClientSettings.servers.detectedDocker': 'Docker local',
+  'pages.webClientSettings.servers.detectedLoopback': 'Local 127.0.0.1',
+  'pages.webClientSettings.servers.notDetected': 'No detectado',
+  'pages.webClientSettings.servers.localSubAuto':
+    'Servicios locales y clave pública detectados automáticamente.',
+  'pages.webClientSettings.servers.localSubKeyNeeded':
+    'Servicios locales detectados; pega la clave pública una vez.',
+  'pages.webClientSettings.servers.localSubNone':
+    'No se detectaron hbbs / hbbr activos en este host.',
+  'pages.webClientSettings.servers.modeExternal': 'Otro servidor',
+  'pages.webClientSettings.servers.externalTag': 'Independiente',
+  'pages.webClientSettings.servers.externalSub':
+    'Indicar manualmente hbbs / hbbr externos y clave pública.',
+  'pages.webClientSettings.servers.editKey': 'Cambiar clave',
+  'pages.webClientSettings.servers.keyAutoRead': 'Lectura auto',
+  'pages.webClientSettings.servers.keyValid': '32 bytes válida',
+  'pages.webClientSettings.servers.keyInvalidShort': 'Clave inválida',
+  'pages.webClientSettings.servers.keyPasteNeeded': 'Pegar clave',
+  'pages.webClientSettings.servers.keyPlaceholder':
+    'Pega id_ed25519.pub (Base64 de 32 bytes)',
+  'pages.webClientSettings.servers.keyChangedNotice':
+    'La detección local encontró una clave distinta ({discovered}) a la aceptada ({current}). Se mantiene la clave aceptada hasta que la adoptes explícitamente.',
+  'pages.webClientSettings.servers.adoptDiscoveredKey':
+    'Adoptar clave detectada',
+
+  'pages.webClientSettings.probeError.invalidUrl':
+    'Debe empezar por ws:// o wss://',
+  'pages.webClientSettings.probeError.dns':
+    'Error de DNS. Revisa el nombre de host o la red Docker.',
+  'pages.webClientSettings.probeError.refused':
+    'Conexión rechazada. Verifica que el servicio escuche en ese puerto.',
+  'pages.webClientSettings.probeError.timeout':
+    'Tiempo de espera agotado. Revisa el firewall o la ruta.',
+  'pages.webClientSettings.probeError.tls':
+    'Error de verificación de certificado TLS.',
+  'pages.webClientSettings.probeError.httpRejected':
+    'El destino devolvió HTTP {status} en lugar de WebSocket 101.',
+  'pages.webClientSettings.probeError.upstream':
+    'Error de handshake WebSocket.',
+
+  'pages.webClientSettings.access.currentAccount': 'Cuenta actual ({name})',
+  'pages.webClientSettings.access.remoteOk': 'Control web: Concedido',
+  'pages.webClientSettings.access.remoteMissing': 'Control web: Sin permiso',
+  'pages.webClientSettings.access.fileOk': 'Archivos: Concedido',
+  'pages.webClientSettings.access.fileMissing': 'Archivos: Sin permiso',
+  'pages.webClientSettings.access.missingCanManage':
+    'Tu cuenta aún no tiene permiso de Control Remoto Web.',
+  'pages.webClientSettings.access.missingAskAdmin':
+    'Tu cuenta no tiene permiso de Control Web. Solicítalo a un administrador.',
+  'pages.webClientSettings.access.goRoles': 'Editar en Roles ›',
+  'pages.webClientSettings.access.deviceCheck':
+    'Diagnóstico del equipo destino',
+  'pages.webClientSettings.access.selectDevice':
+    'Selecciona un equipo para observar',
+  'pages.webClientSettings.access.deviceReadyCount': 'Listo ({passed}/{total})',
+  'pages.webClientSettings.access.deviceBlockedCount':
+    'Bloqueado ({passed}/{total})',
+  'pages.webClientSettings.access.noDevicesHint':
+    'Selecciona un equipo arriba para inspeccionar sus 4 condiciones.',
+
+  'pages.webClientSettings.deviceCheck.label.access': 'Acceso de cuenta',
+  'pages.webClientSettings.deviceCheck.label.status': 'Estado',
+  'pages.webClientSettings.deviceCheck.label.heartbeat': 'Latido Console',
+  'pages.webClientSettings.deviceCheck.label.hbbs': 'Registro hbbs',
+  'pages.webClientSettings.deviceCheck.authorized': 'Autorizado',
+  'pages.webClientSettings.deviceCheck.unverified': 'Pendiente de prueba',
+  'pages.webClientSettings.deviceCheck.noConnectPerm': 'Sin permiso web',
+  'pages.webClientSettings.deviceCheck.noDeviceScope': 'Fuera de alcance',
+  'pages.webClientSettings.deviceCheck.statusActive': 'Activo',
+  'pages.webClientSettings.deviceCheck.statusDisabled': 'Desactivado',
+  'pages.webClientSettings.deviceCheck.statusDuplicate': 'ID duplicado',
+  'pages.webClientSettings.deviceCheck.statusNotFound': 'No encontrado',
+  'pages.webClientSettings.deviceCheck.consoleOnline': 'En línea',
+  'pages.webClientSettings.deviceCheck.consoleOffline': 'Sin conexión',
+  'pages.webClientSettings.deviceCheck.hbbsOnline': 'En línea en hbbs',
+  'pages.webClientSettings.deviceCheck.hbbsOffline': 'Sin conexión en hbbs',
+  'pages.webClientSettings.deviceCheck.hbbsBanned': 'Bloqueado',
+  'pages.webClientSettings.deviceCheck.hbbsUnavailable': 'Sin supervisar',
+  'pages.webClientSettings.deviceCheck.hbbsMismatched':
+    'Otro hbbs · Sin verificar',
+
+  'pages.webClientSettings.rtc.policyTitle': 'Estrategia WebRTC P2P',
+  'pages.webClientSettings.rtc.policyDesc':
+    'P2P directo primero, respaldo automático por relay.',
+  'pages.webClientSettings.rtc.toggleLabel':
+    'Permitir conexiones directas WebRTC P2P',
+  'pages.webClientSettings.rtc.toggleDesc':
+    'Vuelve automáticamente al relay hbbr tras 2,5 segundos si falla el NAT.',
+  'pages.webClientSettings.rtc.iceTitle': 'Servidores STUN / TURN',
+  'pages.webClientSettings.rtc.iceDesc':
+    'Ayuda a descubrir direcciones NAT públicas.',
+  'pages.webClientSettings.rtc.iceField': 'Lista ICE (opcional)',
+  'pages.webClientSettings.rtc.stage3Persist': 'Persistencia global en Fase 3',
+  'pages.webClientSettings.rtc.icePlaceholder':
+    'Vacío usa STUN público integrado; las entradas personalizadas reemplazan los valores predeterminados (incluye STUN junto a turn:turn.example.com:3478)',
+  'pages.webClientSettings.rtc.deviceTitle': 'Comprobación del equipo',
+  'pages.webClientSettings.rtc.deviceDesc':
+    'Verifica si el equipo soporta WebRTC.',
+  'pages.webClientSettings.rtc.versionReq': 'Versión del cliente',
+  'pages.webClientSettings.rtc.supportedShort': 'Listo P2P',
+  'pages.webClientSettings.rtc.fallbackShort': 'Solo Relay',
+  'pages.webClientSettings.rtc.expectedRoute': 'Ruta esperada',
+  'pages.webClientSettings.rtc.routeP2p': 'P2P primero (respaldo 2,5s)',
+  'pages.webClientSettings.rtc.routeRelay': 'Retransmisión controlada',
+
+  'pages.webClientSettings.help.entry.title':
+    '¿Por qué configurar orígenes permitidos?',
+  'pages.webClientSettings.help.entry.line1':
+    'Limita qué sitios pueden conectar a la pasarela WebSocket para prevenir secuestro entre sitios.',
+  'pages.webClientSettings.help.entry.line2':
+    'Puertos: omite puertos estándar (443 / 80) e incluye puertos no estándar (:21114, :8443).',
+  'pages.webClientSettings.help.entry.line3':
+    'Hereda «Ajustes generales → Sitio → URL del frontend». Permite https:// y http://localhost / 127.0.0.1.',
+  'pages.webClientSettings.help.proxy.title':
+    '¿Qué es la ruta de Proxy inverso?',
+  'pages.webClientSettings.help.proxy.line1':
+    'Los despliegues HTTPS públicos suelen colocar Nginx / Caddy / Traefik delante de Console.',
+  'pages.webClientSettings.help.proxy.line2':
+    'El control remoto usa WebSocket (/api/web-client/socket) y exige encabezados Upgrade y Connection.',
+  'pages.webClientSettings.help.proxy.line3':
+    'No requiere rellenar campos: pulsa «Probar conectividad» para verificar el proxy.',
+  'pages.webClientSettings.help.console.title':
+    'Pasarela de autorización Console',
+  'pages.webClientSettings.help.console.line1':
+    'Verifica sesión, permisos RBAC y propiedad del equipo antes de reenviar tráfico cifrado extremo a extremo.',
+  'pages.webClientSettings.help.console.line2':
+    'No descifra vídeo ni contraseñas y oculta direcciones internas de hbbs/hbbr.',
+  'pages.webClientSettings.help.servers.title':
+    'Detección local vs Servidor externo y Clave pública',
+  'pages.webClientSettings.help.servers.line1':
+    'En el mismo host o red Docker, Console detecta hbbs/hbbr y lee id_ed25519.pub automáticamente.',
+  'pages.webClientSettings.help.servers.line2':
+    'Si hbbs/hbbr están en otro VPS, elige «Otro servidor»; Console sigue autorizando todo.',
+  'pages.webClientSettings.help.servers.line3':
+    'La clave pública Ed25519 (id_ed25519.pub) es obligatoria para el handshake seguro de RustDesk.',
+  'pages.webClientSettings.help.hbbr.title': 'Servidor de retransmisión (hbbr)',
+  'pages.webClientSettings.help.hbbr.line1':
+    'Retransmite vídeo, entrada y archivos cifrados (puerto WS 21119), conectado solo por Console.',
+  'pages.webClientSettings.help.peer.title':
+    '¿Cómo se comprueba el equipo destino?',
+  'pages.webClientSettings.help.peer.line1':
+    'Evalúa 4 factores independientes: acceso de cuenta, estado activo sin ID duplicado, latido en línea y registro hbbs.',
+  'pages.webClientSettings.help.peer.line2':
+    'Cambia el equipo observado para detectar exactamente qué bloquea la conexión.',
+  'pages.webClientSettings.help.rtcPolicy.title': 'Cómo funciona WebRTC P2P',
+  'pages.webClientSettings.help.rtcPolicy.line1':
+    'Mantiene autorización en Console y señalización en hbbs antes de abrir el canal directo P2P.',
+  'pages.webClientSettings.help.rtcPolicy.line2':
+    'Si el firewall bloquea P2P, vuelve automáticamente al relay hbbr tras 2,5 segundos.',
+  'pages.webClientSettings.help.rtcIce.title': 'Función de STUN y TURN',
+  'pages.webClientSettings.help.rtcIce.line1':
+    'STUN descubre la dirección NAT pública; TURN actúa como respaldo para NAT simétrico.',
+  'pages.webClientSettings.help.rtcIce.line2':
+    'Vacío por defecto: usa STUN público integrado y respaldo automático hbbr.',
+  'pages.webClientSettings.help.rtcReq.title': 'Requisitos y control de WebRTC',
+  'pages.webClientSettings.help.rtcReq.line1':
+    'Requiere RustDesk 1.5.0+ y hbbs compatible; versiones anteriores siguen en Retransmisión controlada.',
+  'pages.webClientSettings.help.rtcReq.line2':
+    'Cuando WebRTC P2P se establece con la configuración ICE local del navegador, el flujo evita Console; el control de política global llegará en la Fase 3.',
+  'pages.webClientSettings.originMaxReached':
+    'Se pueden configurar como máximo {max} orígenes permitidos.',
+  'pages.webClientSettings.origin.tagInvalid': 'Inválido',
+  'pages.webClientSettings.probeFailed':
+    'Falló la solicitud de prueba de conectividad. Verifica la red o el servicio de Console.',
+  'pages.webClientSettings.tab.transportAria': 'Modo de transporte',
 };
