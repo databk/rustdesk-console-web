@@ -29,6 +29,10 @@ export default {
   'pages.settings.generalSection.rpName': '依赖方名称',
   'pages.settings.generalSection.rpNameExtra': '通行密钥提示中展示的友好名称。',
   'pages.settings.generalSection.rpNamePlaceholder': 'RustDesk Console',
+  'pages.settings.generalSection.passkeyTfaTotpFallback':
+    '允许 Passkey 双因素认证回退到验证器应用',
+  'pages.settings.generalSection.passkeyTfaTotpFallbackExtra':
+    '当用户同时配置了 Passkey 和验证器应用时，如果 Passkey 不可用，允许输入 6 位验证码。关闭后将强制使用 Passkey 完成双因素认证。',
   'pages.settings.generalSection.security': '安全与维护',
   'pages.settings.generalSection.jwtExpiryDays': 'JWT Token 有效期（天）',
   'pages.settings.generalSection.jwtExpiryDaysExtra':

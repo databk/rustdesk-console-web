@@ -32,6 +32,10 @@ export default {
   'pages.settings.generalSection.rpNameExtra':
     'Nome amigável exibido no prompt de passkey.',
   'pages.settings.generalSection.rpNamePlaceholder': 'RustDesk Console',
+  'pages.settings.generalSection.passkeyTfaTotpFallback':
+    'Permitir fallback para o aplicativo autenticador na 2FA com Passkey',
+  'pages.settings.generalSection.passkeyTfaTotpFallbackExtra':
+    'Quando o usuário tiver tanto uma Passkey quanto um aplicativo autenticador, permitir a entrada de um código de 6 dígitos se a verificação por Passkey não estiver disponível. Desative para exigir Passkey na 2FA.',
   'pages.settings.generalSection.security': 'Segurança e Manutenção',
   'pages.settings.generalSection.jwtExpiryDays':
     'Expiração do Token JWT (Dias)',

@@ -94,6 +94,7 @@ declare namespace API {
     tfa_type?: 'email_check' | 'tfa_check';
     secret?: string;
     passkey_options?: PublicKeyCredentialRequestOptionsJSON;
+    tfa_fallback_available?: boolean;
     user?: CurrentUser;
   };
 
@@ -972,6 +973,7 @@ declare namespace API {
     webauthn: {
       enabled: boolean;
       rpName: string;
+      passkeyTfaTotpFallback: boolean;
     };
   };
 

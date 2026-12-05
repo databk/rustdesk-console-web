@@ -34,6 +34,10 @@ export default {
   'pages.settings.generalSection.rpNameExtra':
     'Понятное пользователю название, отображаемое в запросе на использование passkey.',
   'pages.settings.generalSection.rpNamePlaceholder': 'RustDesk Console',
+  'pages.settings.generalSection.passkeyTfaTotpFallback':
+    'Разрешить резервную проверку через приложение-аутентификатор для 2FA с Passkey',
+  'pages.settings.generalSection.passkeyTfaTotpFallbackExtra':
+    'Если у пользователя настроены и Passkey, и приложение-аутентификатор, разрешить ввод 6-значного кода, когда проверка Passkey недоступна. Отключите, чтобы требовать Passkey для 2FA.',
   'pages.settings.generalSection.security': 'Безопасность и обслуживание',
   'pages.settings.generalSection.jwtExpiryDays':
     'Срок действия JWT-токена (дни)',

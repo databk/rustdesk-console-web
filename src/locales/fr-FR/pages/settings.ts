@@ -32,6 +32,10 @@ export default {
   'pages.settings.generalSection.rpNameExtra':
     "Nom lisible affiché lors de l'invite Passkey.",
   'pages.settings.generalSection.rpNamePlaceholder': 'RustDesk Console',
+  'pages.settings.generalSection.passkeyTfaTotpFallback':
+    "Autoriser le repli vers l'application d'authentification pour la 2FA Passkey",
+  'pages.settings.generalSection.passkeyTfaTotpFallbackExtra':
+    "Lorsqu'un utilisateur possède à la fois une Passkey et une application d'authentification, lui permettre de saisir un code à 6 chiffres si la vérification Passkey est indisponible. Désactivez cette option pour exiger une Passkey pour la 2FA.",
   'pages.settings.generalSection.security': 'Sécurité et maintenance',
   'pages.settings.generalSection.jwtExpiryDays':
     'Expiration du jeton JWT (jours)',

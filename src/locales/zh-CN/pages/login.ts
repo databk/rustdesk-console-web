@@ -53,6 +53,9 @@ export default {
   'pages.login.passkey.verify': '使用 Passkey 验证',
   'pages.login.passkey.cancelled': 'Passkey 验证已取消',
   'pages.login.passkey.failed': 'Passkey 验证失败',
+  'pages.login.passkey.fallback': '改用身份验证器验证码',
+  'pages.login.passkey.unsupported':
+    '当前浏览器不支持 Passkey，请使用支持的浏览器或选择其他验证方式。',
   'pages.login.passkeyCheck.title': 'Passkey 验证',
   'pages.login.passkeyCheck.description': '请使用您的 Passkey 完成登录',
 };

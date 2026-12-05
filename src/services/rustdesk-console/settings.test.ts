@@ -32,7 +32,11 @@ test('uses the admin general-settings API contract', async () => {
     auditRetentionDays: 0,
     deviceCloneIsolation: false,
     site: { frontendUrl: 'https://console.example.com', backendUrl: '' },
-    webauthn: { enabled: true, rpName: 'RustDesk Console' },
+    webauthn: {
+      enabled: true,
+      rpName: 'RustDesk Console',
+      passkeyTfaTotpFallback: true,
+    },
   };
 
   await getGeneralSettings(options);

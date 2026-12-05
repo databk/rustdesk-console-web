@@ -60,6 +60,9 @@ export default {
   'pages.login.passkey.verify': 'Verify with Passkey',
   'pages.login.passkey.cancelled': 'Passkey verification was cancelled',
   'pages.login.passkey.failed': 'Passkey verification failed',
+  'pages.login.passkey.fallback': 'Use authenticator app code instead',
+  'pages.login.passkey.unsupported':
+    'This browser does not support Passkey. Please use a supported browser or choose another verification method.',
   'pages.login.passkeyCheck.title': 'Passkey Verification',
   'pages.login.passkeyCheck.description':
     'Use your Passkey to complete sign-in',

@@ -24,7 +24,11 @@ test('maps general settings to frontend settings', () => {
       frontendUrl: 'https://a.example.com',
       backendUrl: 'https://b.example.com',
     },
-    webauthn: { enabled: true, rpName: 'RustDesk Console' },
+    webauthn: {
+      enabled: true,
+      rpName: 'RustDesk Console',
+      passkeyTfaTotpFallback: true,
+    },
   };
   expect(toFrontendSettings(general)).toEqual({
     watermarkEnabled: true,

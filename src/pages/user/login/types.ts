@@ -9,4 +9,5 @@ export type VerifySession = {
   secret: string;
   emailHint?: string;
   passkeyOptions?: API.PublicKeyCredentialRequestOptionsJSON;
+  tfaFallbackAvailable?: boolean;
 };

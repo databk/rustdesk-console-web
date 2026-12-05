@@ -29,11 +29,11 @@ import {
   getGeneralSettings,
   updateGeneralSettings,
 } from '@/services/rustdesk-console/settings';
-import { isWebAuthnSupported } from '@/utils/webauthn';
 import {
   DEFAULT_GENERAL_SETTINGS,
   toFrontendSettings,
 } from '@/utils/generalSettings';
+import { isWebAuthnSupported } from '@/utils/webauthn';
 
 const { Title } = Typography;
 
@@ -304,6 +304,24 @@ const GeneralSettings: React.FC = () => {
             defaultMessage: 'RustDesk Console',
           })}
         />
+      </Form.Item>
+      <Form.Item
+        name={['webauthn', 'passkeyTfaTotpFallback']}
+        label={
+          <FormattedMessage
+            id="pages.settings.generalSection.passkeyTfaTotpFallback"
+            defaultMessage="Allow authenticator app fallback for Passkey 2FA"
+          />
+        }
+        valuePropName="checked"
+        extra={
+          <FormattedMessage
+            id="pages.settings.generalSection.passkeyTfaTotpFallbackExtra"
+            defaultMessage="When a user has both a Passkey and an authenticator app, allow them to enter a 6-digit code if Passkey verification is unavailable. Disable this to require Passkey for 2FA."
+          />
+        }
+      >
+        <Switch disabled={!webauthnEnabled} />
       </Form.Item>
     </Card>
   );

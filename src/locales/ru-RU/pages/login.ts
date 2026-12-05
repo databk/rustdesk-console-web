@@ -60,6 +60,9 @@ export default {
   'pages.login.passkey.verify': 'Подтвердить с Passkey',
   'pages.login.passkey.cancelled': 'Подтверждение Passkey отменено',
   'pages.login.passkey.failed': 'Ошибка подтверждения Passkey',
+  'pages.login.passkey.fallback': 'Использовать код приложения-аутентификатора',
+  'pages.login.passkey.unsupported':
+    'Этот браузер не поддерживает Passkey. Используйте поддерживаемый браузер или выберите другой способ проверки.',
   'pages.login.passkeyCheck.title': 'Подтверждение Passkey',
   'pages.login.passkeyCheck.description':
     'Используйте Passkey для завершения входа',

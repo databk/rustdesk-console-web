@@ -30,8 +30,8 @@ import {
   serializeAuthenticationResponse,
 } from '@/utils/webauthn';
 import Settings from '../../../../config/defaultSettings';
-import Lang from './components/Lang';
 import ForgotPasswordModal from './components/ForgotPasswordModal';
+import Lang from './components/Lang';
 import LoginMessage from './components/LoginMessage';
 import OidcLogin from './components/OidcLogin';
 import PasskeyVerifyStep from './components/PasskeyVerifyStep';
@@ -234,6 +234,11 @@ const Login: React.FC = () => {
     intl,
   ]);
 
+  const handlePasskeyFallback = useCallback(() => {
+    setLoginError('');
+    setAuthStep('tfa_check');
+  }, []);
+
   const handlePasskeyLogin = useCallback(async () => {
     setLoginError('');
     setSubmitting(true);
@@ -277,6 +282,26 @@ const Login: React.FC = () => {
           return;
         }
 
+        // A combined response carries Passkey options plus a TOTP fallback.
+        // Check this before `email_check`, otherwise the fallback metadata is lost.
+        if (msg.passkey_options) {
+          const tfaFallbackAvailable = msg.tfa_fallback_available === true;
+          setVerifySession({
+            username: values.username?.trim() || '',
+            secret: msg.secret || '',
+            passkeyOptions: msg.passkey_options,
+            tfaFallbackAvailable,
+          });
+          // Browsers without WebAuthn cannot use the Passkey path. Go straight
+          // to the TOTP step when the server offers it.
+          setAuthStep(
+            !passkeySupported && tfaFallbackAvailable
+              ? 'tfa_check'
+              : 'passkey_check',
+          );
+          return;
+        }
+
         if (msg.type === 'email_check') {
           const actualType = msg.tfa_type || 'email_check';
           setVerifySession({
@@ -311,6 +336,7 @@ const Login: React.FC = () => {
             username: values.username?.trim() || '',
             secret: msg.secret || '',
             passkeyOptions: msg.passkey_options,
+            tfaFallbackAvailable: msg.tfa_fallback_available === true,
           });
           setAuthStep('passkey_check');
           return;
@@ -332,7 +358,14 @@ const Login: React.FC = () => {
         setSubmitting(false);
       }
     },
-    [rememberMe, intl, message, handleLoginSuccess, handleLoginError],
+    [
+      rememberMe,
+      intl,
+      message,
+      passkeySupported,
+      handleLoginSuccess,
+      handleLoginError,
+    ],
   );
 
   const handleVerifySubmit = useCallback(
@@ -650,7 +683,9 @@ const Login: React.FC = () => {
             <PasskeyVerifyStep
               error={loginError}
               submitting={submitting}
+              canFallback={verifySession?.tfaFallbackAvailable === true}
               onVerify={handlePasskeyVerify}
+              onFallback={handlePasskeyFallback}
               onBack={handleBackToAccount}
             />
           )}

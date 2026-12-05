@@ -34,6 +34,10 @@ export default {
   'pages.settings.generalSection.rpNameExtra':
     'Nombre descriptivo que se muestra en la solicitud de la llave de acceso.',
   'pages.settings.generalSection.rpNamePlaceholder': 'RustDesk Console',
+  'pages.settings.generalSection.passkeyTfaTotpFallback':
+    'Permitir el uso de la aplicación de autenticación como alternativa para la 2FA con Passkey',
+  'pages.settings.generalSection.passkeyTfaTotpFallbackExtra':
+    'Cuando un usuario tenga tanto una llave de acceso como una aplicación de autenticación, permitirle introducir un código de 6 dígitos si la verificación con llave de acceso no está disponible. Desactiva esta opción para exigir la llave de acceso en la 2FA.',
   'pages.settings.generalSection.security': 'Seguridad y mantenimiento',
   'pages.settings.generalSection.jwtExpiryDays':
     'Caducidad del token JWT (días)',

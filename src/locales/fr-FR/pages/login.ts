@@ -63,6 +63,10 @@ export default {
   'pages.login.passkey.cancelled':
     'La vérification de la Passkey a été annulée',
   'pages.login.passkey.failed': 'La vérification de la Passkey a échoué',
+  'pages.login.passkey.fallback':
+    "Utiliser plutôt le code de l'application d'authentification",
+  'pages.login.passkey.unsupported':
+    'Ce navigateur ne prend pas en charge les Passkeys. Utilisez un navigateur compatible ou choisissez une autre méthode de vérification.',
   'pages.login.passkeyCheck.title': 'Vérification par Passkey',
   'pages.login.passkeyCheck.description':
     'Utilisez votre Passkey pour finaliser la connexion',
