@@ -61,10 +61,14 @@ export default {
   'pages.login.passkey.verify': 'Verificar com Passkey',
   'pages.login.passkey.cancelled': 'Verificação de Passkey cancelada',
   'pages.login.passkey.failed': 'Falha na verificação de Passkey',
-  'pages.login.passkey.fallback': 'Usar o código do aplicativo autenticador',
   'pages.login.passkey.unsupported':
     'Este navegador não oferece suporte a Passkey. Use um navegador compatível ou escolha outro método de verificação.',
   'pages.login.passkeyCheck.title': 'Verificação de Passkey',
   'pages.login.passkeyCheck.description':
     'Use seu Passkey para concluir o login',
+  'pages.login.tfa.useAnother': 'Usar outro método',
+  'pages.login.tfa.passkey': 'Usar um Passkey',
+  'pages.login.tfa.totp': 'Usar um aplicativo autenticador',
+  'pages.login.tfa.email': 'Enviar um código por e-mail',
+  'pages.login.tfa.switchFailed': 'Falha ao trocar o método de verificação',
 };

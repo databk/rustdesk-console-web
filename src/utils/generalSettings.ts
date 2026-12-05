@@ -11,7 +11,6 @@ export const DEFAULT_GENERAL_SETTINGS: API.GeneralSettings = {
   webauthn: {
     enabled: false,
     rpName: 'RustDesk Console',
-    passkeyTfaTotpFallback: true,
   },
 };
 

@@ -63,11 +63,15 @@ export default {
   'pages.login.passkey.cancelled':
     'Se ha cancelado la verificación con la llave de acceso',
   'pages.login.passkey.failed': 'No se pudo verificar la llave de acceso',
-  'pages.login.passkey.fallback':
-    'Usar el código de la aplicación de autenticación',
   'pages.login.passkey.unsupported':
     'Este navegador no admite llaves de acceso. Utiliza un navegador compatible o elige otro método de verificación.',
   'pages.login.passkeyCheck.title': 'Verificación con llave de acceso',
   'pages.login.passkeyCheck.description':
     'Usa tu llave de acceso para completar el inicio de sesión',
+  'pages.login.tfa.useAnother': 'Usar otro método',
+  'pages.login.tfa.passkey': 'Usar una llave de acceso',
+  'pages.login.tfa.totp': 'Usar una aplicación de autenticación',
+  'pages.login.tfa.email': 'Enviar un código por correo',
+  'pages.login.tfa.switchFailed':
+    'No se pudo cambiar el método de verificación',
 };

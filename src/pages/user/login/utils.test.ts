@@ -1,5 +1,5 @@
 import { expect, test } from '@jest/globals';
-import { resolvePostLoginPath } from './utils';
+import { buildTfaState, resolvePostLoginPath } from './utils';
 
 const state = (
   permissions: string[] = [],
@@ -102,3 +102,71 @@ test.each([
     );
   },
 );
+
+test('builds the TOTP step from an email_check response', () => {
+  expect(
+    buildTfaState(
+      {
+        type: 'email_check',
+        tfa_type: 'tfa_check',
+        secret: 'session',
+        user: { email: 'alice@example.com' },
+      },
+      'alice',
+    ),
+  ).toEqual({
+    step: 'tfa_check',
+    session: {
+      username: 'alice',
+      secret: 'session',
+      emailHint: 'alice@example.com',
+      passkeyOptions: undefined,
+      tfaMethods: ['totp'],
+    },
+  });
+});
+
+test('builds the Passkey step and keeps the server method order', () => {
+  const options = {
+    challenge: 'challenge',
+  } as API.PublicKeyCredentialRequestOptionsJSON;
+  expect(
+    buildTfaState(
+      {
+        type: 'passkey_check',
+        secret: 'session',
+        passkey_options: options,
+        tfa_methods: ['passkey', 'totp', 'email'],
+      },
+      'alice',
+    ),
+  ).toMatchObject({
+    step: 'passkey_check',
+    session: {
+      passkeyOptions: options,
+      tfaMethods: ['passkey', 'totp', 'email'],
+    },
+  });
+});
+
+test('builds the email step from an email_check response', () => {
+  expect(
+    buildTfaState(
+      {
+        type: 'email_check',
+        tfa_type: 'email_check',
+        secret: 'session',
+      },
+      'alice',
+    ),
+  ).toMatchObject({
+    step: 'email_check',
+    session: { tfaMethods: ['email'] },
+  });
+});
+
+test('returns null for a completed login response', () => {
+  expect(
+    buildTfaState({ type: 'access_token', access_token: 'token' }, 'alice'),
+  ).toBeNull();
+});

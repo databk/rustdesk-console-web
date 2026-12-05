@@ -1,30 +1,26 @@
-import {
-  ArrowLeftOutlined,
-  KeyOutlined,
-  SafetyCertificateOutlined,
-} from '@ant-design/icons';
+import { ArrowLeftOutlined, KeyOutlined } from '@ant-design/icons';
 import { useIntl } from '@umijs/max';
 import { Button, Typography } from 'antd';
 import React, { useEffect, useRef } from 'react';
 import { isWebAuthnSupported } from '@/utils/webauthn';
 import { useStyles } from '../styles';
+import type { TfaAlternative } from '../types';
 import LoginMessage from './LoginMessage';
+import TfaAlternatives from './TfaAlternatives';
 
 interface PasskeyVerifyStepProps {
   error: string;
   submitting: boolean;
-  canFallback: boolean;
+  alternatives?: TfaAlternative[];
   onVerify: () => void;
-  onFallback: () => void;
   onBack: () => void;
 }
 
 const PasskeyVerifyStep: React.FC<PasskeyVerifyStepProps> = ({
   error,
   submitting,
-  canFallback,
+  alternatives,
   onVerify,
-  onFallback,
   onBack,
 }) => {
   const { styles } = useStyles();
@@ -83,20 +79,10 @@ const PasskeyVerifyStep: React.FC<PasskeyVerifyStepProps> = ({
         })}
       </Button>
 
-      {canFallback && (
-        <Button
-          size="large"
-          block
-          style={{ marginTop: 12 }}
-          icon={<SafetyCertificateOutlined />}
-          onClick={onFallback}
-        >
-          {intl.formatMessage({
-            id: 'pages.login.passkey.fallback',
-            defaultMessage: 'Use authenticator app code instead',
-          })}
-        </Button>
-      )}
+      <TfaAlternatives
+        alternatives={alternatives ?? []}
+        disabled={submitting}
+      />
 
       <Button
         size="large"

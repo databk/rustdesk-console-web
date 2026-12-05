@@ -90,6 +90,21 @@ export default {
   'pages.user.center.security.passkey.tfaDisabled': 'Passkey TFA disabled',
   'pages.user.center.security.passkey.tfaToggleFailed':
     'Failed to toggle Passkey TFA',
+  'pages.user.center.security.tfaPreference.title': 'Two-factor preference',
+  'pages.user.center.security.tfaPreference.description':
+    'Choose the order in which verification methods are offered at login. The first available method is used by the RustDesk client, which cannot switch methods.',
+  'pages.user.center.security.tfaPreference.noMethods':
+    'Enable at least one two-factor method to set a preference.',
+  'pages.user.center.security.tfaPreference.passkey': 'Passkey',
+  'pages.user.center.security.tfaPreference.totp': 'Authenticator app',
+  'pages.user.center.security.tfaPreference.email': 'Email code',
+  'pages.user.center.security.tfaPreference.moveUp': 'Move up',
+  'pages.user.center.security.tfaPreference.moveDown': 'Move down',
+  'pages.user.center.security.tfaPreference.save': 'Save preference',
+  'pages.user.center.security.tfaPreference.saved':
+    'Two-factor preference saved',
+  'pages.user.center.security.tfaPreference.saveFailed':
+    'Failed to save two-factor preference',
   'pages.user.center.security.sessions.title': 'Login Sessions',
   'pages.user.center.security.sessions.device': 'Device',
   'pages.user.center.security.sessions.type': 'Type',

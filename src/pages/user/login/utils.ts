@@ -1,5 +1,6 @@
 import Bowser from 'bowser';
 import createAccess from '@/access';
+import type { VerifySession } from './types';
 
 type AccessState = Parameters<typeof createAccess>[0];
 type AccessCapabilities = ReturnType<typeof createAccess>;
@@ -128,4 +129,67 @@ export function parseOidcOptions(res: string[]): API.OidcLoginInfo[] {
     }
   }
   return ops;
+}
+
+export type TfaStep = 'email_check' | 'tfa_check' | 'passkey_check';
+
+export interface TfaState {
+  step: TfaStep;
+  session: VerifySession;
+}
+
+/**
+ * Build the verification step and session state from a login response.
+ * Returns null when the response is not a second-factor challenge.
+ *
+ * `tfa_methods` is the authoritative order from the server. Older servers do
+ * not send it, so infer what we can from the legacy response shape.
+ */
+export function buildTfaState(
+  msg: API.LoginResponse,
+  username: string,
+): TfaState | null {
+  let step: TfaStep;
+  if (msg.passkey_options) {
+    step = 'passkey_check';
+  } else if (msg.tfa_type === 'tfa_check' || msg.type === 'tfa_check') {
+    step = 'tfa_check';
+  } else if (msg.tfa_type === 'email_check' || msg.type === 'email_check') {
+    step = 'email_check';
+  } else if (msg.type === 'passkey_check') {
+    step = 'passkey_check';
+  } else {
+    return null;
+  }
+
+  let methods: API.TfaMethod[] = [];
+  if (msg.tfa_methods?.length) {
+    methods = [...new Set(msg.tfa_methods)];
+  } else {
+    const inferred = new Set<API.TfaMethod>();
+    if (msg.passkey_options || msg.type === 'passkey_check') {
+      inferred.add('passkey');
+    }
+    if (msg.tfa_type === 'tfa_check' || msg.type === 'tfa_check') {
+      inferred.add('totp');
+    }
+    if (
+      msg.tfa_type === 'email_check' ||
+      (msg.type === 'email_check' && !msg.tfa_type)
+    ) {
+      inferred.add('email');
+    }
+    methods = [...inferred];
+  }
+
+  return {
+    step,
+    session: {
+      username,
+      secret: msg.secret || '',
+      emailHint: msg.user?.email ?? undefined,
+      passkeyOptions: msg.passkey_options,
+      tfaMethods: methods,
+    },
+  };
 }

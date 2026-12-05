@@ -32,10 +32,6 @@ export default {
   'pages.settings.generalSection.rpNameExtra':
     'Human-friendly name shown in the passkey prompt.',
   'pages.settings.generalSection.rpNamePlaceholder': 'RustDesk Console',
-  'pages.settings.generalSection.passkeyTfaTotpFallback':
-    'Allow authenticator app fallback for Passkey 2FA',
-  'pages.settings.generalSection.passkeyTfaTotpFallbackExtra':
-    'When a user has both a Passkey and an authenticator app, allow them to enter a 6-digit code if Passkey verification is unavailable. Disable this to require Passkey for 2FA.',
   'pages.settings.generalSection.security': 'Security & Maintenance',
   'pages.settings.generalSection.jwtExpiryDays': 'JWT Token Expiry (Days)',
   'pages.settings.generalSection.jwtExpiryDaysExtra':

@@ -43,6 +43,13 @@ export async function disable2FA(body: API.Disable2FAParams) {
   });
 }
 
+export async function updateTfaPreference(body: API.UpdateTfaPreferenceParams) {
+  return request<{ message: string }>('/api/2fa/preference', {
+    method: 'POST',
+    data: body,
+  });
+}
+
 export async function changePassword(body: API.ChangePasswordParams) {
   return request('/api/users/me/password', {
     method: 'PATCH',

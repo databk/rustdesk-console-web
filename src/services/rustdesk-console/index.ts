@@ -1,4 +1,4 @@
-export { login, logout, currentUser } from './auth';
+export { login, logout, currentUser, selectTfaMethod } from './auth';
 export { getPermissionList, getMyPermissions } from './permission';
 export {
   getUserRoles,
@@ -13,6 +13,7 @@ export {
   verify2FA,
   disable2FA,
   changePassword,
+  updateTfaPreference,
 } from './account';
 export {
   getDeviceList,

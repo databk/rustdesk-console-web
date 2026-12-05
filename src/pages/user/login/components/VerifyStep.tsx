@@ -3,7 +3,9 @@ import { useIntl } from '@umijs/max';
 import { Button, Input, Typography } from 'antd';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import LoginMessage from './LoginMessage';
+import TfaAlternatives from './TfaAlternatives';
 import { useStyles } from '../styles';
+import type { TfaAlternative } from '../types';
 
 interface VerifyStepProps {
   icon: React.ReactNode;
@@ -12,6 +14,7 @@ interface VerifyStepProps {
   resetKey: string;
   error: string;
   submitting: boolean;
+  alternatives?: TfaAlternative[];
   onSubmit: (code: string) => void;
   onBack: () => void;
 }
@@ -23,6 +26,7 @@ const VerifyStep: React.FC<VerifyStepProps> = ({
   resetKey,
   error,
   submitting,
+  alternatives,
   onSubmit,
   onBack,
 }) => {
@@ -97,6 +101,11 @@ const VerifyStep: React.FC<VerifyStepProps> = ({
           defaultMessage: 'Verify',
         })}
       </Button>
+
+      <TfaAlternatives
+        alternatives={alternatives ?? []}
+        disabled={submitting}
+      />
 
       <Button
         size="large"

@@ -17,7 +17,11 @@ import { App, Button, Checkbox, Divider, Form } from 'antd';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Footer } from '@/components';
-import { getLoginOptions, login } from '@/services/rustdesk-console/auth';
+import {
+  getLoginOptions,
+  login,
+  selectTfaMethod,
+} from '@/services/rustdesk-console/auth';
 import {
   passkeyAuthBegin,
   passkeyAuthVerify,
@@ -37,8 +41,14 @@ import OidcLogin from './components/OidcLogin';
 import PasskeyVerifyStep from './components/PasskeyVerifyStep';
 import VerifyStep from './components/VerifyStep';
 import { useStyles } from './styles';
-import type { AuthStep, VerifySession } from './types';
-import { getDeviceInfo, parseOidcOptions, resolvePostLoginPath } from './utils';
+import type { AuthStep, TfaAlternative, VerifySession } from './types';
+import {
+  buildTfaState,
+  getDeviceInfo,
+  parseOidcOptions,
+  resolvePostLoginPath,
+  type TfaState,
+} from './utils';
 
 const Login: React.FC = () => {
   const [authStep, setAuthStep] = useState<AuthStep>('account');
@@ -178,6 +188,22 @@ const Login: React.FC = () => {
     [intl],
   );
 
+  const enterTfaState = useCallback(
+    (state: TfaState) => {
+      setVerifySession(state.session);
+      setAuthStep(state.step);
+      if (state.step === 'email_check') {
+        message.info(
+          intl.formatMessage({
+            id: 'pages.login.emailCheck.sent',
+            defaultMessage: 'A verification code has been sent to your email',
+          }),
+        );
+      }
+    },
+    [intl, message],
+  );
+
   const completePasskeyAuth = useCallback(
     async (
       secret: string,
@@ -234,10 +260,47 @@ const Login: React.FC = () => {
     intl,
   ]);
 
-  const handlePasskeyFallback = useCallback(() => {
-    setLoginError('');
-    setAuthStep('tfa_check');
-  }, []);
+  const handleSelectTfaMethod = useCallback(
+    async (method: API.TfaMethod, source?: VerifySession): Promise<boolean> => {
+      const session = source ?? verifySession;
+      if (!session?.secret) return false;
+      setLoginError('');
+      setSubmitting(true);
+      try {
+        const msg = await selectTfaMethod({
+          secret: session.secret,
+          method,
+          deviceInfo: getDeviceInfo(),
+        });
+        if (msg.type === 'access_token' && msg.access_token) {
+          await handleLoginSuccess(msg.access_token, msg.user);
+          return true;
+        }
+        const state = buildTfaState(msg, session.username);
+        if (state) {
+          enterTfaState(state);
+          return true;
+        }
+        setLoginError(
+          intl.formatMessage({
+            id: 'pages.login.tfa.switchFailed',
+            defaultMessage: 'Failed to switch verification method',
+          }),
+        );
+        return false;
+      } catch (error: unknown) {
+        handleLoginError(
+          error,
+          'pages.login.tfa.switchFailed',
+          'Failed to switch verification method',
+        );
+        return false;
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [verifySession, enterTfaState, handleLoginSuccess, handleLoginError, intl],
+  );
 
   const handlePasskeyLogin = useCallback(async () => {
     setLoginError('');
@@ -282,63 +345,22 @@ const Login: React.FC = () => {
           return;
         }
 
-        // A combined response carries Passkey options plus a TOTP fallback.
-        // Check this before `email_check`, otherwise the fallback metadata is lost.
-        if (msg.passkey_options) {
-          const tfaFallbackAvailable = msg.tfa_fallback_available === true;
-          setVerifySession({
-            username: values.username?.trim() || '',
-            secret: msg.secret || '',
-            passkeyOptions: msg.passkey_options,
-            tfaFallbackAvailable,
-          });
-          // Browsers without WebAuthn cannot use the Passkey path. Go straight
-          // to the TOTP step when the server offers it.
-          setAuthStep(
-            !passkeySupported && tfaFallbackAvailable
-              ? 'tfa_check'
-              : 'passkey_check',
-          );
-          return;
-        }
-
-        if (msg.type === 'email_check') {
-          const actualType = msg.tfa_type || 'email_check';
-          setVerifySession({
-            username: values.username?.trim() || '',
-            secret: msg.secret || '',
-            emailHint: msg.user?.email ?? undefined,
-          });
-          setAuthStep(actualType);
-          if (actualType === 'email_check') {
-            message.info(
-              intl.formatMessage({
-                id: 'pages.login.emailCheck.sent',
-                defaultMessage:
-                  'A verification code has been sent to your email',
-              }),
+        const state = buildTfaState(msg, values.username?.trim() || '');
+        if (state) {
+          // Browsers without WebAuthn cannot use the Passkey path. Switch to
+          // the next method the server offered instead of showing a dead end.
+          if (state.step === 'passkey_check' && !passkeySupported) {
+            const fallback = state.session.tfaMethods?.find(
+              (method) => method !== 'passkey',
             );
+            if (
+              fallback &&
+              (await handleSelectTfaMethod(fallback, state.session))
+            ) {
+              return;
+            }
           }
-          return;
-        }
-
-        if (msg.type === 'tfa_check') {
-          setVerifySession({
-            username: values.username?.trim() || '',
-            secret: msg.secret || '',
-          });
-          setAuthStep('tfa_check');
-          return;
-        }
-
-        if (msg.type === 'passkey_check') {
-          setVerifySession({
-            username: values.username?.trim() || '',
-            secret: msg.secret || '',
-            passkeyOptions: msg.passkey_options,
-            tfaFallbackAvailable: msg.tfa_fallback_available === true,
-          });
-          setAuthStep('passkey_check');
+          enterTfaState(state);
           return;
         }
 
@@ -363,6 +385,8 @@ const Login: React.FC = () => {
       intl,
       message,
       passkeySupported,
+      handleSelectTfaMethod,
+      enterTfaState,
       handleLoginSuccess,
       handleLoginError,
     ],
@@ -397,35 +421,9 @@ const Login: React.FC = () => {
           return;
         }
 
-        if (msg.type === 'tfa_check') {
-          setVerifySession((prev) =>
-            prev ? { ...prev, secret: msg.secret || '' } : null,
-          );
-          setAuthStep('tfa_check');
-          return;
-        }
-
-        if (msg.type === 'email_check') {
-          const actualType = msg.tfa_type || 'email_check';
-          setVerifySession((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  secret: msg.secret || '',
-                  emailHint: msg.user?.email ?? undefined,
-                }
-              : null,
-          );
-          setAuthStep(actualType);
-          if (actualType === 'email_check') {
-            message.info(
-              intl.formatMessage({
-                id: 'pages.login.emailCheck.sent',
-                defaultMessage:
-                  'A verification code has been sent to your email',
-              }),
-            );
-          }
+        const state = buildTfaState(msg, verifySession.username);
+        if (state) {
+          enterTfaState(state);
           return;
         }
 
@@ -451,6 +449,7 @@ const Login: React.FC = () => {
       rememberMe,
       intl,
       message,
+      enterTfaState,
       handleLoginSuccess,
       handleLoginError,
     ],
@@ -500,6 +499,47 @@ const Login: React.FC = () => {
     }
     return '';
   }, [authStep, verifySession, intl]);
+
+  const tfaAlternatives = useMemo<TfaAlternative[]>(() => {
+    const methods = verifySession?.tfaMethods ?? [];
+    const active: API.TfaMethod | null =
+      authStep === 'passkey_check'
+        ? 'passkey'
+        : authStep === 'tfa_check'
+          ? 'totp'
+          : authStep === 'email_check'
+            ? 'email'
+            : null;
+    const labels: Record<
+      API.TfaMethod,
+      { id: string; defaultMessage: string }
+    > = {
+      passkey: {
+        id: 'pages.login.tfa.passkey',
+        defaultMessage: 'Use a passkey instead',
+      },
+      totp: {
+        id: 'pages.login.tfa.totp',
+        defaultMessage: 'Use an authenticator app instead',
+      },
+      email: {
+        id: 'pages.login.tfa.email',
+        defaultMessage: 'Email me a code instead',
+      },
+    };
+    return methods
+      .filter(
+        (method) =>
+          method !== active && (method !== 'passkey' || passkeySupported),
+      )
+      .map((method) => ({
+        method,
+        label: intl.formatMessage(labels[method]),
+        onClick: () => {
+          void handleSelectTfaMethod(method);
+        },
+      }));
+  }, [authStep, verifySession, passkeySupported, intl, handleSelectTfaMethod]);
 
   return (
     <div className={styles.container}>
@@ -661,6 +701,7 @@ const Login: React.FC = () => {
               resetKey="email"
               error={loginError}
               submitting={submitting}
+              alternatives={tfaAlternatives}
               onSubmit={handleVerifySubmit}
               onBack={handleBackToAccount}
             />
@@ -674,6 +715,7 @@ const Login: React.FC = () => {
               resetKey="tfa"
               error={loginError}
               submitting={submitting}
+              alternatives={tfaAlternatives}
               onSubmit={handleVerifySubmit}
               onBack={handleBackToAccount}
             />
@@ -683,9 +725,8 @@ const Login: React.FC = () => {
             <PasskeyVerifyStep
               error={loginError}
               submitting={submitting}
-              canFallback={verifySession?.tfaFallbackAvailable === true}
+              alternatives={tfaAlternatives}
               onVerify={handlePasskeyVerify}
-              onFallback={handlePasskeyFallback}
               onBack={handleBackToAccount}
             />
           )}

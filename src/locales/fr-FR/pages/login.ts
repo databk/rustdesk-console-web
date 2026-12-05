@@ -63,13 +63,17 @@ export default {
   'pages.login.passkey.cancelled':
     'La vérification de la Passkey a été annulée',
   'pages.login.passkey.failed': 'La vérification de la Passkey a échoué',
-  'pages.login.passkey.fallback':
-    "Utiliser plutôt le code de l'application d'authentification",
   'pages.login.passkey.unsupported':
     'Ce navigateur ne prend pas en charge les Passkeys. Utilisez un navigateur compatible ou choisissez une autre méthode de vérification.',
   'pages.login.passkeyCheck.title': 'Vérification par Passkey',
   'pages.login.passkeyCheck.description':
     'Utilisez votre Passkey pour finaliser la connexion',
+  'pages.login.tfa.useAnother': 'Utiliser une autre méthode',
+  'pages.login.tfa.passkey': 'Utiliser une Passkey',
+  'pages.login.tfa.totp': "Utiliser une application d'authentification",
+  'pages.login.tfa.email': 'Recevoir un code par e-mail',
+  'pages.login.tfa.switchFailed':
+    'Impossible de changer de méthode de vérification',
   'pages.login.permissionsLoadFailed':
     "Les autorisations n'ont pas pu être chargées. Ouverture du carnet d'adresses personnel ; rafraîchir pour réessayer.",
   'pages.login.permissionsRetry': 'Réessayer',

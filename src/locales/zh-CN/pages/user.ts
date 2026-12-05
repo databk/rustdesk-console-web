@@ -78,6 +78,20 @@ export default {
   'pages.user.center.security.passkey.tfaDisabled': '已禁用 Passkey 双因素认证',
   'pages.user.center.security.passkey.tfaToggleFailed':
     '切换 Passkey 双因素认证失败',
+  'pages.user.center.security.tfaPreference.title': '双因素认证偏好',
+  'pages.user.center.security.tfaPreference.description':
+    '设置登录时验证方式的展示顺序。RustDesk 客户端无法切换验证方式，将使用第一个可用的方式。',
+  'pages.user.center.security.tfaPreference.noMethods':
+    '请至少启用一种双因素认证方式后再设置偏好。',
+  'pages.user.center.security.tfaPreference.passkey': 'Passkey',
+  'pages.user.center.security.tfaPreference.totp': '身份验证器',
+  'pages.user.center.security.tfaPreference.email': '邮箱验证码',
+  'pages.user.center.security.tfaPreference.moveUp': '上移',
+  'pages.user.center.security.tfaPreference.moveDown': '下移',
+  'pages.user.center.security.tfaPreference.save': '保存偏好',
+  'pages.user.center.security.tfaPreference.saved': '双因素认证偏好已保存',
+  'pages.user.center.security.tfaPreference.saveFailed':
+    '保存双因素认证偏好失败',
   'pages.user.center.security.sessions.title': '登录会话',
   'pages.user.center.security.sessions.device': '设备',
   'pages.user.center.security.sessions.type': '类型',

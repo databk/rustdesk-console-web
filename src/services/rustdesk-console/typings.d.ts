@@ -22,6 +22,8 @@ declare namespace API {
 
   // ── Auth ────────────────────────────────────────────────────────
 
+  type TfaMethod = 'passkey' | 'totp' | 'email';
+
   type CurrentUser = {
     guid?: string;
     name?: string;
@@ -37,7 +39,12 @@ declare namespace API {
     info?: {
       email_verification?: boolean;
       email_alarm_notification?: boolean;
-      other?: Record<string, unknown>;
+      other?: {
+        passkey_tfa_enabled?: boolean;
+        tfa_enforce?: boolean;
+        tfa_order?: TfaMethod[];
+        [key: string]: unknown;
+      };
     };
   };
 
@@ -94,8 +101,19 @@ declare namespace API {
     tfa_type?: 'email_check' | 'tfa_check';
     secret?: string;
     passkey_options?: PublicKeyCredentialRequestOptionsJSON;
-    tfa_fallback_available?: boolean;
+    /** Available second factors in the user's preferred order (browsers only) */
+    tfa_methods?: TfaMethod[];
     user?: CurrentUser;
+  };
+
+  type SelectTfaParams = {
+    secret: string;
+    method: TfaMethod;
+    deviceInfo?: DeviceInfo;
+  };
+
+  type UpdateTfaPreferenceParams = {
+    order: TfaMethod[];
   };
 
   type ResetTokenInfo = {
@@ -973,7 +991,6 @@ declare namespace API {
     webauthn: {
       enabled: boolean;
       rpName: string;
-      passkeyTfaTotpFallback: boolean;
     };
   };
 
