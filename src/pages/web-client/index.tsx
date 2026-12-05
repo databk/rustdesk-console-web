@@ -1123,8 +1123,12 @@ export default function WebClientPage() {
         grant: authorized,
         origin: window.location.origin,
         profile: {
-          idServerUrl: configuration.idServerUrl,
-          relayServerUrl: configuration.relayServerUrl,
+          ...(configuration.idServerUrl
+            ? { idServerUrl: configuration.idServerUrl }
+            : {}),
+          ...(configuration.relayServerUrl
+            ? { relayServerUrl: configuration.relayServerUrl }
+            : {}),
           serverPublicKey: configuration.serverPublicKey,
           iceServers,
         },

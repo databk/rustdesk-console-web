@@ -1048,6 +1048,9 @@ declare namespace API {
     relayServerUrl: string;
     serverPublicKey: string;
     allowedOrigin: string;
+    effectiveAllowedOrigins?: string[];
+    allowedOriginInherited?: boolean;
+    siteFrontendOrigin?: string;
     idUpstreamUrl: string;
     relayUpstreamUrl: string;
     createdAt?: string;
@@ -1067,6 +1070,91 @@ declare namespace API {
   type WebClientSettingsIssue = {
     field: string;
     message: string;
+  };
+
+  type ProbeWebClientSettingsParams = {
+    idServerUrl?: string;
+    relayServerUrl?: string;
+    serverPublicKey?: string;
+    allowedOrigin?: string;
+    idUpstreamUrl?: string;
+    relayUpstreamUrl?: string;
+    discoverLocal?: boolean;
+    deviceUuid?: string;
+  };
+
+  type WebClientEndpointProbeCode =
+    | 'ok'
+    | 'unconfigured'
+    | 'invalid_url'
+    | 'dns_not_found'
+    | 'connection_refused'
+    | 'timeout'
+    | 'tls_error'
+    | 'http_rejected'
+    | 'network_unreachable'
+    | 'upstream_error';
+
+  type WebClientEndpointProbeResult = {
+    status: 'ok' | 'unconfigured' | 'invalid' | 'error';
+    code: WebClientEndpointProbeCode;
+    url: string;
+    latencyMs: number | null;
+    httpStatus?: number;
+  };
+
+  type WebClientLocalServerDiscovery = {
+    available: boolean;
+    source: 'docker' | 'loopback' | 'none';
+    idServerUrl: string;
+    relayServerUrl: string;
+    idLatencyMs: number | null;
+    relayLatencyMs: number | null;
+    publicKeyReadable: boolean;
+    serverPublicKey?: string;
+  };
+
+  type WebClientViewerPermissions = {
+    canConnect: boolean;
+    canFileTransfer: boolean;
+    canManageRoles: boolean;
+  };
+
+  type WebClientDeviceReadiness = {
+    found: boolean;
+    uuid: string;
+    id: string;
+    authorized: boolean;
+    deviceStatus: 'ACTIVE' | 'DISABLED' | 'DUPLICATE' | 'NOT_FOUND';
+    consoleOnline: boolean;
+    lastOnline: string | null;
+    hbbsStatus: 'online' | 'offline' | 'banned' | 'unavailable';
+    hbbsStatusSource?: 'matched' | 'mismatched' | 'unavailable';
+    version: string;
+    webrtcCapable: boolean;
+  };
+
+  type WebClientProbeResult = {
+    checkedAt: string;
+    origin: {
+      status: 'ok' | 'unconfigured' | 'invalid';
+      effectiveOrigins: string[];
+      inherited: boolean;
+      siteFrontendOrigin: string;
+    };
+    publicKey: {
+      status: 'ok' | 'unconfigured' | 'invalid';
+    };
+    idServer: WebClientEndpointProbeResult;
+    relayServer: WebClientEndpointProbeResult;
+    gatewayProbe: {
+      gatewayPath: '/api/web-client/socket';
+      ticket: string;
+      expiresAt: string;
+    } | null;
+    localServer?: WebClientLocalServerDiscovery;
+    viewer?: WebClientViewerPermissions;
+    device?: WebClientDeviceReadiness;
   };
 
   // ── Server Management Settings ──────────────────────────────────

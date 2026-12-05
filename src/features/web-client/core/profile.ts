@@ -7,9 +7,27 @@ export interface IceServer {
   credential?: string;
 }
 
+export const GATEWAY_RENDEZVOUS_TARGET = 'gateway:rendezvous';
+export const GATEWAY_RELAY_TARGET = 'gateway:relay';
+
+const LOOPBACK_IPV4 =
+  /^127\.(?:25[0-5]|2[0-4]\d|1?\d?\d)\.(?:25[0-5]|2[0-4]\d|1?\d?\d)\.(?:25[0-5]|2[0-4]\d|1?\d?\d)$/;
+const LOCALHOST_SUBDOMAIN = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+localhost$/;
+
+export function isLoopbackHostname(hostname: string): boolean {
+  const normalized = hostname.toLowerCase();
+  return (
+    normalized === 'localhost' ||
+    LOCALHOST_SUBDOMAIN.test(normalized) ||
+    normalized === '[::1]' ||
+    normalized === '::1' ||
+    LOOPBACK_IPV4.test(normalized)
+  );
+}
+
 export interface ServerProfile {
-  idServerUrl: string;
-  relayServerUrl: string;
+  idServerUrl?: string;
+  relayServerUrl?: string;
   serverPublicKey: string;
   iceServers?: IceServer[];
 }
@@ -68,6 +86,7 @@ export function normalizeIceServers(
 
 export function validateProfile(profile: ServerProfile): ServerProfile {
   for (const value of [profile.idServerUrl, profile.relayServerUrl]) {
+    if (value === undefined) continue;
     try {
       const url = new URL(value);
       if (
@@ -89,8 +108,12 @@ export function validateProfile(profile: ServerProfile): ServerProfile {
   decodeServerKey(profile.serverPublicKey);
   const iceServers = normalizeIceServers(profile.iceServers);
   return {
-    idServerUrl: profile.idServerUrl,
-    relayServerUrl: profile.relayServerUrl,
+    ...(profile.idServerUrl !== undefined
+      ? { idServerUrl: profile.idServerUrl }
+      : {}),
+    ...(profile.relayServerUrl !== undefined
+      ? { relayServerUrl: profile.relayServerUrl }
+      : {}),
     serverPublicKey: profile.serverPublicKey,
     ...(iceServers ? { iceServers } : {}),
   };

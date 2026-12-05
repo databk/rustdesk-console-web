@@ -1,5 +1,10 @@
 import { SessionError } from './errors';
-import type { ServerProfile } from './profile';
+import {
+  GATEWAY_RELAY_TARGET,
+  GATEWAY_RENDEZVOUS_TARGET,
+  isLoopbackHostname,
+  type ServerProfile,
+} from './profile';
 import type { SocketFactory, TransportSocket } from './transport';
 
 export interface WebClientGrant {
@@ -7,6 +12,193 @@ export interface WebClientGrant {
   gatewayPath: '/api/web-client/socket';
   tickets: { rendezvous: string; relay: string };
   expiresAt: string;
+}
+
+export interface GatewayProbeGrant {
+  gatewayPath: '/api/web-client/socket';
+  ticket: string;
+  expiresAt: string;
+}
+
+export interface GatewayProbeResult {
+  status: 'ok' | 'error';
+  code: 'ok' | 'insecure_origin' | 'timeout' | 'rejected' | 'upgrade_failed';
+  latencyMs: number | null;
+  entryDirect?: boolean;
+}
+
+function resolveGatewayEndpoint(
+  origin: string,
+  gatewayPath: string,
+): URL | null {
+  try {
+    const trimmed = origin.trim();
+    const endpoint = new URL(trimmed);
+    const allowedProtocol =
+      endpoint.protocol === 'https:' ||
+      (endpoint.protocol === 'http:' && isLoopbackHostname(endpoint.hostname));
+    if (
+      !allowedProtocol ||
+      !endpoint.hostname ||
+      endpoint.username ||
+      endpoint.password ||
+      !trimmed.toLowerCase().startsWith(`${endpoint.protocol}//`) ||
+      trimmed
+        .slice(endpoint.protocol.length + 2)
+        .split('/')[0]
+        .includes('@') ||
+      gatewayPath !== '/api/web-client/socket'
+    ) {
+      return null;
+    }
+    endpoint.protocol = endpoint.protocol === 'https:' ? 'wss:' : 'ws:';
+    endpoint.pathname = gatewayPath;
+    endpoint.search = '';
+    endpoint.hash = '';
+    return endpoint;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Browser-side one-shot probe over `/api/web-client/socket` using a single-use
+ * admin probe ticket issued by `POST /api/settings/web-client/probe`.
+ * Verifies reverse-proxy WebSocket Upgrade & Origin forwarding without opening
+ * any upstream connection.
+ */
+export function probeGatewaySocket(
+  grant: GatewayProbeGrant,
+  origin: string,
+  timeoutMs = 5000,
+  createSocket: SocketFactory = (url) => new WebSocket(url),
+): Promise<GatewayProbeResult> {
+  if (grant.gatewayPath !== '/api/web-client/socket') {
+    return Promise.resolve({
+      status: 'error',
+      code: 'rejected',
+      latencyMs: null,
+    });
+  }
+  const expiresAt = Date.parse(grant.expiresAt);
+  if (
+    typeof grant.ticket !== 'string' ||
+    !grant.ticket ||
+    grant.ticket.length > 1024 ||
+    !Number.isFinite(expiresAt) ||
+    expiresAt <= Date.now()
+  ) {
+    return Promise.resolve({
+      status: 'error',
+      code: 'rejected',
+      latencyMs: null,
+    });
+  }
+  const endpoint = resolveGatewayEndpoint(origin, grant.gatewayPath);
+  if (!endpoint) {
+    return Promise.resolve({
+      status: 'error',
+      code: 'insecure_origin',
+      latencyMs: null,
+    });
+  }
+  const startedAt = performance.now();
+  return new Promise<GatewayProbeResult>((resolve) => {
+    let settled = false;
+    let opened = false;
+    let socket: TransportSocket;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const finish = (result: GatewayProbeResult) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      timer = undefined;
+      if (socket) {
+        socket.onopen =
+          socket.onmessage =
+          socket.onclose =
+          socket.onerror =
+            null;
+        try {
+          if (socket.readyState < 2) socket.close();
+        } catch {
+          // ignore cleanup errors
+        }
+      }
+      resolve(result);
+    };
+
+    try {
+      socket = createSocket(endpoint.href);
+    } catch {
+      finish({ status: 'error', code: 'upgrade_failed', latencyMs: null });
+      return;
+    }
+
+    timer = setTimeout(() => {
+      finish({ status: 'error', code: 'timeout', latencyMs: null });
+    }, timeoutMs);
+
+    socket.onopen = () => {
+      opened = true;
+      try {
+        socket.send(JSON.stringify({ probe: grant.ticket }));
+      } catch {
+        finish({ status: 'error', code: 'upgrade_failed', latencyMs: null });
+      }
+    };
+
+    socket.onmessage = (event) => {
+      if (typeof event.data !== 'string') {
+        finish({ status: 'error', code: 'rejected', latencyMs: null });
+        return;
+      }
+      try {
+        const parsed = JSON.parse(event.data) as {
+          probe?: unknown;
+          entryDirect?: unknown;
+        } | null;
+        if (parsed?.probe === 'ok') {
+          const latencyMs = Math.max(
+            0,
+            Math.round(performance.now() - startedAt),
+          );
+          finish({
+            status: 'ok',
+            code: 'ok',
+            latencyMs,
+            ...(typeof parsed.entryDirect === 'boolean'
+              ? { entryDirect: parsed.entryDirect }
+              : {}),
+          });
+          return;
+        }
+      } catch {
+        // invalid JSON reply
+      }
+      finish({ status: 'error', code: 'rejected', latencyMs: null });
+    };
+
+    socket.onclose = (event) => {
+      const code = event?.code;
+      finish({
+        status: 'error',
+        code: !opened
+          ? 'upgrade_failed'
+          : code === 4401 || code === 4403
+            ? 'rejected'
+            : 'upgrade_failed',
+        latencyMs: null,
+      });
+    };
+
+    socket.onerror = () => {
+      if (!opened) {
+        finish({ status: 'error', code: 'upgrade_failed', latencyMs: null });
+      }
+    };
+  });
 }
 
 // 原生握手、端到端加密和服务器身份仍由 RemoteSession 校验。
@@ -17,24 +209,17 @@ export function gatewaySocketFactory(
   origin: string,
   createSocket: SocketFactory = (url) => new WebSocket(url),
 ): SocketFactory {
-  const endpoint = new URL(origin);
-  if (
-    endpoint.protocol !== 'https:' ||
-    endpoint.username ||
-    endpoint.password ||
-    grant.gatewayPath !== '/api/web-client/socket'
-  )
-    throw new SessionError('configuration');
-  endpoint.protocol = 'wss:';
-  endpoint.pathname = grant.gatewayPath;
-  endpoint.search = '';
-  endpoint.hash = '';
+  const endpoint = resolveGatewayEndpoint(origin, grant.gatewayPath);
+  if (!endpoint) throw new SessionError('configuration');
   const used = new Set<string>();
   return (url) => {
     const kind =
-      url === profile.idServerUrl
+      url === GATEWAY_RENDEZVOUS_TARGET ||
+      (profile.idServerUrl !== undefined && url === profile.idServerUrl)
         ? 'rendezvous'
-        : url === profile.relayServerUrl
+        : url === GATEWAY_RELAY_TARGET ||
+            (profile.relayServerUrl !== undefined &&
+              url === profile.relayServerUrl)
           ? 'relay'
           : undefined;
     const expiresAt = Date.parse(grant.expiresAt);

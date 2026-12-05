@@ -26,6 +26,8 @@ import {
 } from './display';
 import { SessionError, type SessionErrorCode } from './errors';
 import {
+  GATEWAY_RELAY_TARGET,
+  GATEWAY_RENDEZVOUS_TARGET,
   type IceServer,
   normalizeTargetId,
   type ServerProfile,
@@ -342,7 +344,7 @@ export class RemoteSession {
       }
       const rendezvous = new BinaryTransport(this.socketFactory);
       this.transport = rendezvous;
-      await rendezvous.open(profile.idServerUrl);
+      await rendezvous.open(profile.idServerUrl ?? GATEWAY_RENDEZVOUS_TARGET);
       this.current(generation);
       rendezvous.send(
         hbb.RendezvousMessage.encode({
@@ -380,7 +382,12 @@ export class RemoteSession {
       if (relay.refuseReason) throw new SessionError('denied');
       if (!relay.uuid || !relay.version || !relay.pk)
         throw new SessionError('identity');
-      validateAdvertisedRelay(relay.relayServer || '', profile.relayServerUrl);
+      if (profile.relayServerUrl !== undefined) {
+        validateAdvertisedRelay(
+          relay.relayServer || '',
+          profile.relayServerUrl,
+        );
+      }
       const peerIdentity = verifyIdentity(
         relay.pk,
         decodeServerKey(profile.serverPublicKey),
@@ -430,7 +437,7 @@ export class RemoteSession {
       const relayLeg = (async (): Promise<BinaryTransport> => {
         const transport = new BinaryTransport(this.socketFactory);
         relayTransport = transport;
-        await transport.open(profile.relayServerUrl);
+        await transport.open(profile.relayServerUrl ?? GATEWAY_RELAY_TARGET);
         this.current(generation);
         transport.send(
           hbb.RendezvousMessage.encode({

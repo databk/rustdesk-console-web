@@ -1,582 +1,523 @@
-import { GlobalOutlined, SaveOutlined } from '@ant-design/icons';
-import { PageContainer } from '@ant-design/pro-components';
-import { FormattedMessage, useIntl } from '@umijs/max';
 import {
-  Alert,
-  Button,
-  Card,
-  Descriptions,
-  Divider,
-  Form,
-  Input,
-  message as messageApi,
-  Space,
-  Spin,
-  Switch,
-} from 'antd';
-import React, { useEffect, useState } from 'react';
+  DesktopOutlined,
+  ReloadOutlined,
+  SafetyCertificateOutlined,
+  SaveOutlined,
+  ThunderboltOutlined,
+} from '@ant-design/icons';
+import { useIntl } from '@umijs/max';
+import { Alert, Button, Spin, theme } from 'antd';
+import classNames from 'classnames';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { AccessSection } from './AccessSection';
+import type { RouteTab } from './helpers';
+import styles from './index.less';
+import { OriginSection, ProxySection } from './OriginProxySections';
+import { ServerSection } from './ServerSection';
 import {
-  loadIceServersText,
-  parseIceServersText,
-  saveIceServers,
-} from '@/features/web-client/core/ice-config';
-import {
-  getWebClientSettings,
-  updateWebClientSettings,
-} from '@/services/rustdesk-console';
-
-const UNSAFE_CHARS = /[\s\\?#]/;
-
-const isHttpsOrigin = (value: string): boolean => {
-  if (!value || UNSAFE_CHARS.test(value) || value !== value.trim())
-    return false;
-  try {
-    const url = new URL(value);
-    return (
-      url.protocol === 'https:' &&
-      !!url.hostname &&
-      !url.username &&
-      !url.password &&
-      url.origin === value
-    );
-  } catch {
-    return false;
-  }
-};
-
-const isWssUrl = (value: string): boolean => {
-  if (!value || UNSAFE_CHARS.test(value) || value !== value.trim())
-    return false;
-  try {
-    const url = new URL(value);
-    return (
-      url.protocol === 'wss:' &&
-      !!url.hostname &&
-      !url.username &&
-      !url.password
-    );
-  } catch {
-    return false;
-  }
-};
-
-const isWsUrl = (value: string): boolean => {
-  if (!value || UNSAFE_CHARS.test(value) || value !== value.trim())
-    return false;
-  try {
-    const url = new URL(value);
-    return (
-      (url.protocol === 'ws:' || url.protocol === 'wss:') &&
-      !!url.hostname &&
-      !url.username &&
-      !url.password
-    );
-  } catch {
-    return false;
-  }
-};
-
-const isServerPublicKey = (value: string): boolean => {
-  if (!value || value !== value.trim()) return false;
-  try {
-    const decoded = atob(value);
-    return decoded.length === 32 && btoa(decoded) === value;
-  } catch {
-    return false;
-  }
-};
+  buildAvailablePresets,
+  buildOverallBadge,
+  buildProxyDiagText,
+  buildTopologyStatuses,
+  formatDeviceOptions,
+} from './statusDerived';
+import { TopologyCanvas } from './TopologyCanvas';
+import { useWebClientSettings } from './useWebClientSettings';
+import { WebRtcPreviewSections } from './WebRtcPreviewSections';
 
 const WebClientSettings: React.FC = () => {
   const intl = useIntl();
-  const [form] = Form.useForm();
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [configExists, setConfigExists] = useState(false);
-  const [configInfo, setConfigInfo] = useState<{
-    createdAt?: string;
-    updatedAt?: string;
-  }>({});
+  const { token } = theme.useToken();
+  const state = useWebClientSettings();
+
+  const [activeTab, setActiveTab] = useState<RouteTab>('relay');
+  const [activeGroup, setActiveGroup] = useState<string>('grp-entry');
+  const [focusedGroup, setFocusedGroup] = useState<string | null>(null);
+
+  const scrollPaneRef = useRef<HTMLDivElement>(null);
+  const focusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    fetchConfig();
+    return () => {
+      if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
+    };
   }, []);
 
-  const fetchConfig = async () => {
-    try {
-      setLoading(true);
-      const config = await getWebClientSettings();
-      setLoadFailed(false);
-      setConfigExists(true);
-      setConfigInfo({
-        createdAt: config.createdAt,
-        updatedAt: config.updatedAt,
-      });
-      form.setFieldsValue({
-        enabled: config.enabled,
-        allowedOrigin: config.allowedOrigin || '',
-        idServerUrl: config.idServerUrl || '',
-        relayServerUrl: config.relayServerUrl || '',
-        serverPublicKey: config.serverPublicKey || '',
-        idUpstreamUrl: config.idUpstreamUrl || '',
-        relayUpstreamUrl: config.relayUpstreamUrl || '',
-        iceServers: loadIceServersText(),
-      });
-    } catch (error: any) {
-      console.error('Failed to fetch web client settings:', error);
-      if (error?.response?.status === 404) {
-        // 404 means no config exists yet, which is normal; no error toast needed
-        setConfigExists(false);
-        setLoadFailed(false);
+  const cssVars = useMemo(
+    () =>
+      ({
+        '--wcs-bg': token.colorBgLayout,
+        '--wcs-card': token.colorBgContainer,
+        '--wcs-content': token.colorFillAlter,
+        '--wcs-border': token.colorBorderSecondary,
+        '--wcs-border-soft': token.colorSplit,
+        '--wcs-fg': token.colorText,
+        '--wcs-muted': token.colorTextSecondary,
+        '--wcs-primary': token.colorPrimary,
+        '--wcs-success': token.colorSuccess,
+        '--wcs-warning': token.colorWarning,
+        '--wcs-error': token.colorError,
+        '--wcs-info': token.colorInfo,
+        '--wcs-purple': token.purple || '#722ed1',
+        '--wcs-cyan': token.cyan || '#13c2c2',
+        '--wcs-orange': token.orange || '#fa8c16',
+      }) as React.CSSProperties,
+    [token],
+  );
+
+  const scrollPaneTo = useCallback((top: number, smooth: boolean) => {
+    const pane = scrollPaneRef.current;
+    if (!pane || pane.scrollHeight <= pane.clientHeight + 2) return;
+    if (typeof pane.scrollTo === 'function') {
+      pane.scrollTo({ top, behavior: smooth ? 'smooth' : 'auto' });
+    } else {
+      pane.scrollTop = top;
+    }
+  }, []);
+
+  const handleJump = useCallback(
+    (groupId: string, focusId?: string) => {
+      const targetTab: RouteTab = groupId.startsWith('grp-rtc-')
+        ? 'webrtc'
+        : 'relay';
+      setActiveTab(targetTab);
+      setActiveGroup(groupId);
+      setFocusedGroup(groupId);
+      const scrollToTarget = () => {
+        const pane = scrollPaneRef.current;
+        const target = document.getElementById(groupId);
+        if (!target) return;
+        if (pane && pane.scrollHeight > pane.clientHeight + 2) {
+          const top =
+            target.getBoundingClientRect().top -
+            pane.getBoundingClientRect().top +
+            pane.scrollTop -
+            14;
+          scrollPaneTo(Math.max(0, top), true);
+        } else if (typeof target.scrollIntoView === 'function') {
+          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        if (focusId) {
+          if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
+          focusTimerRef.current = setTimeout(() => {
+            const inp = document.getElementById(focusId) as
+              | HTMLInputElement
+              | undefined;
+            if (inp && !inp.disabled && typeof inp.focus === 'function') {
+              inp.focus({ preventScroll: true });
+            }
+          }, 240);
+        }
+      };
+      if (targetTab !== activeTab) {
+        requestAnimationFrame(scrollToTarget);
       } else {
-        // Block saving so a failed load cannot wipe an existing configuration.
-        setLoadFailed(true);
+        scrollToTarget();
       }
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleSave = async () => {
-    try {
-      const values = await form.validateFields();
-      setSaving(true);
-      await updateWebClientSettings({
-        enabled: values.enabled,
-        allowedOrigin: (values.allowedOrigin ?? '').trim(),
-        idServerUrl: (values.idServerUrl ?? '').trim(),
-        relayServerUrl: (values.relayServerUrl ?? '').trim(),
-        serverPublicKey: (values.serverPublicKey ?? '').trim(),
-        idUpstreamUrl: (values.idUpstreamUrl ?? '').trim(),
-        relayUpstreamUrl: (values.relayUpstreamUrl ?? '').trim(),
-      });
-      saveIceServers(parseIceServersText(values.iceServers ?? ''));
-      messageApi.success(
-        intl.formatMessage({
-          id: 'pages.webClientSettings.saveSuccess',
-          defaultMessage: 'Web client configuration saved successfully',
-        }),
-      );
-      await fetchConfig();
-    } catch (error: any) {
-      console.error('Failed to save web client settings:', error);
-      if (error?.errorFields) {
-        // Form validation error; no message needed
-        return;
-      }
-      const issues: API.WebClientSettingsIssue[] | undefined =
-        error?.response?.data?.issues;
-      if (Array.isArray(issues) && issues.length > 0) {
-        form.setFields(
-          issues.map((item) => ({
-            name: item.field,
-            errors: [
-              intl.formatMessage({
-                id: `pages.webClientSettings.validation.${item.field}`,
-                defaultMessage: item.message,
-              }),
-            ],
-          })),
-        );
-        return;
-      }
-      messageApi.error(
-        intl.formatMessage({
-          id: 'pages.webClientSettings.saveFailed',
-          defaultMessage: 'Failed to save web client configuration',
-        }),
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const requiredWhenEnabled = (messageId: string, fallback: string) => ({
-    validator(_: unknown, value: string) {
-      const enabled = form.getFieldValue('enabled');
-      if (!(value ?? '').trim()) {
-        if (enabled)
-          return Promise.reject(
-            intl.formatMessage({ id: messageId, defaultMessage: fallback }),
-          );
-        return Promise.resolve();
-      }
-      return Promise.resolve();
     },
-  });
+    [activeTab, scrollPaneTo],
+  );
+
+  const peerName = state.selectedDeviceItem
+    ? state.selectedDeviceItem.info?.device_name ||
+      state.selectedDeviceItem.note ||
+      state.selectedDeviceItem.id
+    : intl.formatMessage({
+        id: 'pages.webClientSettings.topo.peerDefault',
+        defaultMessage: 'Target Device',
+      });
+
+  const topoStatuses = useMemo(
+    () =>
+      buildTopologyStatuses({
+        intl,
+        derived: state.derived,
+        draftEnabled: state.draft.enabled,
+        isLocalMode: state.isLocalMode,
+        browserOrigin: state.browserOrigin,
+        peerName,
+        deviceEval: state.deviceEval,
+        localServer: state.localServer,
+        gatewayProbe: state.gatewayProbe,
+      }),
+    [
+      intl,
+      state.derived,
+      state.draft.enabled,
+      state.isLocalMode,
+      state.browserOrigin,
+      peerName,
+      state.deviceEval,
+      state.localServer,
+      state.gatewayProbe,
+    ],
+  );
+
+  const overallBadge = useMemo(
+    () => buildOverallBadge(intl, state.derived.overallTone, state.deviceEval),
+    [intl, state.derived.overallTone, state.deviceEval],
+  );
+
+  const existingOriginList =
+    state.draft.customOrigins.length > 0
+      ? state.draft.customOrigins
+      : state.derived.originRes.origins;
+
+  const availablePresets = useMemo(
+    () =>
+      buildAvailablePresets(
+        intl,
+        state.siteFrontendOrigin,
+        state.browserOrigin,
+        existingOriginList,
+      ),
+    [intl, state.siteFrontendOrigin, state.browserOrigin, existingOriginList],
+  );
+
+  const proxyDiagText = useMemo(
+    () =>
+      buildProxyDiagText({
+        intl,
+        probing: state.probing,
+        secureContext: state.secureContext,
+        gatewayProbe: state.gatewayProbe,
+      }),
+    [intl, state.probing, state.secureContext, state.gatewayProbe],
+  );
+
+  const deviceOptions = useMemo(
+    () => formatDeviceOptions(state.devices),
+    [state.devices],
+  );
+
+  const lastCheckedLabel = state.probeResult?.checkedAt
+    ? intl.formatMessage(
+        {
+          id: 'pages.webClientSettings.topo.lastChecked',
+          defaultMessage: 'Last probed {time}',
+        },
+        { time: new Date(state.probeResult.checkedAt).toLocaleTimeString() },
+      )
+    : intl.formatMessage({
+        id: 'pages.webClientSettings.topo.neverChecked',
+        defaultMessage: 'Not probed yet',
+      });
 
   return (
-    <PageContainer>
-      <Card
-        title={
-          <Space>
-            <GlobalOutlined />
-            <FormattedMessage
-              id="pages.webClientSettings.title"
-              defaultMessage="Web Client"
-            />
-          </Space>
-        }
-        extra={
-          <Button
-            icon={<SaveOutlined />}
-            type="primary"
-            onClick={handleSave}
-            loading={saving}
-            disabled={loading || loadFailed}
-          >
-            <FormattedMessage id="pages.common.save" defaultMessage="Save" />
-          </Button>
-        }
-      >
-        <Spin spinning={loading}>
-          {loadFailed && (
-            <Alert
-              type="error"
-              showIcon
-              message={
-                <FormattedMessage
-                  id="pages.webClientSettings.loadFailed"
-                  defaultMessage="Failed to load the web client configuration"
-                />
-              }
-              action={
-                <Button
-                  size="small"
-                  danger
-                  onClick={fetchConfig}
-                  disabled={loading}
-                >
-                  <FormattedMessage
-                    id="pages.common.retry"
-                    defaultMessage="Retry"
+    <div className={styles.shell} style={cssVars}>
+      <header className={styles.pinnedHeader}>
+        <div className={styles.actionBar}>
+          <div className={styles.titleGroup}>
+            <span className={styles.emblem}>
+              <DesktopOutlined />
+            </span>
+            <h1 className={styles.pageTitle}>
+              {intl.formatMessage({
+                id: 'pages.webClientSettings.title',
+                defaultMessage: 'Web Client',
+              })}
+            </h1>
+            <span className={classNames(styles.pill, overallBadge.pillCls)}>
+              <span className={styles.pingWrap}>
+                {overallBadge.ping && (
+                  <span
+                    className={classNames(styles.pingHalo, overallBadge.dotCls)}
                   />
-                </Button>
-              }
-              style={{ marginBottom: 24 }}
-            />
-          )}
-          <p style={{ color: '#666', marginBottom: 24 }}>
-            <FormattedMessage
-              id="pages.webClientSettings.description"
-              defaultMessage="Configure the browser-based remote control client exposed by the console gateway"
-            />
-          </p>
+                )}
+                <span
+                  className={classNames(styles.pingCore, overallBadge.dotCls)}
+                />
+              </span>
+              <span>{overallBadge.label}</span>
+            </span>
+            {state.isDirty && (
+              <span className={styles.dirtyIndicator}>
+                ·{' '}
+                {intl.formatMessage({
+                  id: 'pages.webClientSettings.unsaved',
+                  defaultMessage: 'Unsaved',
+                })}
+              </span>
+            )}
+          </div>
 
-          <Form
-            form={form}
-            layout="vertical"
-            initialValues={{ enabled: false }}
-            disabled={loadFailed}
-          >
-            <Form.Item
-              name="enabled"
-              label={
-                <FormattedMessage
-                  id="pages.webClientSettings.enabled"
-                  defaultMessage="Enable Web Client"
-                />
-              }
-              valuePropName="checked"
-              extra={
-                <FormattedMessage
-                  id="pages.webClientSettings.enabledHelp"
-                  defaultMessage="When enabled, the configuration below must be complete and valid"
-                />
+          <div className={styles.actionControls}>
+            <Button
+              size="small"
+              icon={<ReloadOutlined spin={state.probing} />}
+              loading={state.probing}
+              disabled={state.loading || state.loadFailed}
+              onClick={() =>
+                void state.runProbe({
+                  discoverLocal: true,
+                  deviceUuid: state.selectedDeviceUuid,
+                  userInitiated: true,
+                })
               }
             >
-              <Switch />
-            </Form.Item>
+              {intl.formatMessage({
+                id: 'pages.webClientSettings.probeButton',
+                defaultMessage: 'Test Connectivity',
+              })}
+            </Button>
 
-            <Form.Item
-              name="allowedOrigin"
-              label={
-                <FormattedMessage
-                  id="pages.webClientSettings.allowedOrigin"
-                  defaultMessage="Allowed Origin"
-                />
-              }
-              dependencies={['enabled']}
-              rules={[
-                requiredWhenEnabled(
-                  'pages.webClientSettings.allowedOriginRequired',
-                  'Please enter the allowed origin',
-                ),
-                {
-                  validator(_: unknown, value: string) {
-                    if (!(value ?? '').trim()) return Promise.resolve();
-                    if (!isHttpsOrigin(value.trim()))
-                      return Promise.reject(
-                        intl.formatMessage({
-                          id: 'pages.webClientSettings.allowedOriginInvalid',
-                          defaultMessage:
-                            'Must be an exact HTTPS origin, e.g. https://console.example.com',
-                        }),
-                      );
-                    return Promise.resolve();
-                  },
-                },
-              ]}
-              extra={
-                <FormattedMessage
-                  id="pages.webClientSettings.allowedOriginHelp"
-                  defaultMessage="Exact HTTPS origin of the site allowed to open the web client, e.g. https://console.example.com"
-                />
-              }
+            <Button
+              size="small"
+              type="primary"
+              icon={<SaveOutlined />}
+              loading={state.saving}
+              disabled={state.loading || state.loadFailed}
+              onClick={state.handleSave}
             >
-              <Input placeholder="https://console.example.com" />
-            </Form.Item>
+              {intl.formatMessage({
+                id: 'pages.common.save',
+                defaultMessage: 'Save',
+              })}
+            </Button>
+          </div>
+        </div>
 
-            <Form.Item
-              name="idServerUrl"
-              label={
-                <FormattedMessage
-                  id="pages.webClientSettings.idServerUrl"
-                  defaultMessage="ID Server URL"
-                />
-              }
-              dependencies={['enabled']}
-              rules={[
-                requiredWhenEnabled(
-                  'pages.webClientSettings.idServerUrlRequired',
-                  'Please enter the ID server URL',
-                ),
-                {
-                  validator(_: unknown, value: string) {
-                    if (!(value ?? '').trim()) return Promise.resolve();
-                    if (!isWssUrl(value.trim()))
-                      return Promise.reject(
-                        intl.formatMessage({
-                          id: 'pages.webClientSettings.idServerUrlInvalid',
-                          defaultMessage: 'Must be a wss:// URL',
-                        }),
-                      );
-                    return Promise.resolve();
-                  },
-                },
-              ]}
-              extra={
-                <FormattedMessage
-                  id="pages.webClientSettings.idServerUrlHelp"
-                  defaultMessage="Public WebSocket URL of the ID server, e.g. wss://console.example.com/ws/id"
-                />
-              }
+        <TopologyCanvas
+          activeTab={activeTab}
+          activeGroup={activeGroup}
+          statuses={topoStatuses}
+          draftEnabled={state.draft.enabled}
+          switchDisabled={state.loading || state.loadFailed}
+          onToggleEnabled={(checked) =>
+            state.setDraft((prev) => ({ ...prev, enabled: checked }))
+          }
+          deviceOptions={deviceOptions}
+          devicesLoading={state.devicesLoading}
+          selectedDeviceUuid={state.selectedDeviceUuid}
+          onSelectDevice={state.handleSelectDevice}
+          onSearchDevices={state.handleSearchDevices}
+          onDevicePopupScroll={state.handleDevicePopupScroll}
+          lastCheckedLabel={lastCheckedLabel}
+          deviceEval={state.deviceEval}
+          onJump={handleJump}
+        />
+
+        <nav
+          className={styles.tabBar}
+          aria-label={intl.formatMessage({
+            id: 'pages.webClientSettings.tab.transportAria',
+            defaultMessage: 'Transport Mode',
+          })}
+        >
+          <div className={styles.tabBarInner} role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'relay'}
+              className={classNames(
+                styles.routeTab,
+                activeTab === 'relay' && styles.routeTabSelected,
+              )}
+              onClick={() => {
+                setActiveTab('relay');
+                setActiveGroup('grp-entry');
+                scrollPaneTo(0, false);
+              }}
             >
-              <Input placeholder="wss://console.example.com/ws/id" />
-            </Form.Item>
-
-            <Form.Item
-              name="relayServerUrl"
-              label={
-                <FormattedMessage
-                  id="pages.webClientSettings.relayServerUrl"
-                  defaultMessage="Relay Server URL"
-                />
-              }
-              dependencies={['enabled']}
-              rules={[
-                requiredWhenEnabled(
-                  'pages.webClientSettings.relayServerUrlRequired',
-                  'Please enter the relay server URL',
-                ),
-                {
-                  validator(_: unknown, value: string) {
-                    if (!(value ?? '').trim()) return Promise.resolve();
-                    if (!isWssUrl(value.trim()))
-                      return Promise.reject(
-                        intl.formatMessage({
-                          id: 'pages.webClientSettings.relayServerUrlInvalid',
-                          defaultMessage: 'Must be a wss:// URL',
-                        }),
-                      );
-                    return Promise.resolve();
-                  },
-                },
-              ]}
-              extra={
-                <FormattedMessage
-                  id="pages.webClientSettings.relayServerUrlHelp"
-                  defaultMessage="Public WebSocket URL of the relay server, e.g. wss://console.example.com/ws/relay"
-                />
-              }
-            >
-              <Input placeholder="wss://console.example.com/ws/relay" />
-            </Form.Item>
-
-            <Form.Item
-              name="serverPublicKey"
-              label={
-                <FormattedMessage
-                  id="pages.webClientSettings.serverPublicKey"
-                  defaultMessage="Server Public Key"
-                />
-              }
-              dependencies={['enabled']}
-              rules={[
-                requiredWhenEnabled(
-                  'pages.webClientSettings.serverPublicKeyRequired',
-                  'Please enter the server public key',
-                ),
-                {
-                  validator(_: unknown, value: string) {
-                    if (!(value ?? '').trim()) return Promise.resolve();
-                    if (!isServerPublicKey(value.trim()))
-                      return Promise.reject(
-                        intl.formatMessage({
-                          id: 'pages.webClientSettings.serverPublicKeyInvalid',
-                          defaultMessage:
-                            'Must be a base64-encoded 32-byte key (same as the hbbs/hbbr key pair)',
-                        }),
-                      );
-                    return Promise.resolve();
-                  },
-                },
-              ]}
-              extra={
-                <FormattedMessage
-                  id="pages.webClientSettings.serverPublicKeyHelp"
-                  defaultMessage="Base64-encoded 32-byte public key generated by hbbs/hbbr (contents of id_ed25519.pub)"
-                />
-              }
-            >
-              <Input.TextArea rows={2} />
-            </Form.Item>
-
-            <Divider>
-              <FormattedMessage
-                id="pages.webClientSettings.iceTitle"
-                defaultMessage="WebRTC ICE Servers (Optional)"
+              <SafetyCertificateOutlined
+                style={{ color: 'var(--wcs-success)' }}
               />
-            </Divider>
+              <span>
+                {intl.formatMessage({
+                  id: 'pages.webClientSettings.tab.relay',
+                  defaultMessage: 'Controlled Relay',
+                })}
+              </span>
+              <span className={classNames(styles.pill, styles.pillOk)}>
+                {intl.formatMessage({
+                  id: 'pages.webClientSettings.tab.defaultTag',
+                  defaultMessage: 'Default',
+                })}
+              </span>
+            </button>
 
-            <Form.Item
-              name="iceServers"
-              label={
-                <FormattedMessage
-                  id="pages.webClientSettings.iceServers"
-                  defaultMessage="ICE Servers"
-                />
-              }
-              extra={
-                <FormattedMessage
-                  id="pages.webClientSettings.iceServersHelp"
-                  defaultMessage="One per line. STUN/TURN servers for browser WebRTC P2P, e.g. 'stun:stun.example.com:3478' or 'turn:turn.example.com:3478 user credential'. Leave empty to use built-in defaults. Stored in this browser only."
-                />
-              }
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'webrtc'}
+              className={classNames(
+                styles.routeTab,
+                activeTab === 'webrtc' && styles.routeTabSelected,
+              )}
+              onClick={() => {
+                setActiveTab('webrtc');
+                setActiveGroup('grp-rtc-policy');
+                scrollPaneTo(0, false);
+              }}
             >
-              <Input.TextArea
-                rows={3}
-                placeholder={
-                  'stun:stun.cloudflare.com:3478\nstun:stun.l.google.com:19302'
+              <ThunderboltOutlined style={{ color: 'var(--wcs-primary)' }} />
+              <span>
+                {intl.formatMessage({
+                  id: 'pages.webClientSettings.tab.webrtc',
+                  defaultMessage: 'WebRTC P2P Acceleration',
+                })}
+              </span>
+              <span className={classNames(styles.pill, styles.pillPrimary)}>
+                {intl.formatMessage({
+                  id: 'pages.webClientSettings.tab.plannedTag',
+                  defaultMessage: 'Stage 3 Plan',
+                })}
+              </span>
+            </button>
+          </div>
+        </nav>
+      </header>
+
+      <main ref={scrollPaneRef} className={styles.scrollPane}>
+        <div className={styles.scrollInner}>
+          <Spin spinning={state.loading}>
+            {state.loadFailed && (
+              <Alert
+                type="error"
+                showIcon
+                style={{ margin: '16px 24px 0' }}
+                title={intl.formatMessage({
+                  id: 'pages.webClientSettings.loadFailed',
+                  defaultMessage: 'Failed to load web client configuration',
+                })}
+                action={
+                  <Button size="small" onClick={() => void state.loadAll()}>
+                    {intl.formatMessage({
+                      id: 'pages.common.retry',
+                      defaultMessage: 'Retry',
+                    })}
+                  </Button>
                 }
               />
-            </Form.Item>
-
-            <Divider>
-              <FormattedMessage
-                id="pages.webClientSettings.upstreamTitle"
-                defaultMessage="Internal Upstreams (Optional)"
-              />
-            </Divider>
-
-            <p style={{ color: '#666', marginBottom: 24 }}>
-              <FormattedMessage
-                id="pages.webClientSettings.upstreamHelp"
-                defaultMessage="Internal WebSocket endpoints the gateway proxies to. Leave empty to use the console gateway defaults."
-              />
-            </p>
-
-            <Form.Item
-              name="idUpstreamUrl"
-              label={
-                <FormattedMessage
-                  id="pages.webClientSettings.idUpstreamUrl"
-                  defaultMessage="ID Upstream URL"
-                />
-              }
-              dependencies={['enabled']}
-              rules={[
-                {
-                  validator(_: unknown, value: string) {
-                    if (!(value ?? '').trim()) return Promise.resolve();
-                    if (!isWsUrl(value.trim()))
-                      return Promise.reject(
-                        intl.formatMessage({
-                          id: 'pages.webClientSettings.idUpstreamUrlInvalid',
-                          defaultMessage: 'Must be a ws:// or wss:// URL',
-                        }),
-                      );
-                    return Promise.resolve();
-                  },
-                },
-              ]}
-            >
-              <Input placeholder="ws://hbbs:21118" />
-            </Form.Item>
-
-            <Form.Item
-              name="relayUpstreamUrl"
-              label={
-                <FormattedMessage
-                  id="pages.webClientSettings.relayUpstreamUrl"
-                  defaultMessage="Relay Upstream URL"
-                />
-              }
-              dependencies={['enabled']}
-              rules={[
-                {
-                  validator(_: unknown, value: string) {
-                    if (!(value ?? '').trim()) return Promise.resolve();
-                    if (!isWsUrl(value.trim()))
-                      return Promise.reject(
-                        intl.formatMessage({
-                          id: 'pages.webClientSettings.relayUpstreamUrlInvalid',
-                          defaultMessage: 'Must be a ws:// or wss:// URL',
-                        }),
-                      );
-                    return Promise.resolve();
-                  },
-                },
-              ]}
-            >
-              <Input placeholder="ws://hbbr:21119" />
-            </Form.Item>
-
-            {configExists && (configInfo.createdAt || configInfo.updatedAt) && (
-              <>
-                <Divider />
-                <Descriptions column={1} size="small">
-                  {configInfo.createdAt && (
-                    <Descriptions.Item
-                      label={
-                        <FormattedMessage
-                          id="pages.webClientSettings.createdAt"
-                          defaultMessage="Created At"
-                        />
-                      }
-                    >
-                      {new Date(configInfo.createdAt).toLocaleString()}
-                    </Descriptions.Item>
-                  )}
-                  {configInfo.updatedAt && (
-                    <Descriptions.Item
-                      label={
-                        <FormattedMessage
-                          id="pages.webClientSettings.updatedAt"
-                          defaultMessage="Updated At"
-                        />
-                      }
-                    >
-                      {new Date(configInfo.updatedAt).toLocaleString()}
-                    </Descriptions.Item>
-                  )}
-                </Descriptions>
-              </>
             )}
-          </Form>
-        </Spin>
-      </Card>
-    </PageContainer>
+
+            {activeTab === 'relay' ? (
+              <div className={styles.formSurface}>
+                <OriginSection
+                  focused={focusedGroup === 'grp-entry'}
+                  loadFailed={state.loadFailed}
+                  secureContext={state.secureContext}
+                  browserOrigin={state.browserOrigin}
+                  siteFrontendOrigin={state.siteFrontendOrigin}
+                  browserTone={state.derived.browserTone}
+                  customOrigins={state.draft.customOrigins}
+                  originRes={state.derived.originRes}
+                  currentOriginAllowed={state.derived.currentOriginAllowed}
+                  newOriginInput={state.newOriginInput}
+                  originError={state.originError}
+                  availablePresets={availablePresets}
+                  onNewOriginChange={(value) => {
+                    state.setNewOriginInput(value);
+                    if (state.originError) state.setOriginError('');
+                  }}
+                  onAddOrigin={state.handleAddOrigin}
+                  onRemoveOrigin={state.handleRemoveOrigin}
+                  onRestoreSiteDefault={state.handleRestoreSiteDefault}
+                />
+
+                <ProxySection
+                  focused={focusedGroup === 'grp-proxy'}
+                  gwTone={state.derived.gwTone}
+                  proxyDiagText={proxyDiagText}
+                  nginxOpen={state.nginxOpen}
+                  onToggleNginx={() => state.setNginxOpen((v) => !v)}
+                />
+
+                <ServerSection
+                  focused={focusedGroup === 'grp-servers'}
+                  loadFailed={state.loadFailed}
+                  localServer={state.localServer}
+                  isLocalMode={state.isLocalMode}
+                  keyLocked={state.keyLocked}
+                  discoveredKeyMismatch={state.discoveredKeyMismatch}
+                  editingKey={state.editingKey}
+                  keyDraftInput={state.keyDraftInput}
+                  effServers={state.effServers}
+                  hbbsEdgeTone={state.derived.hbbsEdgeTone}
+                  hbbrTone={state.derived.hbbrTone}
+                  keyTone={state.derived.keyTone}
+                  keyTrimmed={state.derived.keyTrimmed}
+                  idSyntaxOk={state.derived.idSyntaxOk}
+                  relaySyntaxOk={state.derived.relaySyntaxOk}
+                  matchedIdProbe={state.derived.matchedIdProbe}
+                  matchedRelayProbe={state.derived.matchedRelayProbe}
+                  onPickLocalMode={() => {
+                    const local = state.localServer;
+                    if (!local?.available) return;
+                    state.markServerModeTouched();
+                    state.setEditingKey(false);
+                    state.setKeyDraftInput('');
+                    state.setDraft((prev) => ({
+                      ...prev,
+                      serverMode: 'local',
+                      idServerUrl: local.idServerUrl,
+                      relayServerUrl: local.relayServerUrl,
+                      serverPublicKey:
+                        !prev.serverPublicKey.trim() &&
+                        local.publicKeyReadable &&
+                        local.serverPublicKey
+                          ? local.serverPublicKey
+                          : prev.serverPublicKey,
+                    }));
+                  }}
+                  onPickExternalMode={() => {
+                    state.markServerModeTouched();
+                    state.setEditingKey(false);
+                    state.setKeyDraftInput('');
+                    state.setDraft((prev) => ({
+                      ...prev,
+                      serverMode: 'external',
+                    }));
+                  }}
+                  onIdServerChange={(value) =>
+                    state.setDraft((prev) => ({ ...prev, idServerUrl: value }))
+                  }
+                  onRelayServerChange={(value) =>
+                    state.setDraft((prev) => ({
+                      ...prev,
+                      relayServerUrl: value,
+                    }))
+                  }
+                  onStartEditKey={state.handleStartEditKey}
+                  onKeyChange={state.handleKeyChange}
+                  onKeyBlur={state.handleKeyBlur}
+                  onAdoptDiscoveredKey={state.handleAdoptDiscoveredKey}
+                />
+
+                <AccessSection
+                  focused={focusedGroup === 'grp-access'}
+                  viewerDisplayName={state.viewerDisplayName}
+                  viewer={state.viewer}
+                  deviceOptions={deviceOptions}
+                  devicesLoading={state.devicesLoading}
+                  selectedDeviceUuid={state.selectedDeviceUuid}
+                  deviceEval={state.deviceEval}
+                  onSelectDevice={state.handleSelectDevice}
+                  onSearchDevices={state.handleSearchDevices}
+                  onDevicePopupScroll={state.handleDevicePopupScroll}
+                />
+              </div>
+            ) : (
+              <WebRtcPreviewSections
+                focusedGroup={focusedGroup}
+                loadFailed={state.loadFailed}
+                selectedDeviceItem={state.selectedDeviceItem}
+                peerName={peerName}
+                deviceEval={state.deviceEval}
+                iceServersText={state.iceServersText}
+                onIceServersChange={state.setIceServersText}
+              />
+            )}
+          </Spin>
+        </div>
+      </main>
+    </div>
   );
 };
 

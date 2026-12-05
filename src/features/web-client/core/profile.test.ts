@@ -18,6 +18,10 @@ const profile = {
 
 test('only administrator WSS endpoints with no credentials or query are accepted', () => {
   expect(validateProfile(profile)).toEqual(profile);
+  // Gateway mode omits internal upstream URLs and only carries serverPublicKey.
+  expect(validateProfile({ serverPublicKey: profile.serverPublicKey })).toEqual(
+    { serverPublicKey: profile.serverPublicKey },
+  );
   for (const idServerUrl of [
     'ws://example.test',
     'https://example.test',

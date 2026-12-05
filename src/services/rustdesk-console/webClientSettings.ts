@@ -25,3 +25,19 @@ export async function updateWebClientSettings(
     skipErrorHandler: true,
   });
 }
+
+/**
+ * Probe draft or stored web client connectivity (hbbs/hbbr handshakes,
+ * local server auto-discovery, viewer permissions, target device readiness,
+ * and single-use gateway WS probe ticket).
+ */
+export async function probeWebClientSettings(
+  data: API.ProbeWebClientSettingsParams = {},
+) {
+  return request<API.WebClientProbeResult>('/api/settings/web-client/probe', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    data,
+    skipErrorHandler: true,
+  });
+}
