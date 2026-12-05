@@ -14,11 +14,15 @@ import {
   type GatewayProbeResult,
   probeGatewaySocket,
 } from '@/features/web-client/core/gateway';
+import { parseIceServersText } from '@/features/web-client/core/ice-config';
 import {
-  loadIceServersText,
-  parseIceServersText,
-  saveIceServers,
-} from '@/features/web-client/core/ice-config';
+  type IceProbeResult,
+  probeIceServers,
+} from '@/features/web-client/core/ice-probe';
+import {
+  type P2pHandshakeProbeResult,
+  probeWebRtcHandshake,
+} from '@/features/web-client/core/p2p-probe';
 import {
   getAdminDeviceList,
   getWebClientSettings,
@@ -34,9 +38,10 @@ import {
   MAX_ALLOWED_ORIGINS,
   normalizeOriginEntry,
   resolveEffectiveOrigins,
+  validateIceServersText,
 } from './helpers';
 import { deriveRouteState } from './statusDerived';
-import { EMPTY_DRAFT, type EffectiveServers, type FormDraft } from './types';
+import { type EffectiveServers, EMPTY_DRAFT, type FormDraft } from './types';
 import { useDevicePicker } from './useDevicePicker';
 
 export function resolveEffectiveServers(
@@ -66,16 +71,16 @@ export function resolveEffectiveServers(
 function buildPersistedSignature(
   targetDraft: FormDraft,
   localInfo: API.WebClientLocalServerDiscovery | undefined,
-  iceText: string,
 ): string {
   const eff = resolveEffectiveServers(targetDraft, localInfo);
   return JSON.stringify({
     enabled: targetDraft.enabled,
+    webrtcEnabled: targetDraft.webrtcEnabled,
+    iceServers: targetDraft.iceServers.trim(),
     allowedOrigin: targetDraft.customOrigins.join('\n'),
     idServerUrl: eff.idServerUrl.trim(),
     relayServerUrl: eff.relayServerUrl.trim(),
     serverPublicKey: eff.serverPublicKey.trim(),
-    iceServersText: iceText.trim(),
   });
 }
 
@@ -95,11 +100,8 @@ export function useWebClientSettings() {
 
   const [siteFrontendOrigin, setSiteFrontendOrigin] = useState<string>('');
   const [draft, setDraftState] = useState<FormDraft>(EMPTY_DRAFT);
-  const [iceServersText, setIceServersTextState] = useState<string>(() =>
-    loadIceServersText(),
-  );
   const [savedSnapshot, setSavedSnapshot] = useState<string>(() =>
-    buildPersistedSignature(EMPTY_DRAFT, undefined, loadIceServersText()),
+    buildPersistedSignature(EMPTY_DRAFT, undefined),
   );
 
   const [newOriginInput, setNewOriginInput] = useState('');
@@ -119,9 +121,21 @@ export function useWebClientSettings() {
   const [gatewayProbe, setGatewayProbe] = useState<
     GatewayProbeResult | undefined
   >(undefined);
+  const [iceProbe, setIceProbe] = useState<IceProbeResult | undefined>(
+    undefined,
+  );
+  const [iceProbing, setIceProbing] = useState(false);
+  const [p2pProbe, setP2pProbe] = useState<P2pHandshakeProbeResult | undefined>(
+    undefined,
+  );
+  const [p2pProbing, setP2pProbing] = useState(false);
 
   const mountedRef = useRef(true);
   const probeSeqRef = useRef(0);
+  const iceProbeSeqRef = useRef(0);
+  const iceAbortRef = useRef<AbortController | null>(null);
+  const p2pProbeSeqRef = useRef(0);
+  const p2pAbortRef = useRef<AbortController | null>(null);
   const originsTouchedRef = useRef(false);
   const serverModeTouchedRef = useRef(false);
   const draftVersionRef = useRef(0);
@@ -131,20 +145,21 @@ export function useWebClientSettings() {
     serverModeTouchedRef.current = true;
   }, []);
 
+  const clearP2pProbe = useCallback(() => {
+    p2pProbeSeqRef.current += 1;
+    p2pAbortRef.current?.abort();
+    p2pAbortRef.current = null;
+    setP2pProbing(false);
+    setP2pProbe(undefined);
+  }, []);
+
   const setDraft = useCallback<Dispatch<SetStateAction<FormDraft>>>(
     (updater) => {
       draftVersionRef.current += 1;
+      clearP2pProbe();
       setDraftState(updater);
     },
-    [],
-  );
-
-  const setIceServersText = useCallback<Dispatch<SetStateAction<string>>>(
-    (updater) => {
-      draftVersionRef.current += 1;
-      setIceServersTextState(updater);
-    },
-    [],
+    [clearP2pProbe],
   );
 
   useEffect(() => {
@@ -152,8 +167,50 @@ export function useWebClientSettings() {
     return () => {
       mountedRef.current = false;
       probeSeqRef.current += 1;
+      iceProbeSeqRef.current += 1;
+      iceAbortRef.current?.abort();
+      iceAbortRef.current = null;
+      p2pProbeSeqRef.current += 1;
+      p2pAbortRef.current?.abort();
+      p2pAbortRef.current = null;
     };
   }, []);
+
+  const clearIceProbe = useCallback(() => {
+    iceProbeSeqRef.current += 1;
+    iceAbortRef.current?.abort();
+    iceAbortRef.current = null;
+    setIceProbing(false);
+    setIceProbe(undefined);
+  }, []);
+
+  const runIceProbe = useCallback(
+    async (iceServersText: string) => {
+      const validation = validateIceServersText(iceServersText);
+      if (!validation.valid) {
+        clearIceProbe();
+        return;
+      }
+      const seq = ++iceProbeSeqRef.current;
+      iceAbortRef.current?.abort();
+      const controller = new AbortController();
+      iceAbortRef.current = controller;
+      setIceProbing(true);
+      try {
+        const parsed = parseIceServersText(iceServersText);
+        const result = await probeIceServers(parsed, {
+          signal: controller.signal,
+        });
+        if (!mountedRef.current || seq !== iceProbeSeqRef.current) return;
+        setIceProbe(result);
+      } finally {
+        if (mountedRef.current && seq === iceProbeSeqRef.current) {
+          setIceProbing(false);
+        }
+      }
+    },
+    [clearIceProbe],
+  );
 
   const runProbe = useCallback(
     async (options?: {
@@ -172,6 +229,15 @@ export function useWebClientSettings() {
       const eff = resolveEffectiveServers(activeDraft, activeLocal);
 
       setProbing(true);
+      const shouldProbeIce =
+        activeDraft.webrtcEnabled &&
+        validateIceServersText(activeDraft.iceServers).valid;
+      let icePromise: Promise<void> = Promise.resolve();
+      if (shouldProbeIce) {
+        icePromise = runIceProbe(activeDraft.iceServers);
+      } else {
+        clearIceProbe();
+      }
       try {
         const res = await probeWebClientSettings({
           allowedOrigin: activeDraft.customOrigins.join('\n'),
@@ -206,7 +272,6 @@ export function useWebClientSettings() {
             buildPersistedSignature(
               rebasedBaseline,
               res.localServer ?? activeLocal,
-              iceServersText,
             ),
           );
           setDraftState((prev) => {
@@ -301,6 +366,7 @@ export function useWebClientSettings() {
         } else {
           setGatewayProbe(undefined);
         }
+        await icePromise;
       } catch {
         if (mountedRef.current && seq === probeSeqRef.current) {
           setProbeFailed(true);
@@ -321,7 +387,7 @@ export function useWebClientSettings() {
         }
       }
     },
-    [browserOrigin, draft, iceServersText, intl, localServer],
+    [browserOrigin, clearIceProbe, draft, intl, localServer, runIceProbe],
   );
 
   const loadAll = useCallback(async () => {
@@ -354,14 +420,13 @@ export function useWebClientSettings() {
         devicesRes?.total,
       );
 
-      const loadedIceText = loadIceServersText();
-      setIceServersTextState(loadedIceText);
-
       if (settingsRes) {
         configExists = true;
         initialSiteOrigin = settingsRes.siteFrontendOrigin || '';
         initialDraft = {
           enabled: Boolean(settingsRes.enabled),
+          webrtcEnabled: Boolean(settingsRes.webrtcEnabled),
+          iceServers: settingsRes.iceServers || '',
           serverMode: 'external',
           customOrigins: buildInitialOrigins(
             true,
@@ -387,10 +452,9 @@ export function useWebClientSettings() {
 
       setSiteFrontendOrigin(initialSiteOrigin);
       baselineDraftRef.current = initialDraft;
+      clearP2pProbe();
       setDraftState(initialDraft);
-      setSavedSnapshot(
-        buildPersistedSignature(initialDraft, undefined, loadedIceText),
-      );
+      setSavedSnapshot(buildPersistedSignature(initialDraft, undefined));
       setEditingKey(false);
       setKeyDraftInput('');
 
@@ -406,13 +470,14 @@ export function useWebClientSettings() {
     } finally {
       if (mountedRef.current) setLoading(false);
     }
-  }, [browserOrigin]);
+  }, [browserOrigin, clearP2pProbe]);
 
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
 
   const handleSelectDevice = (uuid: string | undefined) => {
+    clearP2pProbe();
     devicePicker.selectDevice(uuid);
     void runProbe({ discoverLocal: false, deviceUuid: uuid });
   };
@@ -490,6 +555,7 @@ export function useWebClientSettings() {
 
   const handleKeyChange = (value: string) => {
     draftVersionRef.current += 1;
+    clearP2pProbe();
     if (!editingKey) setEditingKey(true);
     setKeyDraftInput(value);
   };
@@ -525,8 +591,8 @@ export function useWebClientSettings() {
       siteFrontendOrigin,
     );
 
+    const missing: string[] = [];
     if (effectiveDraft.enabled) {
-      const missing: string[] = [];
       if (!originRes.valid || originRes.origins.length === 0) {
         missing.push(
           intl.formatMessage({
@@ -559,49 +625,56 @@ export function useWebClientSettings() {
           }),
         );
       }
-      if (missing.length > 0) {
-        messageApi.error(
-          intl.formatMessage(
-            {
-              id: 'pages.webClientSettings.saveIncomplete',
-              defaultMessage: 'Please complete valid values for: {fields}',
-            },
-            { fields: missing.join(' / ') },
-          ),
-        );
-        return;
-      }
+    }
+    if (!validateIceServersText(effectiveDraft.iceServers).valid) {
+      missing.push(
+        intl.formatMessage({
+          id: 'pages.webClientSettings.rtc.iceField',
+          defaultMessage: 'ICE Server List (Optional)',
+        }),
+      );
+    }
+    if (missing.length > 0) {
+      messageApi.error(
+        intl.formatMessage(
+          {
+            id: 'pages.webClientSettings.saveIncomplete',
+            defaultMessage: 'Please complete valid values for: {fields}',
+          },
+          { fields: missing.join(' / ') },
+        ),
+      );
+      return;
     }
 
     const saveStartVersion = draftVersionRef.current;
-    const savingIceText = iceServersText;
     setSaving(true);
     try {
       const updated = await updateWebClientSettings({
         enabled: effectiveDraft.enabled,
+        webrtcEnabled: effectiveDraft.webrtcEnabled,
+        iceServers: effectiveDraft.iceServers.trim(),
         allowedOrigin: effectiveDraft.customOrigins.join('\n'),
         idServerUrl: eff.idServerUrl.trim(),
         relayServerUrl: eff.relayServerUrl.trim(),
         serverPublicKey: eff.serverPublicKey.trim(),
       });
-      const parsedIce = parseIceServersText(savingIceText);
-      saveIceServers(parsedIce);
-      const nextIceText = loadIceServersText();
 
       const nextDraft: FormDraft = {
         ...effectiveDraft,
         enabled: Boolean(updated.enabled),
+        webrtcEnabled: Boolean(updated.webrtcEnabled),
+        iceServers: updated.iceServers ?? effectiveDraft.iceServers.trim(),
         idServerUrl: updated.idServerUrl || eff.idServerUrl.trim(),
         relayServerUrl: updated.relayServerUrl || eff.relayServerUrl.trim(),
         serverPublicKey: updated.serverPublicKey || eff.serverPublicKey.trim(),
       };
       baselineDraftRef.current = nextDraft;
-      setSavedSnapshot(
-        buildPersistedSignature(nextDraft, localServer, nextIceText),
-      );
-      if (draftVersionRef.current === saveStartVersion) {
+      clearP2pProbe();
+      setSavedSnapshot(buildPersistedSignature(nextDraft, localServer));
+      const draftUnchanged = draftVersionRef.current === saveStartVersion;
+      if (draftUnchanged) {
         setDraftState(nextDraft);
-        setIceServersTextState(nextIceText);
         setEditingKey(false);
         setKeyDraftInput('');
       }
@@ -611,12 +684,14 @@ export function useWebClientSettings() {
           defaultMessage: 'Web client configuration saved successfully',
         }),
       );
-      void runProbe({
-        targetDraft: nextDraft,
-        discoverLocal: true,
-        deviceUuid: devicePicker.selectedDeviceUuidRef.current,
-        notifyOnError: true,
-      });
+      if (draftUnchanged) {
+        void runProbe({
+          targetDraft: nextDraft,
+          discoverLocal: true,
+          deviceUuid: devicePicker.selectedDeviceUuidRef.current,
+          notifyOnError: true,
+        });
+      }
     } catch (error: unknown) {
       const issues = (
         error as {
@@ -702,12 +777,15 @@ export function useWebClientSettings() {
     ],
   );
 
+  const iceValidation = useMemo(
+    () => validateIceServersText(draft.iceServers),
+    [draft.iceServers],
+  );
   const currentSignature = buildPersistedSignature(
     editingKey && keyDraftInput.trim()
       ? { ...draft, serverPublicKey: keyDraftInput.trim() }
       : draft,
     localServer,
-    iceServersText,
   );
   const isDirty = currentSignature !== savedSnapshot;
   const isLocalMode =
@@ -732,6 +810,56 @@ export function useWebClientSettings() {
     initialState?.currentUser?.name ||
     '';
 
+  const runP2pProbe = useCallback(async () => {
+    const targetId = devicePicker.selectedDeviceItem?.id?.trim();
+    const serverKey = effServers.serverPublicKey.trim();
+    if (!targetId || !serverKey || !draft.enabled || !draft.webrtcEnabled) {
+      return;
+    }
+    const seq = ++p2pProbeSeqRef.current;
+    p2pAbortRef.current?.abort();
+    const controller = new AbortController();
+    p2pAbortRef.current = controller;
+    setP2pProbing(true);
+    try {
+      const parsedIce = validateIceServersText(draft.iceServers).valid
+        ? parseIceServersText(draft.iceServers)
+        : undefined;
+      const result = await probeWebRtcHandshake({
+        targetId,
+        serverPublicKey: serverKey,
+        iceServers: parsedIce,
+        origin: browserOrigin,
+        signal: controller.signal,
+      });
+      if (!mountedRef.current || seq !== p2pProbeSeqRef.current) return;
+      if (result.code !== 'aborted') {
+        setP2pProbe(result);
+      }
+    } catch {
+      if (!mountedRef.current || seq !== p2pProbeSeqRef.current) return;
+      setP2pProbe({
+        status: 'error',
+        code: 'gateway_error',
+        totalLatencyMs: null,
+        answerLatencyMs: null,
+        localIceCount: 0,
+        remoteIceCount: 0,
+      });
+    } finally {
+      if (mountedRef.current && seq === p2pProbeSeqRef.current) {
+        setP2pProbing(false);
+      }
+    }
+  }, [
+    browserOrigin,
+    devicePicker.selectedDeviceItem,
+    draft.enabled,
+    draft.iceServers,
+    draft.webrtcEnabled,
+    effServers.serverPublicKey,
+  ]);
+
   return {
     browserOrigin,
     secureContext,
@@ -742,8 +870,7 @@ export function useWebClientSettings() {
     siteFrontendOrigin,
     draft,
     setDraft,
-    iceServersText,
-    setIceServersText,
+    iceValidation,
     newOriginInput,
     setNewOriginInput,
     originError,
@@ -761,6 +888,10 @@ export function useWebClientSettings() {
     localServer,
     probeResult,
     gatewayProbe,
+    iceProbe,
+    iceProbing,
+    p2pProbe,
+    p2pProbing,
     effServers,
     viewer,
     viewerDisplayName,
@@ -772,6 +903,10 @@ export function useWebClientSettings() {
     discoveredKeyMismatch,
     loadAll,
     runProbe,
+    runIceProbe,
+    clearIceProbe,
+    runP2pProbe,
+    clearP2pProbe,
     handleSearchDevices: devicePicker.handleSearchDevices,
     handleDevicePopupScroll: devicePicker.handleDevicePopupScroll,
     handleSelectDevice,

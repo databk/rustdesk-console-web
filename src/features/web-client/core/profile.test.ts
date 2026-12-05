@@ -128,29 +128,65 @@ test('complete WSS relay advertisements must match the fixed configured endpoint
 test('ICE servers are optional and validated when present', () => {
   expect(validateProfile(profile)).toEqual(profile);
   const stun = { urls: 'stun:stun.example.test:3478' };
+  const stunFqdn = { urls: 'stun:stun.example.test.:3478' };
+  const stunIpv6 = { urls: 'stun:[2001:db8::1]:3478' };
   const turn = {
     urls: 'turn:turn.example.test:3478',
     username: 'user',
     credential: 'secret',
   };
-  expect(validateProfile({ ...profile, iceServers: [stun, turn] })).toEqual({
+  const turnIpv6 = {
+    urls: 'turns:[2001:db8::1]:5349?transport=tcp',
+    username: 'bob',
+    credential: 'pass',
+  };
+  expect(
+    validateProfile({
+      ...profile,
+      iceServers: [stun, stunFqdn, stunIpv6, turn, turnIpv6],
+    }),
+  ).toEqual({
     ...profile,
-    iceServers: [stun, turn],
+    iceServers: [stun, stunFqdn, stunIpv6, turn, turnIpv6],
   });
   expect(normalizeIceServers(undefined)).toBeUndefined();
   expect(normalizeIceServers([])).toBeUndefined();
   expect(normalizeIceServers([stun])).toEqual([stun]);
   for (const invalid of [
     { urls: 'http://example.test' },
+    { urls: 'stun://example.test:3478' },
+    { urls: 'stuns:example.test:5349' },
+    { urls: 'stuns:[2001:db8::1]:5349' },
+    { urls: 'stun:.:3478' },
+    { urls: 'stun:example..test:3478' },
+    { urls: 'stun:192.0.2.1.:3478' },
+    { urls: 'turn://example.test:3478', username: 'u', credential: 'p' },
+    { urls: 'turn:example.test:3478' },
+    { urls: 'turns:example.test:5349' },
     { urls: 'stun: example.test' },
     { urls: 'stun:example.test?q=1' },
+    { urls: 'stun:example.test:99999' },
+    { urls: 'stun:example.test:0' },
+    { urls: 'stun:example.test:abc' },
+    { urls: 'stun:example.test/path' },
+    { urls: 'stun:999.0.0.1:3478' },
+    { urls: 'stun:1.2:3478' },
+    { urls: 'stun:[bad:::1]:3478' },
+    { urls: 'stun:[2001:db8::1]:99999' },
+    { urls: 'stun:example.test:3478:extra' },
+    { urls: 'stun:user@example.test:3478' },
+    { urls: 'stun:example.test\u0007' },
     { urls: `stun:${'x'.repeat(ICE_LIMITS.urls)}` },
+    { urls: 'stun:example.test', username: 'u', credential: 'p' },
+    { urls: 'turn:example.test:3478', username: 'only-user' },
     {
-      urls: 'stun:example.test',
+      urls: 'turn:example.test:3478',
       username: 'x'.repeat(ICE_LIMITS.credential + 1),
+      credential: 'p',
     },
     {
-      urls: 'stun:example.test',
+      urls: 'turn:example.test:3478',
+      username: 'u',
       credential: 'x'.repeat(ICE_LIMITS.credential + 1),
     },
     { urls: 123 },

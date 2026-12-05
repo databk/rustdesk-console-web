@@ -87,6 +87,8 @@ export default {
   'pages.webClientSettings.tab.defaultTag': 'По умолчанию',
   'pages.webClientSettings.tab.webrtc': 'Ускорение WebRTC P2P',
   'pages.webClientSettings.tab.plannedTag': 'Этап 3',
+  'pages.webClientSettings.tab.enabledTag': 'Включено',
+  'pages.webClientSettings.tab.disabledTag': 'Выключено',
 
   'pages.webClientSettings.topo.tip':
     'Нажмите на узел или метку статуса, чтобы перейти к настройке ниже',
@@ -123,8 +125,10 @@ export default {
   'pages.webClientSettings.topo.rtcIceOff': 'Выключено',
   'pages.webClientSettings.topo.rtcIcePlanned': 'План этапа 3',
   'pages.webClientSettings.topo.signaling': 'Сигналинг',
+  'pages.webClientSettings.topo.p2pRailDisabled':
+    'WebRTC P2P отключён · Все сессии идут через управляемый Relay',
   'pages.webClientSettings.topo.p2pRail':
-    'Прямой канал WebRTC P2P · Автооткат на hbbr через 2,5с',
+    'WebRTC P2P готов · Автооткат на hbbr при таймауте',
   'pages.webClientSettings.topo.p2pRailFallback':
     'Устройство недоступно или < 1.5.0 · Откат на hbbr relay',
   'pages.webClientSettings.topo.p2pRailPlanned': 'Прямой WebRTC P2P (Этап 3)',
@@ -289,9 +293,23 @@ export default {
   'pages.webClientSettings.rtc.iceDesc':
     'Помогают определить внешний NAT-адрес.',
   'pages.webClientSettings.rtc.iceField': 'Список ICE (необязательно)',
-  'pages.webClientSettings.rtc.stage3Persist': 'Глобальное хранение на Этапе 3',
+  'pages.webClientSettings.rtc.stage3Persist': 'Глобальная настройка',
+  'pages.webClientSettings.rtc.siteWideDefault': 'Глобально · Встроенный STUN',
+  'pages.webClientSettings.rtc.siteWideCustom':
+    'Глобально · {count} сервер(ов)',
+  'pages.webClientSettings.rtc.iceInvalid': 'Неверный формат ICE',
+  'pages.webClientSettings.rtc.iceTooLong': 'Превышено {max} симв.',
+  'pages.webClientSettings.rtc.iceTooMany': 'Превышено {max} записей',
+  'pages.webClientSettings.rtc.boundaryNote':
+    'Трафик P2P идёт в обход Console: стандартные браузеры проверяют отзыв прав каждые 15с и кооперативно отключаются, но Console не может принудительно разорвать соединение модифицированного клиента на сетевом уровне. Оставьте WebRTC выключенным, если требуется строгое серверное отключение. Учётные данные TURN передаются только при включении.',
+  'pages.webClientSettings.validation.iceServers':
+    'Неверный список ICE (допустимы только stun:, turn:, turns:; для TURN нужны логин и пароль)',
+  'pages.webClientSettings.validation.iceServersTooLong':
+    'Список серверов ICE не должен превышать {max} символов',
+  'pages.webClientSettings.validation.iceServersTooMany':
+    'Список серверов ICE допускает не более {max} записей',
   'pages.webClientSettings.rtc.icePlaceholder':
-    'Если пусто, используется встроенный STUN; свой список заменяет значения по умолчанию (укажите STUN вместе с turn:turn.example.com:3478)',
+    'Если пусто, используется встроенный STUN; свой список заменяет значения по умолчанию (укажите STUN вместе с turn:turn.example.com:3478 user pass)',
   'pages.webClientSettings.rtc.deviceTitle': 'Проверка устройства',
   'pages.webClientSettings.rtc.deviceDesc':
     'Проверяет поддержку WebRTC версией клиента.',
@@ -354,11 +372,149 @@ export default {
   'pages.webClientSettings.help.rtcReq.line1':
     'Нужен RustDesk 1.5.0+ и совместимый hbbs; старые клиенты остаются на Relay.',
   'pages.webClientSettings.help.rtcReq.line2':
-    'При успешном WebRTC P2P с локальными ICE-настройками браузера трафик идёт мимо Console; глобальная политика WebRTC появится на Этапе 3.',
+    'После установки P2P браузер проверяет статус отзыва каждые 15с; отключите WebRTC при строгом сетевом контроле.',
   'pages.webClientSettings.originMaxReached':
     'Можно указать не более {max} разрешённых источников.',
   'pages.webClientSettings.origin.tagInvalid': 'Некорректно',
   'pages.webClientSettings.probeFailed':
     'Не удалось выполнить проверку соединения. Проверьте сеть или службу Console.',
   'pages.webClientSettings.tab.transportAria': 'Режим передачи',
+  'pages.webClientSettings.topo.peerSelectAria': 'Выбрать целевое устройство',
+  'pages.webClientSettings.topo.rtcIceOkTurn': 'ОК {ms}ms · TURN',
+  'pages.webClientSettings.topo.rtcIceOkStun': 'ОК {ms}ms · NAT',
+  'pages.webClientSettings.topo.rtcIceTurnPartial': 'STUN ОК · TURN сбой',
+  'pages.webClientSettings.topo.rtcIceHostOnly': 'Только LAN · Нет STUN',
+  'pages.webClientSettings.topo.rtcIceTurnAuthFail': 'Ошибка auth TURN',
+  'pages.webClientSettings.topo.rtcIceUnavailable': 'WebRTC недоступен',
+  'pages.webClientSettings.topo.rtcIceUnreachable': 'ICE недоступен',
+  'pages.webClientSettings.topo.p2pRailBlockedPerm':
+    'WebRTC P2P заблокирован · Нет права веб-управления',
+  'pages.webClientSettings.topo.p2pRailTurnAuthFail':
+    'WebRTC P2P заблокирован · Ошибка авторизации TURN (ICE {code})',
+  'pages.webClientSettings.topo.p2pRailUnavailable':
+    'WebRTC P2P недоступен · Браузер не поддерживает RTCPeerConnection',
+  'pages.webClientSettings.topo.p2pRailIceUnreachable':
+    'WebRTC P2P заблокирован · Не получены ICE-кандидаты (проверьте UDP / ICE)',
+  'pages.webClientSettings.topo.p2pRailBlockedPeerDetail':
+    'WebRTC P2P заблокирован · {reason}',
+  'pages.webClientSettings.topo.p2pRailFallbackVersion':
+    'Устройство {version} не поддерживает WebRTC · Используется hbbr',
+  'pages.webClientSettings.topo.p2pRailProbing':
+    'WebRTC P2P · Проверка STUN / TURN…',
+  'pages.webClientSettings.rtc.iceDiagDisabled':
+    'Включите WebRTC P2P выше для проверки STUN / TURN из браузера.',
+  'pages.webClientSettings.rtc.iceDiagProbing':
+    'Проверка сбора ICE-кандидатов STUN / TURN в браузере…',
+  'pages.webClientSettings.rtc.iceDiagIdle':
+    'Нажмите «Проверить связь» выше, чтобы проверить STUN / TURN из браузера.',
+  'pages.webClientSettings.rtc.iceDiagOkTurn':
+    'Получен relay-кандидат TURN ({ms}ms); обход симметричного NAT доступен.',
+  'pages.webClientSettings.rtc.iceDiagOkStun':
+    'Получен публичный NAT-кандидат (srflx) через STUN ({ms}ms).',
+  'pages.webClientSettings.rtc.iceDiagTurnPartial':
+    'STUN ответил ({ms}ms), но TURN не вернул relay-кандидат{detail}; симметричный NAT уйдёт на hbbr.',
+  'pages.webClientSettings.rtc.iceDiagHostOnly':
+    'Собраны только LAN-кандидаты; STUN/TURN не ответили{detail}. В LAN возможен P2P, через интернет — hbbr.',
+  'pages.webClientSettings.rtc.iceDiagTurnAuth':
+    'Сервер TURN отклонил учётные данные (ICE {code}). Проверьте логин и пароль.',
+  'pages.webClientSettings.rtc.iceDiagUnavailable':
+    'RTCPeerConnection недоступен в этом браузере; сессии останутся на ретрансляторе.',
+  'pages.webClientSettings.rtc.iceDiagInvalidConfig':
+    'Браузер отклонил конфигурацию ICE при создании RTCPeerConnection.',
+  'pages.webClientSettings.rtc.iceDiagNoCandidates':
+    'Не получено ни одного ICE-кандидата{detail}. Проверьте WebRTC, UDP-файрвол или адреса ICE.',
+  'pages.webClientSettings.rtc.accessDesc':
+    'Проверяет права аккаунта и готовность устройства к WebRTC P2P.',
+  'pages.webClientSettings.rtc.permMissing':
+    'WebRTC P2P: Требуется веб-управление',
+  'pages.webClientSettings.rtc.permReady': 'WebRTC P2P: Доступен',
+  'pages.webClientSettings.rtc.permPolicyOff': 'WebRTC P2P: Отключён политикой',
+  'pages.webClientSettings.rtc.checkSignaling': 'Устройство и сигналинг',
+  'pages.webClientSettings.rtc.signalingConsoleOnline': 'Активно и онлайн',
+  'pages.webClientSettings.rtc.signalingReady': 'Онлайн и зарегистрировано',
+  'pages.webClientSettings.rtc.routeFallbackVersion':
+    'Откат на relay (< 1.5.0)',
+  'pages.webClientSettings.rtc.routeFallbackIceInvalid':
+    'Откат на relay (неверный ICE)',
+  'pages.webClientSettings.rtc.routeFallbackTurnAuth':
+    'Откат на relay (ошибка TURN)',
+  'pages.webClientSettings.rtc.routeFallbackIceFail':
+    'Откат на relay (сбой ICE)',
+  'pages.webClientSettings.rtc.routeLanOnly': 'Только LAN P2P (WAN relay)',
+  'pages.webClientSettings.rtc.routeStunOnly': 'STUN P2P (TURN сбой)',
+  'pages.webClientSettings.rtc.routeP2pVerified': 'P2P готов ({ms}ms)',
+  'pages.webClientSettings.rtc.badgeRelayOff': 'Только relay (WebRTC выкл.)',
+  'pages.webClientSettings.rtc.badgeFallbackVersion':
+    'Откат на relay (< 1.5.0)',
+  'pages.webClientSettings.rtc.badgeIceBlocked':
+    'P2P заблокирован ({passed}/{total})',
+  'pages.webClientSettings.rtc.badgePartialCount':
+    'Частичный P2P ({passed}/{total})',
+  'pages.webClientSettings.rtc.badgeReadyCount': 'P2P готов ({passed}/{total})',
+  'pages.webClientSettings.rtc.p2pProbeBtn': 'Тест P2P-рукопожатия',
+  'pages.webClientSettings.rtc.p2pProbeSaveFirst':
+    'Сначала сохраните настройки перед живым тестом P2P.',
+  'pages.webClientSettings.rtc.p2pProbeEnableFirst':
+    'Сначала включите веб-клиент и WebRTC.',
+  'pages.webClientSettings.rtc.p2pProbeNoPerm':
+    'Требуется разрешение на веб-управление.',
+  'pages.webClientSettings.rtc.p2pProbing':
+    'Выполняется живой тест WebRTC P2P-рукопожатия (без всплывающих окон, немедленный разрыв)…',
+  'pages.webClientSettings.rtc.p2pRouteDirectNoIce':
+    'Прямая локальная / виртуальная сеть',
+  'pages.webClientSettings.rtc.p2pRouteNatStun': 'Обход NAT',
+  'pages.webClientSettings.rtc.p2pRouteTurnRelay': 'Через TURN-сервер',
+  'pages.webClientSettings.rtc.p2pRouteGeneric': 'Прямое WebRTC P2P',
+  'pages.webClientSettings.rtc.p2pProbePeerAddr': 'Узел {addr}',
+  'pages.webClientSettings.rtc.p2pProbeOk': 'Живой P2P успешен: {detail}',
+  'pages.webClientSettings.rtc.p2pProbeNoRemoteIce':
+    'Сбой P2P: клиент {ver} ответил, но сетевые адреса не поступили (проверьте пересылку Trickle ICE в hbbs)',
+  'pages.webClientSettings.rtc.p2pProbeNoAnswer':
+    'Сбой P2P: клиент {ver} не вернул ответ WebRTC (нужен клиент 1.5.0+)',
+  'pages.webClientSettings.rtc.p2pProbeOffline':
+    'Сбой P2P: устройство не в сети или отклонило сигнализацию.',
+  'pages.webClientSettings.rtc.p2pProbeAuthDenied':
+    'Сбой P2P: отказано в авторизации (проверьте права и область устройств).',
+  'pages.webClientSettings.rtc.p2pProbeGatewayError':
+    'Сбой P2P: не удалось завершить рукопожатие со шлюзом WebSocket.',
+  'pages.webClientSettings.rtc.p2pProbeTimeout':
+    'Сбой P2P: ни прямое локальное/VPN-подключение, ни обход NAT не удались ({ms}мс; проверьте UDP или настройте TURN)',
+  'pages.webClientSettings.rtc.routeLiveBothOk': 'Прямой + NAT проверены',
+  'pages.webClientSettings.rtc.routeLiveDirectOnly':
+    'Прямое локальное / VPN проверено',
+  'pages.webClientSettings.rtc.routeLiveNatOnly':
+    'Публичный NAT / TURN проверен',
+  'pages.webClientSettings.rtc.routeLiveBothFail':
+    'P2P недоступен (ретранслятор)',
+  'pages.webClientSettings.rtc.p2pRowDirectLabel':
+    'Локальная / виртуальная сеть:',
+  'pages.webClientSettings.rtc.p2pRowNatLabel': 'Публичный NAT / TURN:',
+  'pages.webClientSettings.rtc.p2pPathOkDetail': 'Подключено · {meta}',
+  'pages.webClientSettings.rtc.p2pDirectFailReason':
+    'Недоступно · Проверьте локальную/VPN-сеть или файрвол',
+  'pages.webClientSettings.rtc.p2pNatStunOkDetail': 'Подключено · {meta}',
+  'pages.webClientSettings.rtc.p2pNatTurnOkDetail':
+    'Подключено · TURN · {meta}',
+  'pages.webClientSettings.rtc.p2pNatSameNatReason':
+    'Недоступно · Общий публичный IP (возможно отключён NAT hairpinning)',
+  'pages.webClientSettings.rtc.p2pNatFailReason':
+    'Недоступно · Проверьте UDP или настройте TURN',
+  'pages.webClientSettings.topo.p2pDirectUntested': 'Локальное / VPN прямое',
+  'pages.webClientSettings.topo.p2pDualProbing':
+    'Проверка прямого и NAT-подключения…',
+  'pages.webClientSettings.topo.p2pDirectLiveOkAddr':
+    'Локальное / VPN · {addr} ({ms}мс)',
+  'pages.webClientSettings.topo.p2pDirectLiveOk':
+    'Локальное / VPN · Подключено ({ms}мс)',
+  'pages.webClientSettings.topo.p2pDirectLiveFailNatOk':
+    'Локальное / VPN · Недоступно',
+  'pages.webClientSettings.topo.p2pDirectLiveFail':
+    'Локальное / VPN · Недоступно',
+  'pages.webClientSettings.topo.p2pLiveSharedFail': 'Сбой живого P2P-теста',
+  'pages.webClientSettings.topo.rtcIceLiveNatOkAddr':
+    'Подключено · {addr} ({ms}мс)',
+  'pages.webClientSettings.topo.rtcIceLiveNatOk': 'Подключено ({ms}мс)',
+  'pages.webClientSettings.topo.rtcIceLiveTurnOk': 'TURN подключён ({ms}мс)',
+  'pages.webClientSettings.topo.rtcIceLiveNatSameNat': 'Общий NAT · Нет связи',
+  'pages.webClientSettings.topo.rtcIceLiveNatFail': 'NAT недоступен',
 };

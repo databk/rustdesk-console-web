@@ -15,6 +15,7 @@ import {
   cryptoReady,
   decodeServerKey,
   derivePasswordHash,
+  dtlsFingerprintBound,
   type KxVersion,
   verifyIdentity,
 } from './crypto';
@@ -53,6 +54,19 @@ export type SessionState =
   | 'connected'
   | 'closed'
   | 'failed';
+export type WebRtcFallbackReason =
+  | 'disabled'
+  | 'offer_failed'
+  | 'peer_no_answer'
+  | 'answer_invalid'
+  | 'no_remote_ice'
+  | 'ice_failed'
+  | 'timeout';
+
+export interface TransportSelectionDetail {
+  fallbackReason?: WebRtcFallbackReason;
+}
+
 export interface SessionEvents {
   authentication?: (succeeded: boolean) => void;
   security: (kxVersion: KxVersion | undefined) => void;
@@ -60,6 +74,10 @@ export interface SessionEvents {
   error: (code: SessionErrorCode) => void;
   message: (message: hbb.Message) => void | Promise<void>;
   permissions: (permissions: SessionPermissions) => void;
+  transportSelected?: (
+    transport: 'webrtc' | 'relay',
+    detail?: TransportSelectionDetail,
+  ) => void | Promise<void>;
 }
 export interface SessionPermissions {
   keyboard: boolean;
@@ -127,15 +145,42 @@ function sameProfile(a: ServerProfile, b: ServerProfile) {
 // Mirrors the native controller's relay-fallback delay: an already-established
 // relay result is held back this long while a WebRTC attempt is still in flight.
 const RELAY_FALLBACK_DELAY_MS = 2500;
+const WEBRTC_OFFER_TIMEOUT_MS = 4000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new SessionError('timeout')), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
 
 interface TransportRace {
   transport: BinaryTransport;
   kind: 'webrtc' | 'relay';
+  webrtcTimedOut?: boolean;
+  webrtcError?: unknown;
 }
 
 // WebRTC is preferred: a WebRTC success wins immediately, a relay success is
-// held for the fallback delay before it is used. The first leg to settle under
-// these rules wins; both failing rejects with the WebRTC error.
+// held for the fallback delay before it is used. If the held relay closes early
+// due to a relay transport error, discard it so an in-flight WebRTC attempt can
+// still win; auth/session revocation closes fail immediately.
+function isFatalRelayError(error: unknown): error is SessionError {
+  return (
+    error instanceof SessionError &&
+    (error.code === 'sessionExpired' || error.code === 'authorization')
+  );
+}
+
 function raceTransports(
   webrtc: Promise<BinaryTransport>,
   relay: Promise<BinaryTransport>,
@@ -155,16 +200,29 @@ function raceTransports(
       | { ok: false; error: unknown }
       | undefined;
     let relayTimer: ReturnType<typeof setTimeout> | undefined;
-    const finish = (kind: 'webrtc' | 'relay', value: BinaryTransport) => {
+    let unsubRelayClose: (() => void) | undefined;
+    const cleanup = () => {
+      if (relayTimer) {
+        clearTimeout(relayTimer);
+        relayTimer = undefined;
+      }
+      unsubRelayClose?.();
+      unsubRelayClose = undefined;
+    };
+    const finish = (
+      kind: 'webrtc' | 'relay',
+      value: BinaryTransport,
+      meta?: { webrtcTimedOut?: boolean; webrtcError?: unknown },
+    ) => {
       if (settled) return;
       settled = true;
-      if (relayTimer) clearTimeout(relayTimer);
-      resolve({ transport: value, kind });
+      cleanup();
+      resolve({ transport: value, kind, ...meta });
     };
     const failAll = (error: unknown) => {
       if (settled) return;
       settled = true;
-      if (relayTimer) clearTimeout(relayTimer);
+      cleanup();
       reject(error);
     };
     const settle = () => {
@@ -172,10 +230,19 @@ function raceTransports(
         finish('webrtc', webrtcResult.value);
         return;
       }
-      // If WebRTC has already failed, resolve relay immediately without
-      // waiting for the fallback delay.
-      if (relayResult?.ok && (!relayTimer || webrtcResult?.ok === false)) {
-        finish('relay', relayResult.value);
+      // If WebRTC has already failed, resolve an active relay immediately without
+      // waiting for the fallback delay. Never select a relay that already closed.
+      if (
+        relayResult?.ok &&
+        !relayResult.value.closed &&
+        (!relayTimer || webrtcResult?.ok === false)
+      ) {
+        finish('relay', relayResult.value, {
+          webrtcTimedOut: webrtcResult === undefined,
+          ...(webrtcResult && !webrtcResult.ok
+            ? { webrtcError: webrtcResult.error }
+            : {}),
+        });
         return;
       }
       if (webrtcResult && !webrtcResult.ok && relayResult && !relayResult.ok) {
@@ -194,7 +261,32 @@ function raceTransports(
     );
     relay.then(
       (value) => {
+        if (settled) return;
+        if (value.closed) {
+          const err = value.endError ?? new SessionError('transport');
+          if (isFatalRelayError(err)) {
+            failAll(err);
+            return;
+          }
+          relayResult = { ok: false, error: err };
+          settle();
+          return;
+        }
         relayResult = { ok: true, value };
+        unsubRelayClose = value.onClose((err) => {
+          if (settled) return;
+          if (relayTimer) {
+            clearTimeout(relayTimer);
+            relayTimer = undefined;
+          }
+          unsubRelayClose = undefined;
+          if (isFatalRelayError(err)) {
+            failAll(err);
+            return;
+          }
+          relayResult = { ok: false, error: err };
+          settle();
+        });
         if (webrtcResult && !webrtcResult.ok) {
           settle();
           return;
@@ -205,6 +297,11 @@ function raceTransports(
         }, fallbackDelayMs);
       },
       (error) => {
+        if (settled) return;
+        if (isFatalRelayError(error)) {
+          failAll(error);
+          return;
+        }
         relayResult = { ok: false, error };
         settle();
       },
@@ -328,18 +425,33 @@ export class RemoteSession {
       }
       this.sessionId = this.reuse?.sessionId ?? randomSessionId();
       // WebRTC offerer: browser P2P over ICE, optional and best-effort.
+      // File transfer channels stay on Controlled Relay so password reuse and
+      // server-side file grant lifecycles stay intact.
       let offerer: WebRtcOfferer | undefined;
       let webrtcSdpOffer = '';
-      if (profile.iceServers?.length) {
+      let preRaceFallback: WebRtcFallbackReason | undefined =
+        this.kind === 'desktop' && profile.iceServers?.length
+          ? undefined
+          : 'disabled';
+      if (this.kind === 'desktop' && profile.iceServers?.length) {
         try {
           offerer = new WebRtcOfferer(profile.iceServers, this.rtcFactory);
           this.offerer = offerer;
-          webrtcSdpOffer = await offerer.createOffer();
-        } catch {
+          webrtcSdpOffer = await withTimeout(
+            offerer.createOffer(),
+            WEBRTC_OFFER_TIMEOUT_MS,
+          );
+          this.current(generation);
+        } catch (error) {
           offerer?.close();
+          if (this.offerer === offerer) this.offerer = undefined;
           offerer = undefined;
-          this.offerer = undefined;
           webrtcSdpOffer = '';
+          preRaceFallback = 'offer_failed';
+          this.current(generation);
+          if (error instanceof SessionError && error.code === 'cancelled') {
+            throw error;
+          }
         }
       }
       const rendezvous = new BinaryTransport(this.socketFactory);
@@ -364,8 +476,35 @@ export class RemoteSession {
           },
         }).finish(),
       );
-      const response = hbb.RendezvousMessage.decode(await rendezvous.receive());
-      this.current(generation);
+      let response: hbb.RendezvousMessage | undefined;
+      let remoteIceReceived = 0;
+      let preReplyIceCount = 0;
+      const replyDeadline = Date.now() + 12_000;
+      while (!response) {
+        const remainingReplyMs = replyDeadline - Date.now();
+        if (remainingReplyMs <= 0) throw new SessionError('timeout');
+        const decoded = hbb.RendezvousMessage.decode(
+          await rendezvous.receive(remainingReplyMs),
+        );
+        this.current(generation);
+        if (decoded.iceCandidate) {
+          const earlyCandidate = decoded.iceCandidate.candidate;
+          if (offerer && earlyCandidate && preReplyIceCount < 64) {
+            preReplyIceCount += 1;
+            const ice = decoded.iceCandidate;
+            if (offerer.sessionKey && ice.sessionKey === offerer.sessionKey) {
+              remoteIceReceived += 1;
+              try {
+                await offerer.addRemoteIce(earlyCandidate);
+              } catch {
+                // Ignore a malformed early candidate so the reply loop continues.
+              }
+            }
+          }
+          continue;
+        }
+        response = decoded;
+      }
       const relay = response.relayResponse;
       if (!relay) {
         const failure = response.punchHoleResponse;
@@ -400,6 +539,9 @@ export class RemoteSession {
       const webrtcAnswer = relay.webrtcSdpAnswer || '';
       const rtc = offerer && webrtcAnswer ? offerer : undefined;
       const webrtcViable = rtc !== undefined;
+      if (!webrtcViable && !preRaceFallback) {
+        preRaceFallback = 'peer_no_answer';
+      }
       // Trickle ICE candidates ride the rendezvous socket until the DataChannel
       // opens or the relay wins and signaling is torn down.
       if (rtc) {
@@ -409,7 +551,11 @@ export class RemoteSession {
           try {
             rendezvous.send(
               hbb.RendezvousMessage.encode({
-                iceCandidate: { candidate },
+                iceCandidate: {
+                  id: this.targetId,
+                  sessionKey: rtc.sessionKey,
+                  candidate,
+                },
               }).finish(),
             );
           } catch {
@@ -424,8 +570,19 @@ export class RemoteSession {
                 const bytes = await rendezvous.receive();
                 if (generation !== this.generation) return;
                 const message = hbb.RendezvousMessage.decode(bytes);
-                if (message.iceCandidate?.candidate)
-                  await rtc.addRemoteIce(message.iceCandidate.candidate);
+                const ice = message.iceCandidate;
+                if (
+                  ice?.candidate &&
+                  rtc.sessionKey &&
+                  ice.sessionKey === rtc.sessionKey
+                ) {
+                  remoteIceReceived += 1;
+                  try {
+                    await rtc.addRemoteIce(ice.candidate);
+                  } catch {
+                    // Ignore a single rejected/malformed candidate so trickle ICE continues.
+                  }
+                }
               }
             } catch {
               // rendezvous closed; the WebRTC leg fails on its own.
@@ -456,9 +613,15 @@ export class RemoteSession {
         );
         return transport;
       })();
+      let answerInvalid = false;
       const webrtcLeg = rtc
         ? (async (): Promise<BinaryTransport> => {
-            await rtc.setRemoteAnswer(webrtcAnswer);
+            try {
+              await rtc.setRemoteAnswer(webrtcAnswer);
+            } catch (error) {
+              answerInvalid = true;
+              throw error;
+            }
             await rtc.whenOpen();
             const transport = new BinaryTransport(() => rtc.asSocket());
             await transport.open('webrtc');
@@ -467,6 +630,8 @@ export class RemoteSession {
           })()
         : new Promise<BinaryTransport>(() => {});
       let transport: BinaryTransport;
+      let usingWebRtc = false;
+      let verifiedWebRtcOffer: ReturnType<typeof verifyIdentity> | undefined;
       try {
         const winner = await raceTransports(
           webrtcLeg,
@@ -477,43 +642,130 @@ export class RemoteSession {
         // The user may have cancelled while the race was pending.
         this.current(generation);
         transport = winner.transport;
-        if (winner.kind === 'webrtc') {
+        usingWebRtc = winner.kind === 'webrtc';
+        if (usingWebRtc) {
+          const remoteFingerprint = rtc?.remoteFingerprint ?? '';
+          // Verify peer identity and DTLS certificate fingerprint binding BEFORE
+          // requesting Console takeover or closing the backup relay socket so an
+          // unverified/MITM peer never marks the grant as WebRTC.
+          try {
+            const signed = hbb.Message.decode(await transport.receive())
+              .signedId?.id;
+            this.current(generation);
+            if (!signed) throw new SessionError('identity');
+            const offer = verifyIdentity(
+              signed,
+              peerIdentity.publicKey,
+              this.targetId,
+            );
+            if (
+              !dtlsFingerprintBound(
+                offer.dtlsFingerprint ?? '',
+                remoteFingerprint,
+              )
+            ) {
+              throw new SessionError('identity');
+            }
+            verifiedWebRtcOffer = offer;
+            if (
+              relayTransport?.closed &&
+              isFatalRelayError(relayTransport.endError)
+            ) {
+              throw relayTransport.endError;
+            }
+            if (transport.closed) {
+              throw transport.endError ?? new SessionError('transport');
+            }
+            const takeover = this.events.transportSelected?.('webrtc');
+            if (takeover) {
+              await new Promise<void>((resolve, reject) => {
+                let done = false;
+                const finish = (ok: boolean, err?: unknown) => {
+                  if (done) return;
+                  done = true;
+                  unsubClose();
+                  if (ok) resolve();
+                  else reject(err);
+                };
+                const unsubClose = transport.onClose((err) =>
+                  finish(false, err),
+                );
+                Promise.resolve(takeover).then(
+                  () => finish(true),
+                  (err) => finish(false, err),
+                );
+              });
+            }
+            this.current(generation);
+            if (transport.closed) {
+              throw transport.endError ?? new SessionError('transport');
+            }
+          } catch (error) {
+            transport.close();
+            throw error;
+          }
           relayTransport?.close();
           relayTransport = undefined;
         } else {
+          const fallbackReason: WebRtcFallbackReason =
+            preRaceFallback ??
+            (answerInvalid
+              ? 'answer_invalid'
+              : remoteIceReceived === 0 && !rtc?.remoteHasInlineCandidates
+                ? 'no_remote_ice'
+                : winner.webrtcTimedOut
+                  ? 'timeout'
+                  : 'ice_failed');
+          await this.events.transportSelected?.('relay', { fallbackReason });
+          this.current(generation);
           offerer?.close();
         }
-        this.offerer = undefined;
+        if (this.offerer === offerer) this.offerer = undefined;
         // Either way the signaling socket is no longer needed.
         rendezvous.close();
       } catch (error) {
         offerer?.close();
-        this.offerer = undefined;
+        if (this.offerer === offerer) this.offerer = undefined;
         relayTransport?.close();
         rendezvous.close();
         throw error;
       }
       this.transport = transport;
-      const signed = hbb.Message.decode(await transport.receive()).signedId?.id;
-      this.current(generation);
-      if (!signed) throw new SessionError('identity');
-      // Only the peer-signed session offer negotiates KX, not relay metadata.
-      const offer = verifyIdentity(
-        signed,
-        peerIdentity.publicKey,
-        this.targetId,
-      );
-      const exchange = createKeyExchange(offer);
-      try {
-        transport.send(
-          hbb.Message.encode({ publicKey: exchange.publicKey }).finish(),
+      if (usingWebRtc) {
+        const exchange = createKeyExchange(verifiedWebRtcOffer!, 0);
+        try {
+          transport.send(
+            hbb.Message.encode({ publicKey: exchange.publicKey }).finish(),
+          );
+        } finally {
+          // WebRTC DataChannels are encrypted by DTLS; RustDesk's WebRTCStream
+          // treats set_key as a no-op and sends raw framed protobufs.
+          exchange.cipher.dispose();
+        }
+        this.events.security(0);
+      } else {
+        const signed = hbb.Message.decode(await transport.receive()).signedId
+          ?.id;
+        this.current(generation);
+        if (!signed) throw new SessionError('identity');
+        // Only the peer-signed session offer negotiates KX, not relay metadata.
+        const offer = verifyIdentity(
+          signed,
+          peerIdentity.publicKey,
+          this.targetId,
         );
-        transport.secure(exchange.cipher);
-      } catch (error) {
-        exchange.cipher.dispose();
-        throw error;
+        const exchange = createKeyExchange(offer);
+        try {
+          transport.send(
+            hbb.Message.encode({ publicKey: exchange.publicKey }).finish(),
+          );
+          transport.secure(exchange.cipher);
+        } catch (error) {
+          exchange.cipher.dispose();
+          throw error;
+        }
+        this.events.security(exchange.kxVersion);
       }
-      this.events.security(exchange.kxVersion);
       this.transition(
         this.kind === 'desktop' && this.credentials
           ? 'checkingCredentials'

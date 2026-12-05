@@ -1,5 +1,7 @@
 import type { useIntl } from '@umijs/max';
-import type { EvaluatedDeviceReadiness, NodeTone } from './helpers';
+import type { IceProbeResult } from '@/features/web-client/core/ice-probe';
+import type { P2pHandshakeProbeResult } from '@/features/web-client/core/p2p-probe';
+import type { EvaluatedDeviceReadiness, NodeTone, RouteTab } from './helpers';
 import type { TopologyNodeStatuses } from './types';
 
 type IntlShape = ReturnType<typeof useIntl>;
@@ -22,6 +24,7 @@ export interface WirePathDef {
   midY?: number;
   broken?: boolean;
   color: string;
+  strokeWidth?: number;
   styleKind: 'flowing' | 'flowingFast' | 'probing' | 'dashed';
   marker: string;
   packet: boolean;
@@ -161,6 +164,11 @@ export interface WebRtcTopologyInput {
   enabled: boolean;
   iceValid: boolean;
   planned?: boolean;
+  viewerCanConnect?: boolean;
+  iceProbing?: boolean;
+  iceProbe?: IceProbeResult;
+  p2pProbing?: boolean;
+  p2pProbe?: P2pHandshakeProbeResult;
 }
 
 export function computeUnifiedTopologyGeom(
@@ -170,42 +178,195 @@ export function computeUnifiedTopologyGeom(
   intl: IntlShape,
   draftEnabled: boolean,
   webrtc: WebRtcTopologyInput,
+  activeTab: RouteTab = 'webrtc',
 ): { paths: WirePathDef[]; chips: WireChipDef[] } | null {
   const nB = getBox('u-browser');
-  const nC = getBox('u-console');
-  const nS = getBox('u-hbbs');
-  const nR = getBox('u-hbbr');
-  const nI = getBox('u-ice');
   const nP = getBox('u-peer');
-  if (!nB || !nC || !nS || !nR || !nI || !nP) return null;
+  if (!nB || !nP) return null;
 
-  const cMidX = (nC.r + nS.l) / 2;
-  const pMidX = (nS.r + nP.l) / 2;
   const peerFailed =
     deviceEval.hasDevice && deviceEval.checks.some((c) => c.tone === 'error');
   const peerPending =
     deviceEval.hasDevice && !deviceEval.allReady && !peerFailed;
-  const hbbsPeerLink: NodeTone = !draftEnabled
-    ? 'idle'
-    : peerFailed
-      ? 'error'
-      : peerPending
-        ? 'idle'
-        : statuses.hbbsNode === 'ok'
-          ? 'ok'
-          : 'idle';
-  const hbbrPeerLink: NodeTone = !draftEnabled
-    ? 'idle'
-    : peerFailed
-      ? 'error'
-      : peerPending
-        ? 'idle'
-        : statuses.hbbsNode === 'ok' && statuses.hbbr === 'ok'
-          ? 'ok'
-          : 'idle';
+
+  if (activeTab === 'relay') {
+    const nC = getBox('u-console');
+    const nS = getBox('u-hbbs');
+    const nR = getBox('u-hbbr');
+    if (!nC || !nS || !nR) return null;
+
+    const hbbsPeerLink: NodeTone = !draftEnabled
+      ? 'idle'
+      : peerFailed
+        ? 'error'
+        : peerPending
+          ? 'idle'
+          : statuses.hbbsNode === 'ok'
+            ? 'ok'
+            : 'idle';
+
+    const cMidX = (nC.r + nS.l) / 2;
+    const pMidX = (nS.r + nP.l) / 2;
+    const hbbrPeerLink: NodeTone = !draftEnabled
+      ? 'idle'
+      : peerFailed
+        ? 'error'
+        : peerPending
+          ? 'idle'
+          : statuses.hbbsNode === 'ok' && statuses.hbbr === 'ok'
+            ? 'ok'
+            : 'idle';
+
+    const bcGeo = splitLine(nB.r + 3, nB.cy, nC.l - 5, nC.cy);
+    const csGeo = splitCubic(
+      nC.r + 3,
+      nC.cy - 8,
+      cMidX,
+      nC.cy - 8,
+      cMidX,
+      nS.cy,
+      nS.l - 5,
+      nS.cy,
+    );
+    const crGeo = splitCubic(
+      nC.r + 3,
+      nC.cy + 8,
+      cMidX,
+      nC.cy + 8,
+      cMidX,
+      nR.cy,
+      nR.l - 5,
+      nR.cy,
+    );
+    const spGeo = splitCubic(
+      nS.r + 3,
+      nS.cy,
+      pMidX,
+      nS.cy,
+      pMidX,
+      nP.cy - 8,
+      nP.l - 5,
+      nP.cy - 8,
+    );
+    const rpGeo = splitCubic(
+      nR.r + 3,
+      nR.cy,
+      pMidX,
+      nR.cy,
+      pMidX,
+      nP.cy + 8,
+      nP.l - 5,
+      nP.cy + 8,
+    );
+
+    const paths: WirePathDef[] = [
+      {
+        id: 'bc',
+        ...bcGeo,
+        broken: statuses.gateway === 'error',
+        color: strokeForTone(statuses.gateway),
+        styleKind: styleKindForTone(statuses.gateway),
+        marker: markerForTone('r', statuses.gateway),
+        packet: statuses.gateway === 'ok',
+        dur: '1.4s',
+        pathLabel: '/api/web-client/socket',
+        pathLabelTitle: '/api/web-client/socket',
+        pathLabelDy: statuses.gateway === 'error' ? 20 : 14,
+        flatLabel: true,
+        jump: 'grp-proxy',
+      },
+      {
+        id: 'cs',
+        ...csGeo,
+        broken: statuses.hbbsEdge === 'error',
+        color: strokeForTone(statuses.hbbsEdge),
+        styleKind: styleKindForTone(statuses.hbbsEdge),
+        marker: markerForTone('r', statuses.hbbsEdge),
+        packet: statuses.hbbsEdge === 'ok',
+        dur: '1.6s',
+        pathLabel: fitWireLabel(
+          statuses.hbbsUrlFull,
+          statuses.hbbsUrlLabel,
+          csGeo.approxLen,
+        ),
+        pathLabelTitle: statuses.hbbsUrlFull || statuses.hbbsUrlLabel,
+        pathLabelDy: statuses.hbbsEdge === 'error' ? -13 : -7,
+        jump: 'grp-servers',
+        focus: 'fIdServerUrl',
+      },
+      {
+        id: 'cr',
+        ...crGeo,
+        broken: statuses.hbbr === 'error',
+        color: strokeForTone(statuses.hbbr),
+        styleKind: styleKindForTone(statuses.hbbr),
+        marker: markerForTone('r', statuses.hbbr),
+        packet: statuses.hbbr === 'ok',
+        dur: '1.6s',
+        pathLabel: fitWireLabel(
+          statuses.hbbrUrlFull,
+          statuses.hbbrUrlLabel,
+          crGeo.approxLen,
+        ),
+        pathLabelTitle: statuses.hbbrUrlFull || statuses.hbbrUrlLabel,
+        pathLabelDy: statuses.hbbr === 'error' ? 18 : 13,
+        jump: 'grp-servers',
+        focus: 'fRelayServerUrl',
+      },
+      {
+        id: 'sp',
+        ...spGeo,
+        broken: hbbsPeerLink === 'error',
+        color: strokeForTone(hbbsPeerLink),
+        styleKind: styleKindForTone(hbbsPeerLink),
+        marker: markerForTone('r', hbbsPeerLink),
+        packet: hbbsPeerLink === 'ok',
+        dur: '1.7s',
+        jump: 'grp-access',
+      },
+      {
+        id: 'rp',
+        ...rpGeo,
+        broken: hbbrPeerLink === 'error',
+        color: strokeForTone(hbbrPeerLink),
+        styleKind: styleKindForTone(hbbrPeerLink),
+        marker: markerForTone('r', hbbrPeerLink),
+        packet: hbbrPeerLink === 'ok',
+        dur: '1.7s',
+        jump: 'grp-access',
+      },
+    ];
+
+    const chips: WireChipDef[] = [
+      {
+        id: 'chip-bc',
+        x: (nB.r + nC.l) / 2,
+        y: nB.cy - 20,
+        label: statuses.gatewayChip,
+        tone: statuses.gateway === 'probing' ? 'warn' : statuses.gateway,
+        jump: 'grp-proxy',
+      },
+    ];
+
+    return { paths, chips };
+  }
+
+  const nI = getBox('u-ice');
+  if (!nI) return null;
 
   const rtcActive = !webrtc.planned && draftEnabled && webrtc.enabled;
-  const iceBroken = !webrtc.planned && !webrtc.iceValid;
+  const iceProbeError = rtcActive && webrtc.iceProbe?.status === 'error';
+  const iceProbeWarn = rtcActive && webrtc.iceProbe?.status === 'warn';
+  const liveDirect = rtcActive ? webrtc.p2pProbe?.direct : undefined;
+  const liveNat = rtcActive ? webrtc.p2pProbe?.nat : undefined;
+  const liveDirectOk = liveDirect?.status === 'ok';
+  const liveNatOk = liveNat?.status === 'ok';
+  const liveNatFailed = liveNat?.status === 'error';
+  const liveBothFailed =
+    Boolean(liveDirect && liveNat) && !liveDirectOk && !liveNatOk;
+  const iceBroken =
+    (!webrtc.planned && !webrtc.iceValid) || (iceProbeError && !liveNat);
+  const permBlocked = rtcActive && webrtc.viewerCanConnect === false;
   const signalBlocked =
     statuses.gateway === 'error' ||
     statuses.hbbsEdge === 'error' ||
@@ -213,72 +374,76 @@ export function computeUnifiedTopologyGeom(
   const signalReady =
     rtcActive &&
     webrtc.iceValid &&
+    !iceProbeError &&
+    !permBlocked &&
     statuses.gateway === 'ok' &&
     statuses.hbbsNode === 'ok';
-  const ipBroken = iceBroken || (rtcActive && peerFailed);
-  const ipFlowing =
-    signalReady &&
-    (!deviceEval.hasDevice ||
-      (deviceEval.allReady && deviceEval.webrtcCapable));
 
-  const bcGeo = splitLine(nB.r + 3, nB.cy, nC.l - 5, nC.cy);
-  const csGeo = splitCubic(
-    nC.r + 3,
-    nC.cy - 10,
-    cMidX,
-    nC.cy - 10,
-    cMidX,
-    nS.cy,
-    nS.l - 5,
-    nS.cy,
-  );
-  const crGeo = splitLine(nC.r + 3, nC.cy, nR.l - 5, nR.cy);
-  const ciGeo = splitCubic(
-    nC.r + 3,
-    nC.cy + 16,
-    nC.r + 18,
-    nC.cy + 24,
-    nC.r + 36,
+  const browserIceBroken = iceBroken || (liveNatFailed && !liveDirectOk);
+  const browserIceWarn =
+    !browserIceBroken &&
+    ((liveNatFailed && liveDirectOk) || (iceProbeWarn && !liveNatOk));
+  const browserIceFlowing = liveNat
+    ? liveNatOk
+    : rtcActive &&
+      webrtc.iceValid &&
+      !iceProbeError &&
+      !permBlocked &&
+      !iceProbeWarn;
+  const peerIceBroken =
+    iceBroken ||
+    permBlocked ||
+    (rtcActive && peerFailed) ||
+    (liveNatFailed && !liveDirectOk);
+  const peerIceWarn =
+    !peerIceBroken &&
+    ((liveNatFailed && liveDirectOk) || (iceProbeWarn && !liveNatOk));
+  const peerIceFlowing = liveNat
+    ? liveNatOk
+    : signalReady &&
+      !iceProbeWarn &&
+      (!deviceEval.hasDevice ||
+        (deviceEval.allReady && deviceEval.webrtcCapable));
+
+  // Center horizontal mainline: Browser Entry ===(WebRTC P2P)===> Target Peer
+  const p2pGeo = splitLine(nB.r + 4, nB.cy, nP.l - 6, nP.cy);
+  // Symmetric lower NAT-discovery curves: both endpoints directly query STUN / TURN
+  const biGeo = splitCubic(
+    nB.cx,
+    nB.b + 4,
+    nB.cx,
+    nI.cy,
+    (nB.cx + nI.l) / 2,
     nI.cy,
     nI.l - 5,
     nI.cy,
   );
-  const spGeo = splitCubic(
-    nS.r + 3,
-    nS.cy,
-    pMidX,
-    nS.cy,
-    pMidX,
-    nP.cy - 10,
-    nP.l - 5,
-    nP.cy - 10,
-  );
-  const rpGeo = splitLine(nR.r + 3, nR.cy, nP.l - 5, nP.cy);
-  const ipGeo = splitCubic(
-    nI.r + 3,
+  const piGeo = splitCubic(
+    nP.cx,
+    nP.b + 4,
+    nP.cx,
     nI.cy,
-    pMidX,
+    (nP.cx + nI.r) / 2,
     nI.cy,
-    pMidX,
-    nP.cy + 10,
-    nP.l - 5,
-    nP.cy + 10,
+    nI.r + 5,
+    nI.cy,
   );
-
-  const railY = Math.max(nI.b, nB.b, nP.b) + 16;
-  const rad = 12;
-  const railMidX = (nB.cx + nP.cx) / 2;
-  const p2pD = `M ${nB.cx} ${nB.b + 4} L ${nB.cx} ${railY - rad} Q ${nB.cx} ${railY} ${nB.cx + rad} ${railY} L ${nP.cx - rad} ${railY} Q ${nP.cx} ${railY} ${nP.cx} ${railY - rad} L ${nP.cx} ${nP.b + 6}`;
-  const p2pFirstHalfD = `M ${nB.cx} ${nB.b + 4} L ${nB.cx} ${railY - rad} Q ${nB.cx} ${railY} ${nB.cx + rad} ${railY} L ${railMidX} ${railY}`;
-  const p2pSecondHalfD = `M ${railMidX} ${railY} L ${nP.cx - rad} ${railY} Q ${nP.cx} ${railY} ${nP.cx} ${railY - rad} L ${nP.cx} ${nP.b + 6}`;
 
   type P2pRailMode =
     | 'planned'
     | 'disabled'
+    | 'blocked_perm'
     | 'blocked_ice'
+    | 'blocked_ice_probe'
     | 'blocked_signal'
     | 'blocked_peer'
     | 'fallback'
+    | 'live_direct_ok'
+    | 'live_direct_fail_nat_ok'
+    | 'live_direct_fail'
+    | 'live_shared_error'
+    | 'warn_ice'
+    | 'probing'
     | 'ready'
     | 'pending';
 
@@ -287,8 +452,16 @@ export function computeUnifiedTopologyGeom(
     p2pMode = 'planned';
   } else if (!draftEnabled || !webrtc.enabled) {
     p2pMode = 'disabled';
+  } else if (permBlocked) {
+    p2pMode = 'blocked_perm';
   } else if (!webrtc.iceValid) {
     p2pMode = 'blocked_ice';
+  } else if (webrtc.p2pProbing) {
+    p2pMode = 'probing';
+  } else if (liveDirectOk) {
+    p2pMode = 'live_direct_ok';
+  } else if (liveDirect && liveNatOk) {
+    p2pMode = 'live_direct_fail_nat_ok';
   } else if (signalBlocked) {
     p2pMode = 'blocked_signal';
   } else if (peerFailed) {
@@ -297,6 +470,16 @@ export function computeUnifiedTopologyGeom(
     p2pMode = 'pending';
   } else if (deviceEval.hasDevice && !deviceEval.webrtcCapable) {
     p2pMode = 'fallback';
+  } else if (liveDirect) {
+    p2pMode = 'live_direct_fail';
+  } else if (webrtc.p2pProbe?.status === 'error') {
+    p2pMode = 'live_shared_error';
+  } else if (iceProbeError) {
+    p2pMode = 'blocked_ice_probe';
+  } else if (webrtc.iceProbing) {
+    p2pMode = 'probing';
+  } else if (iceProbeWarn) {
+    p2pMode = 'warn_ice';
   } else if (statuses.gateway === 'ok' && statuses.hbbsNode === 'ok') {
     p2pMode = 'ready';
   } else {
@@ -304,22 +487,40 @@ export function computeUnifiedTopologyGeom(
   }
 
   const p2pBroken =
+    p2pMode === 'blocked_perm' ||
     p2pMode === 'blocked_ice' ||
+    p2pMode === 'blocked_ice_probe' ||
     p2pMode === 'blocked_signal' ||
-    p2pMode === 'blocked_peer';
+    p2pMode === 'blocked_peer' ||
+    p2pMode === 'live_direct_fail' ||
+    p2pMode === 'live_shared_error';
 
   const p2pJump =
-    p2pMode === 'blocked_ice'
+    p2pMode === 'blocked_ice' ||
+    p2pMode === 'blocked_ice_probe' ||
+    p2pMode === 'warn_ice'
       ? 'grp-rtc-ice'
       : p2pMode === 'blocked_signal'
         ? statuses.gateway === 'error'
           ? 'grp-proxy'
           : 'grp-servers'
-        : p2pMode === 'blocked_peer'
-          ? 'grp-access'
-          : p2pMode === 'fallback'
-            ? 'grp-rtc-req'
-            : 'grp-rtc-policy';
+        : p2pMode === 'blocked_perm' ||
+            p2pMode === 'blocked_peer' ||
+            p2pMode === 'fallback' ||
+            p2pMode === 'live_direct_ok' ||
+            p2pMode === 'live_direct_fail_nat_ok' ||
+            p2pMode === 'live_direct_fail' ||
+            p2pMode === 'live_shared_error' ||
+            p2pMode === 'ready'
+          ? 'grp-rtc-access'
+          : 'grp-rtc-policy';
+
+  const peerBlockerReason = deviceEval.firstBlockerKey
+    ? intl.formatMessage({
+        id: `pages.webClientSettings.${deviceEval.firstBlockerKey}`,
+        defaultMessage: 'Device not ready',
+      })
+    : '';
 
   const p2pLabel = (() => {
     switch (p2pMode) {
@@ -334,10 +535,39 @@ export function computeUnifiedTopologyGeom(
           defaultMessage:
             'WebRTC P2P Disabled · All sessions use Controlled Relay',
         });
+      case 'blocked_perm':
+        return intl.formatMessage({
+          id: 'pages.webClientSettings.topo.p2pRailBlockedPerm',
+          defaultMessage:
+            'WebRTC P2P Blocked · Account lacks Web Control permission',
+        });
       case 'blocked_ice':
         return intl.formatMessage({
           id: 'pages.webClientSettings.topo.p2pRailBlockedIce',
           defaultMessage: 'WebRTC P2P Blocked · Invalid STUN / TURN URI',
+        });
+      case 'blocked_ice_probe':
+        if (webrtc.iceProbe?.code === 'turn_auth_failed') {
+          return intl.formatMessage(
+            {
+              id: 'pages.webClientSettings.topo.p2pRailTurnAuthFail',
+              defaultMessage:
+                'WebRTC P2P Blocked · TURN authentication failed ({code})',
+            },
+            { code: webrtc.iceProbe.errorCode ?? 401 },
+          );
+        }
+        if (webrtc.iceProbe?.code === 'webrtc_unavailable') {
+          return intl.formatMessage({
+            id: 'pages.webClientSettings.topo.p2pRailUnavailable',
+            defaultMessage:
+              'WebRTC P2P Unavailable · Browser does not expose RTCPeerConnection',
+          });
+        }
+        return intl.formatMessage({
+          id: 'pages.webClientSettings.topo.p2pRailIceUnreachable',
+          defaultMessage:
+            'WebRTC P2P Blocked · No ICE candidates gathered (check UDP / ICE servers)',
         });
       case 'blocked_signal':
         return intl.formatMessage({
@@ -346,21 +576,83 @@ export function computeUnifiedTopologyGeom(
             'WebRTC P2P Blocked · Gateway or hbbs signaling unreachable',
         });
       case 'blocked_peer':
-        return intl.formatMessage({
-          id: 'pages.webClientSettings.topo.p2pRailBlockedPeer',
-          defaultMessage: 'WebRTC P2P Blocked · Device or permission not ready',
-        });
+        return peerBlockerReason
+          ? intl.formatMessage(
+              {
+                id: 'pages.webClientSettings.topo.p2pRailBlockedPeerDetail',
+                defaultMessage: 'WebRTC P2P Blocked · {reason}',
+              },
+              { reason: peerBlockerReason },
+            )
+          : intl.formatMessage({
+              id: 'pages.webClientSettings.topo.p2pRailBlockedPeer',
+              defaultMessage:
+                'WebRTC P2P Blocked · Device or permission not ready',
+            });
       case 'fallback':
+        return intl.formatMessage(
+          {
+            id: 'pages.webClientSettings.topo.p2pRailFallbackVersion',
+            defaultMessage:
+              'Target device {version} does not support WebRTC · Uses hbbr relay',
+          },
+          {
+            version: deviceEval.version ? `v${deviceEval.version}` : '< 1.5.0',
+          },
+        );
+      case 'live_direct_ok': {
+        const ms = liveDirect?.latencyMs ?? 0;
+        return liveDirect?.remoteAddress
+          ? intl.formatMessage(
+              {
+                id: 'pages.webClientSettings.topo.p2pDirectLiveOkAddr',
+                defaultMessage:
+                  'LAN / Overlay Direct · Connected {addr} ({ms}ms)',
+              },
+              { addr: liveDirect.remoteAddress, ms },
+            )
+          : intl.formatMessage(
+              {
+                id: 'pages.webClientSettings.topo.p2pDirectLiveOk',
+                defaultMessage: 'LAN / Overlay Direct · Connected ({ms}ms)',
+              },
+              { ms },
+            );
+      }
+      case 'live_direct_fail_nat_ok':
         return intl.formatMessage({
-          id: 'pages.webClientSettings.topo.p2pRailFallback',
-          defaultMessage:
-            'Selected device unavailable or < 1.5.0 · Falls back to hbbr relay',
+          id: 'pages.webClientSettings.topo.p2pDirectLiveFailNatOk',
+          defaultMessage: 'LAN / Overlay Direct · Unavailable',
         });
+      case 'live_direct_fail':
+        return intl.formatMessage({
+          id: 'pages.webClientSettings.topo.p2pDirectLiveFail',
+          defaultMessage: 'LAN / Overlay Direct · Unreachable',
+        });
+      case 'live_shared_error':
+        return intl.formatMessage({
+          id: 'pages.webClientSettings.topo.p2pLiveSharedFail',
+          defaultMessage: 'Live P2P Handshake Failed',
+        });
+      case 'warn_ice':
+        return intl.formatMessage({
+          id: 'pages.webClientSettings.topo.p2pDirectUntested',
+          defaultMessage: 'LAN / Overlay Direct',
+        });
+      case 'probing':
+        return webrtc.p2pProbing
+          ? intl.formatMessage({
+              id: 'pages.webClientSettings.topo.p2pDualProbing',
+              defaultMessage: 'Testing Direct & Public NAT…',
+            })
+          : intl.formatMessage({
+              id: 'pages.webClientSettings.topo.p2pRailProbing',
+              defaultMessage: 'WebRTC P2P · Probing STUN / TURN NAT discovery…',
+            });
       case 'ready':
         return intl.formatMessage({
-          id: 'pages.webClientSettings.topo.p2pRail',
-          defaultMessage:
-            'WebRTC P2P DataChannel · Auto-fallback to hbbr after 2.5s',
+          id: 'pages.webClientSettings.topo.p2pDirectUntested',
+          defaultMessage: 'LAN / Overlay Direct',
         });
       default:
         return intl.formatMessage({
@@ -372,169 +664,124 @@ export function computeUnifiedTopologyGeom(
 
   const p2pChipTone: WireChipDef['tone'] = p2pBroken
     ? 'error'
-    : p2pMode === 'ready'
-      ? 'primary'
-      : p2pMode === 'fallback'
-        ? 'warn'
-        : 'idle';
+    : p2pMode === 'live_direct_ok'
+      ? 'ok'
+      : p2pMode === 'ready'
+        ? 'primary'
+        : p2pMode === 'fallback' ||
+            p2pMode === 'live_direct_fail_nat_ok' ||
+            p2pMode === 'warn_ice' ||
+            p2pMode === 'probing'
+          ? 'warn'
+          : 'idle';
 
+  const p2pFlowing = p2pMode === 'ready' || p2pMode === 'live_direct_ok';
   const paths: WirePathDef[] = [
     {
-      id: 'bc',
-      ...bcGeo,
-      broken: statuses.gateway === 'error',
-      color: strokeForTone(statuses.gateway),
-      styleKind: styleKindForTone(statuses.gateway),
-      marker: markerForTone('r', statuses.gateway),
-      packet: statuses.gateway === 'ok',
-      dur: '1.4s',
-      pathLabel: '/api/web-client/socket',
-      pathLabelTitle: '/api/web-client/socket',
-      pathLabelDy: statuses.gateway === 'error' ? 20 : 14,
-      flatLabel: true,
-      jump: 'grp-proxy',
-    },
-    {
-      id: 'cs',
-      ...csGeo,
-      broken: statuses.hbbsEdge === 'error',
-      color: strokeForTone(statuses.hbbsEdge),
-      styleKind: styleKindForTone(statuses.hbbsEdge),
-      marker: markerForTone('r', statuses.hbbsEdge),
-      packet: statuses.hbbsEdge === 'ok',
-      dur: '1.6s',
-      pathLabel: fitWireLabel(
-        statuses.hbbsUrlFull,
-        statuses.hbbsUrlLabel,
-        csGeo.approxLen,
-      ),
-      pathLabelTitle: statuses.hbbsUrlFull || statuses.hbbsUrlLabel,
-      pathLabelDy: statuses.hbbsEdge === 'error' ? -13 : -7,
-      jump: 'grp-servers',
-      focus: 'fIdServerUrl',
-    },
-    {
-      id: 'cr',
-      ...crGeo,
-      broken: statuses.hbbr === 'error',
-      color: strokeForTone(statuses.hbbr),
-      styleKind: styleKindForTone(statuses.hbbr),
-      marker: markerForTone('r', statuses.hbbr),
-      packet: statuses.hbbr === 'ok',
-      dur: '1.6s',
-      pathLabel: fitWireLabel(
-        statuses.hbbrUrlFull,
-        statuses.hbbrUrlLabel,
-        crGeo.approxLen,
-      ),
-      pathLabelTitle: statuses.hbbrUrlFull || statuses.hbbrUrlLabel,
-      pathLabelDy: statuses.hbbr === 'error' ? 18 : 13,
-      flatLabel: true,
-      jump: 'grp-servers',
-      focus: 'fRelayServerUrl',
-    },
-    {
-      id: 'ci',
-      ...ciGeo,
-      broken: iceBroken,
-      color: iceBroken
-        ? 'var(--wcs-error)'
-        : rtcActive
-          ? 'var(--wcs-purple)'
-          : 'var(--wcs-muted)',
-      styleKind: signalReady ? 'flowing' : 'dashed',
-      marker: iceBroken
-        ? 'r-arr-error'
-        : rtcActive
-          ? 'w-arr-purple'
-          : 'w-arr-idle',
-      packet: signalReady,
-      dur: '1.7s',
-      jump: 'grp-rtc-ice',
-    },
-    {
-      id: 'sp',
-      ...spGeo,
-      broken: hbbsPeerLink === 'error',
-      color: strokeForTone(hbbsPeerLink),
-      styleKind: styleKindForTone(hbbsPeerLink),
-      marker: markerForTone('r', hbbsPeerLink),
-      packet: hbbsPeerLink === 'ok',
-      dur: '1.7s',
-      jump: 'grp-access',
-    },
-    {
-      id: 'rp',
-      ...rpGeo,
-      broken: hbbrPeerLink === 'error',
-      color: strokeForTone(hbbrPeerLink),
-      styleKind: styleKindForTone(hbbrPeerLink),
-      marker: markerForTone('r', hbbrPeerLink),
-      packet: hbbrPeerLink === 'ok',
-      dur: '1.7s',
-      jump: 'grp-access',
-    },
-    {
-      id: 'ip',
-      ...ipGeo,
-      broken: ipBroken,
-      color: ipBroken
-        ? 'var(--wcs-error)'
-        : rtcActive
-          ? 'var(--wcs-purple)'
-          : 'var(--wcs-muted)',
-      styleKind: ipFlowing ? 'flowing' : 'dashed',
-      marker: ipBroken
-        ? 'r-arr-error'
-        : rtcActive
-          ? 'w-arr-purple'
-          : 'w-arr-idle',
-      packet: ipFlowing,
-      dur: '1.7s',
-      jump: 'grp-rtc-ice',
-    },
-    {
       id: 'p2p',
-      d: p2pD,
-      firstHalfD: p2pFirstHalfD,
-      secondHalfD: p2pSecondHalfD,
-      midX: railMidX,
-      midY: railY,
+      ...p2pGeo,
       broken: p2pBroken,
       color: p2pBroken
         ? 'var(--wcs-error)'
-        : p2pMode === 'ready' || p2pMode === 'pending'
-          ? 'var(--wcs-primary)'
-          : p2pMode === 'fallback'
-            ? 'var(--wcs-warning)'
-            : 'var(--wcs-muted)',
-      styleKind: p2pMode === 'ready' ? 'flowingFast' : 'dashed',
+        : p2pMode === 'live_direct_ok'
+          ? 'var(--wcs-success)'
+          : p2pMode === 'ready' || p2pMode === 'pending'
+            ? 'var(--wcs-primary)'
+            : p2pMode === 'fallback' ||
+                p2pMode === 'live_direct_fail_nat_ok' ||
+                p2pMode === 'warn_ice' ||
+                p2pMode === 'probing'
+              ? 'var(--wcs-warning)'
+              : 'var(--wcs-muted)',
+      strokeWidth: 2.6,
+      styleKind: p2pFlowing
+        ? 'flowingFast'
+        : p2pMode === 'probing'
+          ? 'probing'
+          : 'dashed',
       marker: p2pBroken
         ? 'r-arr-error'
-        : p2pMode === 'ready' || p2pMode === 'pending'
-          ? 'w-arr-primary'
-          : p2pMode === 'fallback'
-            ? 'w-arr-warn'
-            : 'w-arr-idle',
-      packet: p2pMode === 'ready',
-      dur: '2.2s',
+        : p2pMode === 'live_direct_ok'
+          ? 'r-arr-ok'
+          : p2pMode === 'ready' || p2pMode === 'pending'
+            ? 'w-arr-primary'
+            : p2pMode === 'fallback' ||
+                p2pMode === 'live_direct_fail_nat_ok' ||
+                p2pMode === 'warn_ice' ||
+                p2pMode === 'probing'
+              ? 'w-arr-warn'
+              : 'w-arr-idle',
+      packet: p2pFlowing,
+      dur: '1.8s',
       jump: p2pJump,
+    },
+    {
+      id: 'bi',
+      ...biGeo,
+      broken: browserIceBroken || liveBothFailed,
+      color:
+        browserIceBroken || liveBothFailed
+          ? 'var(--wcs-error)'
+          : browserIceWarn
+            ? 'var(--wcs-warning)'
+            : rtcActive
+              ? 'var(--wcs-purple)'
+              : 'var(--wcs-muted)',
+      strokeWidth: 1.8,
+      styleKind: webrtc.p2pProbing
+        ? 'probing'
+        : browserIceFlowing
+          ? 'flowing'
+          : 'dashed',
+      marker:
+        browserIceBroken || liveBothFailed
+          ? 'r-arr-error'
+          : browserIceWarn
+            ? 'w-arr-warn'
+            : rtcActive
+              ? 'w-arr-purple'
+              : 'w-arr-idle',
+      packet: browserIceFlowing && !webrtc.p2pProbing,
+      dur: '1.8s',
+      jump: 'grp-rtc-ice',
+    },
+    {
+      id: 'pi',
+      ...piGeo,
+      broken: peerIceBroken || liveBothFailed,
+      color:
+        peerIceBroken || liveBothFailed
+          ? 'var(--wcs-error)'
+          : peerIceWarn
+            ? 'var(--wcs-warning)'
+            : rtcActive
+              ? 'var(--wcs-purple)'
+              : 'var(--wcs-muted)',
+      strokeWidth: 1.8,
+      styleKind: webrtc.p2pProbing
+        ? 'probing'
+        : peerIceFlowing
+          ? 'flowing'
+          : 'dashed',
+      marker:
+        peerIceBroken || liveBothFailed
+          ? 'r-arr-error'
+          : peerIceWarn
+            ? 'w-arr-warn'
+            : rtcActive
+              ? 'w-arr-purple'
+              : 'w-arr-idle',
+      packet: peerIceFlowing && !webrtc.p2pProbing,
+      dur: '1.8s',
+      jump: 'grp-rtc-ice',
     },
   ];
 
   const chips: WireChipDef[] = [
     {
-      id: 'chip-bc',
-      x: (nB.r + nC.l) / 2,
-      y: nB.cy - 20,
-      label: statuses.gatewayChip,
-      tone: statuses.gateway === 'probing' ? 'warn' : statuses.gateway,
-      jump: 'grp-proxy',
-    },
-    {
       id: 'w-rail-chip',
-      x: railMidX,
-      y: railY + 21,
+      x: p2pGeo.midX,
+      y: p2pBroken ? p2pGeo.midY - 24 : p2pGeo.midY,
       label: p2pLabel,
       tone: p2pChipTone,
       jump: p2pJump,

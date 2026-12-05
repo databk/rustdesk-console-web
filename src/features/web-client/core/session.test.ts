@@ -8,6 +8,11 @@ import {
   RemoteSession,
   type SessionState,
 } from './session';
+import {
+  decodeWebRtcEndpoint,
+  encodeWebRtcEndpoint,
+  FRAG_END,
+} from './webrtc-transport';
 
 beforeAll(cryptography.cryptoReady);
 const active: RemoteSession[] = [];
@@ -22,7 +27,7 @@ class Socket {
   bufferedAmount = 0;
   binaryType = '';
   onopen: (() => void) | null = null;
-  onclose: (() => void) | null = null;
+  onclose: ((event?: { code?: number }) => void) | null = null;
   onerror: (() => void) | null = null;
   onmessage: ((event: { data: ArrayBuffer }) => void) | null = null;
   constructor(readonly accept: (bytes: Uint8Array) => void) {
@@ -2156,22 +2161,386 @@ test('仅远端批准或忘记之后不能保存此前认证候选', async () =>
   await run;
 });
 
-test('WebRTC offer rides in the punch request and the DataChannel wins over relay', async () => {
+test('WebRTC offer rides in webrtc:// format, verifies DTLS fingerprint binding, and speaks DTLS-only framed messages', async () => {
   const server = sodium.crypto_sign_keypair();
   const peer = sodium.crypto_sign_keypair();
   const box = sodium.crypto_box_keypair();
   const id = '123456789';
+  const localFp = 'sha-256 11:22:33:44';
+  const remoteFp = 'sha-256 AA:BB:CC:DD';
   const states: SessionState[] = [];
   const errors: string[] = [];
+  const securityVersions: number[] = [];
   const openedUrls: string[] = [];
+  const sentIce: Array<{
+    id?: string;
+    sessionKey?: string;
+    candidate?: string;
+  }> = [];
   let capturedOffer = '';
-  const signed = (key: Uint8Array, signing: Uint8Array, value = id) =>
+  const frame = (bytes: Uint8Array) => {
+    const out = new Uint8Array(1 + bytes.length);
+    out[0] = FRAG_END;
+    out.set(bytes, 1);
+    return out.buffer;
+  };
+  const signed = (
+    key: Uint8Array,
+    signing: Uint8Array,
+    opts: { value?: string; dtlsFingerprint?: string; kxVersion?: number } = {},
+  ) =>
     sodium.crypto_sign(
-      hbb.IdPk.encode({ id: value, pk: key, kxVersion: 0 }).finish(),
+      hbb.IdPk.encode({
+        id: opts.value ?? id,
+        pk: key,
+        kxVersion: opts.kxVersion ?? 1,
+        ...(opts.dtlsFingerprint
+          ? { dtlsFingerprint: opts.dtlsFingerprint }
+          : {}),
+      }).finish(),
       signing,
     );
+  const makeHarness = (signedDtlsFingerprint?: string) => {
+    const channel = {
+      label: 'bootstrap',
+      binaryType: 'blob' as BinaryType,
+      readyState: 'connecting' as RTCDataChannelState,
+      bufferedAmount: 0,
+      onopen: null as ((ev: Event) => void) | null,
+      onmessage: null as ((ev: MessageEvent) => void) | null,
+      onclose: null as (() => void) | null,
+      onerror: null as ((ev: Event) => void) | null,
+      sent: [] as ArrayBuffer[],
+      send(data: ArrayBuffer) {
+        this.sent.push(data);
+      },
+      close() {
+        this.readyState = 'closed';
+        this.onclose?.();
+      },
+    };
+    const pc = {
+      onicecandidate: null as ((ev: RTCPeerConnectionIceEvent) => void) | null,
+      onconnectionstatechange: null as (() => void) | null,
+      connectionState: 'new' as RTCPeerConnectionState,
+      localDescription: null as RTCSessionDescriptionInit | null,
+      remoteDescription: null as RTCSessionDescriptionInit | null,
+      closed: false,
+      createDataChannel(label: string) {
+        channel.label = label;
+        return channel as unknown as RTCDataChannel;
+      },
+      async createOffer() {
+        return {
+          type: 'offer' as RTCSdpType,
+          sdp: `v=0\r\na=fingerprint:${localFp}\r\nm=application 9 UDP/DTLS/SCTP\r\n`,
+        };
+      },
+      async setLocalDescription(desc: RTCSessionDescriptionInit) {
+        this.localDescription = desc;
+        this.onicecandidate?.({
+          candidate: {
+            candidate: 'candidate:1 1 udp 1 192.0.2.1 50000 typ host',
+            sdpMid: '0',
+            sdpMLineIndex: 0,
+          },
+        } as unknown as RTCPeerConnectionIceEvent);
+      },
+      async setRemoteDescription(desc: RTCSessionDescriptionInit) {
+        this.remoteDescription = desc;
+        setTimeout(() => {
+          channel.readyState = 'open';
+          channel.onopen?.(new Event('open'));
+        }, 0);
+        setTimeout(() => {
+          const encoded = hbb.Message.encode({
+            signedId: {
+              id: signed(box.publicKey, peer.privateKey, {
+                dtlsFingerprint: signedDtlsFingerprint,
+              }),
+            },
+          }).finish();
+          channel.onmessage?.({ data: frame(encoded) } as MessageEvent);
+        }, 0);
+      },
+      async addIceCandidate() {},
+      close() {
+        this.closed = true;
+      },
+    };
+    return { channel, pc };
+  };
+
+  const makeSocketFactory = () => (url: string) => {
+    openedUrls.push(url);
+    if (url.endsWith('/id')) {
+      const socket = new Socket((bytes) => {
+        const message = hbb.RendezvousMessage.decode(bytes);
+        if (message.punchHoleRequest) {
+          capturedOffer = message.punchHoleRequest.webrtcSdpOffer ?? '';
+          socket.receive(
+            hbb.RendezvousMessage.encode({
+              relayResponse: {
+                uuid: 'synthetic-uuid',
+                version: '1.5.2',
+                relayServer: 'example.test:21117',
+                pk: signed(peer.publicKey, server.privateKey),
+                webrtcSdpAnswer: encodeWebRtcEndpoint(
+                  'answer',
+                  `v=0\r\na=fingerprint:${remoteFp}\r\na=setup:active\r\n`,
+                ),
+              },
+            }).finish(),
+          );
+        } else if (message.iceCandidate) {
+          sentIce.push({
+            id: message.iceCandidate.id ?? undefined,
+            sessionKey: message.iceCandidate.sessionKey ?? undefined,
+            candidate: message.iceCandidate.candidate ?? undefined,
+          });
+        }
+      });
+      return socket as unknown as WebSocket;
+    }
+    const socket = new Socket(() => {
+      throw new Error('relay must not be used');
+    });
+    socket.readyState = 3;
+    queueMicrotask(() => socket.onclose?.());
+    return socket as unknown as WebSocket;
+  };
+
+  const profile = {
+    idServerUrl: 'wss://example.test/id',
+    relayServerUrl: 'wss://example.test/relay',
+    serverPublicKey: sodium.to_base64(
+      server.publicKey,
+      sodium.base64_variants.ORIGINAL,
+    ),
+    iceServers: [{ urls: 'stun:stun.example.test:3478' }],
+  };
+
+  // 1. Valid DTLS fingerprint binding succeeds and sends un-wrapped (DTLS-only) PublicKey(kxVersion=0).
+  const ok = makeHarness(remoteFp.toLowerCase());
+  const session = new RemoteSession(
+    {
+      authentication: () => {},
+      security: (v) => {
+        if (v !== undefined) securityVersions.push(v);
+      },
+      state: (s) => states.push(s),
+      error: (e) => errors.push(e),
+      message: () => {},
+      permissions: () => {},
+    },
+    makeSocketFactory(),
+    'desktop',
+    undefined,
+    'decoded-ack',
+    {
+      RTCPeerConnection: function (this: unknown) {
+        return ok.pc as unknown as RTCPeerConnection;
+      } as unknown as typeof RTCPeerConnection,
+    },
+  );
+  active.push(session);
+  const run = session.connect(profile, id);
+
+  await until(() => states.includes('authenticating'));
+  expect(ok.channel.label).toBe('bootstrap');
+  expect(capturedOffer.startsWith('webrtc://')).toBe(true);
+  expect(decodeWebRtcEndpoint(capturedOffer).sdp).toContain('m=application');
+  expect(sentIce).toEqual([
+    expect.objectContaining({
+      id,
+      sessionKey: localFp,
+    }),
+  ]);
+  expect(securityVersions).toEqual([0]);
+  expect(ok.channel.sent.length).toBeGreaterThanOrEqual(1);
+  // First outgoing message on DataChannel is [FRAG_END, protobuf(PublicKey{kxVersion:0})].
+  const firstFrame = new Uint8Array(ok.channel.sent[0]);
+  expect(firstFrame[0]).toBe(FRAG_END);
+  const sentPk = hbb.Message.decode(firstFrame.subarray(1)).publicKey;
+  expect(sentPk?.kxVersion).toBe(0);
+  // Follow-up LoginRequest must NOT be secretbox-encrypted (DTLS-only).
+  const hashFrame = frame(
+    hbb.Message.encode({
+      hash: { salt: 's', challenge: 'c' },
+    }).finish(),
+  );
+  ok.channel.onmessage?.({ data: hashFrame } as MessageEvent);
+  await until(() => ok.channel.sent.length >= 2);
+  const secondFrame = new Uint8Array(ok.channel.sent[1]);
+  expect(secondFrame[0]).toBe(FRAG_END);
+  expect(hbb.Message.decode(secondFrame.subarray(1)).loginRequest).toBeTruthy();
+  session.disconnect();
+  await run;
+
+  // 2. Mismatched DTLS fingerprint fails closed with 'identity' BEFORE calling transportSelected('webrtc').
+  const mitm = makeHarness('sha-256 FF:FF:FF:FF');
+  const mitmErrors: string[] = [];
+  const mitmStates: SessionState[] = [];
+  const mitmSelected: string[] = [];
+  const mitmSession = new RemoteSession(
+    {
+      authentication: () => {},
+      security: () => {},
+      transportSelected: (kind) => {
+        mitmSelected.push(kind);
+      },
+      state: (s) => mitmStates.push(s),
+      error: (e) => mitmErrors.push(e),
+      message: () => {},
+      permissions: () => {},
+    },
+    makeSocketFactory(),
+    'desktop',
+    undefined,
+    'decoded-ack',
+    {
+      RTCPeerConnection: function (this: unknown) {
+        return mitm.pc as unknown as RTCPeerConnection;
+      } as unknown as typeof RTCPeerConnection,
+    },
+  );
+  active.push(mitmSession);
+  await mitmSession.connect(profile, id);
+  expect(mitmErrors).toContain('identity');
+  expect(mitmStates[mitmStates.length - 1]).toBe('failed');
+  expect(mitmSelected).toEqual([]);
+});
+
+test('WebRTC fallback reports concrete peer_no_answer reason when rendezvous omits SDP answer', async () => {
+  await sodium.ready;
+  const server = sodium.crypto_sign_keypair();
+  const peer = sodium.crypto_sign_keypair();
+  const targetId = '123456789';
+  const selectedDetails: Array<{
+    transport: 'webrtc' | 'relay';
+    fallbackReason?: string;
+  }> = [];
+  const profile = {
+    idServerUrl: 'wss://example.test/id',
+    relayServerUrl: 'wss://example.test/relay',
+    serverPublicKey: Buffer.from(server.publicKey).toString('base64'),
+    iceServers: [{ urls: 'stun:stun.example.test:3478' }],
+  };
+  const fakeOfferPc = {
+    connectionState: 'new',
+    onicecandidate: null,
+    onconnectionstatechange: null,
+    createDataChannel: () => ({
+      binaryType: 'arraybuffer',
+      readyState: 'connecting',
+      onopen: null,
+      close: () => {},
+    }),
+    createOffer: async () => ({
+      type: 'offer' as const,
+      sdp: 'v=0\r\na=fingerprint:sha-256 AA:BB\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n',
+    }),
+    setLocalDescription: async () => {},
+    close: () => {},
+  };
+  const socketFactory = (url: string) => {
+    if (url.endsWith('/id')) {
+      const socket = new Socket((bytes) => {
+        const message = hbb.RendezvousMessage.decode(bytes);
+        if (message.punchHoleRequest) {
+          const signedPeer = sodium.crypto_sign(
+            hbb.IdPk.encode({
+              id: targetId,
+              pk: peer.publicKey,
+              kxVersion: 1,
+            }).finish(),
+            server.privateKey,
+          );
+          socket.receive(
+            hbb.RendezvousMessage.encode({
+              relayResponse: {
+                uuid: 'synthetic-uuid',
+                version: '1.5.3',
+                relayServer: 'example.test:21117',
+                pk: signedPeer,
+              },
+            }).finish(),
+          );
+        }
+      });
+      return socket as unknown as WebSocket;
+    }
+    return new Socket(() => {}) as unknown as WebSocket;
+  };
+  const session = new RemoteSession(
+    {
+      authentication: () => {},
+      security: () => {},
+      transportSelected: (transport, detail) => {
+        selectedDetails.push({
+          transport,
+          fallbackReason: detail?.fallbackReason,
+        });
+      },
+      state: () => {},
+      error: () => {},
+      message: () => {},
+      permissions: () => {},
+    },
+    socketFactory,
+    'desktop',
+    undefined,
+    'decoded-ack',
+    {
+      RTCPeerConnection: function (this: unknown) {
+        return fakeOfferPc as unknown as RTCPeerConnection;
+      } as unknown as typeof RTCPeerConnection,
+    },
+  );
+  active.push(session);
+  const run = session.connect(profile, targetId);
+  await until(() => selectedDetails.length > 0);
+  expect(selectedDetails).toEqual([
+    { transport: 'relay', fallbackReason: 'peer_no_answer' },
+  ]);
+  session.disconnect();
+  await run;
+});
+
+test('raceTransports discards an early-closed backup relay and lets in-flight WebRTC win past the fallback window', async () => {
+  jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'nextTick'] });
+  const server = sodium.crypto_sign_keypair();
+  const peer = sodium.crypto_sign_keypair();
+  const box = sodium.crypto_box_keypair();
+  const targetId = '123456789';
+  const localFp = 'sha-256 11:22:33:44';
+  const remoteFp = 'sha-256 AA:BB:CC:DD';
+  const states: SessionState[] = [];
+  const errors: string[] = [];
+  const selectedTransports: string[] = [];
+  const frame = (bytes: Uint8Array) => {
+    const out = new Uint8Array(1 + bytes.length);
+    out[0] = FRAG_END;
+    out.set(bytes, 1);
+    return out.buffer;
+  };
+  const signed = (
+    key: Uint8Array,
+    signing: Uint8Array,
+    dtlsFingerprint?: string,
+  ) =>
+    sodium.crypto_sign(
+      hbb.IdPk.encode({
+        id: targetId,
+        pk: key,
+        kxVersion: 1,
+        ...(dtlsFingerprint ? { dtlsFingerprint } : {}),
+      }).finish(),
+      signing,
+    );
+
   const channel = {
-    label: 'rustdesk',
+    label: 'bootstrap',
     binaryType: 'blob' as BinaryType,
     readyState: 'connecting' as RTCDataChannelState,
     bufferedAmount: 0,
@@ -2200,61 +2569,305 @@ test('WebRTC offer rides in the punch request and the DataChannel wins over rela
       return channel as unknown as RTCDataChannel;
     },
     async createOffer() {
-      return { type: 'offer' as RTCSdpType, sdp: 'v=0\r\nm=application\r\n' };
+      return {
+        type: 'offer' as RTCSdpType,
+        sdp: `v=0\r\na=fingerprint:${localFp}\r\nm=application 9 UDP/DTLS/SCTP\r\n`,
+      };
     },
     async setLocalDescription(desc: RTCSessionDescriptionInit) {
       this.localDescription = desc;
     },
     async setRemoteDescription(desc: RTCSessionDescriptionInit) {
       this.remoteDescription = desc;
-      setTimeout(() => {
-        channel.readyState = 'open';
-        channel.onopen?.(new Event('open'));
-      }, 0);
-      setTimeout(() => {
-        const encoded = hbb.Message.encode({
-          signedId: { id: signed(box.publicKey, peer.privateKey) },
-        }).finish();
-        const copy = new Uint8Array(encoded);
-        channel.onmessage?.({
-          data: copy.buffer,
-        } as MessageEvent);
-      }, 0);
     },
     async addIceCandidate() {},
     close() {
       this.closed = true;
     },
   };
+
+  let relaySocket: Socket | undefined;
   const socketFactory = (url: string) => {
-    openedUrls.push(url);
     if (url.endsWith('/id')) {
       const socket = new Socket((bytes) => {
         const message = hbb.RendezvousMessage.decode(bytes);
-        if (message.punchHoleRequest)
-          capturedOffer = message.punchHoleRequest.webrtcSdpOffer ?? '';
-        socket.receive(
-          hbb.RendezvousMessage.encode({
-            relayResponse: {
-              uuid: 'synthetic-uuid',
-              version: '1.4.9',
-              relayServer: 'example.test:21117',
-              pk: signed(peer.publicKey, server.privateKey),
-              webrtcSdpAnswer: 'answer-sdp',
-            },
-          }).finish(),
-        );
+        if (message.punchHoleRequest) {
+          socket.receive(
+            hbb.RendezvousMessage.encode({
+              relayResponse: {
+                uuid: 'synthetic-uuid',
+                version: '1.5.3',
+                relayServer: 'example.test:21117',
+                pk: signed(peer.publicKey, server.privateKey),
+                webrtcSdpAnswer: encodeWebRtcEndpoint(
+                  'answer',
+                  `v=0\r\na=fingerprint:${remoteFp}\r\na=setup:active\r\n`,
+                ),
+              },
+            }).finish(),
+          );
+        }
       });
       return socket as unknown as WebSocket;
     }
-    // Relay leg fails so the WebRTC leg wins the race deterministically.
-    const socket = new Socket(() => {
-      throw new Error('relay must not be used');
+    relaySocket = new Socket(() => {
+      // Relay opens, accepts requestRelay, then drops early during hold window.
+      setTimeout(() => {
+        if (relaySocket) {
+          relaySocket.readyState = 3;
+          relaySocket.onclose?.({ code: 1006 });
+        }
+      }, 200);
     });
-    socket.readyState = 3;
-    queueMicrotask(() => socket.onclose?.());
+    return relaySocket as unknown as WebSocket;
+  };
+
+  const profile = {
+    idServerUrl: 'wss://example.test/id',
+    relayServerUrl: 'wss://example.test/relay',
+    serverPublicKey: sodium.to_base64(
+      server.publicKey,
+      sodium.base64_variants.ORIGINAL,
+    ),
+    iceServers: [{ urls: 'stun:stun.example.test:3478' }],
+  };
+
+  const session = new RemoteSession(
+    {
+      authentication: () => {},
+      security: () => {},
+      transportSelected: (kind) => {
+        selectedTransports.push(kind);
+      },
+      state: (s) => states.push(s),
+      error: (e) => errors.push(e),
+      message: () => {},
+      permissions: () => {},
+    },
+    socketFactory,
+    'desktop',
+    undefined,
+    'decoded-ack',
+    {
+      RTCPeerConnection: function (this: unknown) {
+        return pc as unknown as RTCPeerConnection;
+      } as unknown as typeof RTCPeerConnection,
+    },
+  );
+  active.push(session);
+  const run = session.connect(profile, targetId);
+
+  // Advance past relay close (200ms) and past the 2.5s relay fallback window.
+  await jest.advanceTimersByTimeAsync(2600);
+  expect(pc.closed).toBe(false);
+  expect(selectedTransports).toEqual([]);
+  expect(errors).toEqual([]);
+
+  // WebRTC finishes ICE at 3.0s and wins cleanly instead of falling onto dead relay.
+  await jest.advanceTimersByTimeAsync(400);
+  channel.readyState = 'open';
+  channel.onopen?.(new Event('open'));
+  await jest.advanceTimersByTimeAsync(0);
+  channel.onmessage?.({
+    data: frame(
+      hbb.Message.encode({
+        signedId: {
+          id: signed(box.publicKey, peer.privateKey, remoteFp.toLowerCase()),
+        },
+      }).finish(),
+    ),
+  } as MessageEvent);
+  await jest.advanceTimersByTimeAsync(10);
+
+  expect(selectedTransports).toEqual(['webrtc']);
+  expect(states).toContain('authenticating');
+  expect(errors).toEqual([]);
+
+  session.disconnect();
+  await run;
+});
+
+test.each([
+  { closeCode: 4401, expectedError: 'sessionExpired' },
+  { closeCode: 4403, expectedError: 'authorization' },
+])(
+  'raceTransports aborts immediately when backup relay closes with $closeCode ($expectedError)',
+  async ({ closeCode, expectedError }) => {
+    jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'nextTick'] });
+    const server = sodium.crypto_sign_keypair();
+    const peer = sodium.crypto_sign_keypair();
+    const targetId = '123456789';
+    const localFp = 'sha-256 11:22:33:44';
+    const remoteFp = 'sha-256 AA:BB:CC:DD';
+    const states: SessionState[] = [];
+    const errors: string[] = [];
+    const selectedTransports: string[] = [];
+
+    const pc = {
+      onicecandidate: null,
+      onconnectionstatechange: null,
+      connectionState: 'new' as RTCPeerConnectionState,
+      closed: false,
+      createDataChannel: () => ({
+        binaryType: 'arraybuffer',
+        readyState: 'connecting',
+        onopen: null,
+        onclose: null,
+        onerror: null,
+        onmessage: null,
+        close: () => {},
+      }),
+      async createOffer() {
+        return {
+          type: 'offer' as RTCSdpType,
+          sdp: `v=0\r\na=fingerprint:${localFp}\r\nm=application 9 UDP/DTLS/SCTP\r\n`,
+        };
+      },
+      async setLocalDescription() {},
+      async setRemoteDescription() {},
+      async addIceCandidate() {},
+      close() {
+        this.closed = true;
+      },
+    };
+
+    const socketFactory = (url: string) => {
+      if (url.endsWith('/id')) {
+        const socket = new Socket((bytes) => {
+          const message = hbb.RendezvousMessage.decode(bytes);
+          if (message.punchHoleRequest) {
+            socket.receive(
+              hbb.RendezvousMessage.encode({
+                relayResponse: {
+                  uuid: 'synthetic-uuid',
+                  version: '1.5.3',
+                  relayServer: 'example.test:21117',
+                  pk: sodium.crypto_sign(
+                    hbb.IdPk.encode({
+                      id: targetId,
+                      pk: peer.publicKey,
+                      kxVersion: 1,
+                    }).finish(),
+                    server.privateKey,
+                  ),
+                  webrtcSdpAnswer: encodeWebRtcEndpoint(
+                    'answer',
+                    `v=0\r\na=fingerprint:${remoteFp}\r\na=setup:active\r\n`,
+                  ),
+                },
+              }).finish(),
+            );
+          }
+        });
+        return socket as unknown as WebSocket;
+      }
+      const relaySocket = new Socket(() => {
+        setTimeout(() => {
+          relaySocket.readyState = 3;
+          relaySocket.onclose?.({ code: closeCode });
+        }, 100);
+      });
+      return relaySocket as unknown as WebSocket;
+    };
+
+    const profile = {
+      idServerUrl: 'wss://example.test/id',
+      relayServerUrl: 'wss://example.test/relay',
+      serverPublicKey: sodium.to_base64(
+        server.publicKey,
+        sodium.base64_variants.ORIGINAL,
+      ),
+      iceServers: [{ urls: 'stun:stun.example.test:3478' }],
+    };
+
+    const session = new RemoteSession(
+      {
+        authentication: () => {},
+        security: () => {},
+        transportSelected: (kind) => {
+          selectedTransports.push(kind);
+        },
+        state: (s) => states.push(s),
+        error: (e) => errors.push(e),
+        message: () => {},
+        permissions: () => {},
+      },
+      socketFactory,
+      'desktop',
+      undefined,
+      'decoded-ack',
+      {
+        RTCPeerConnection: function (this: unknown) {
+          return pc as unknown as RTCPeerConnection;
+        } as unknown as typeof RTCPeerConnection,
+      },
+    );
+    active.push(session);
+    const run = session.connect(profile, targetId);
+
+    await jest.advanceTimersByTimeAsync(150);
+    await run;
+
+    expect(errors).toEqual([expectedError]);
+    expect(states.at(-1)).toBe('failed');
+    expect(selectedTransports).toEqual([]);
+    expect(pc.closed).toBe(true);
+  },
+);
+
+test('repeated pre-reply ICE frames cannot extend the 12-second rendezvous reply deadline', async () => {
+  jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'nextTick'] });
+  const server = sodium.crypto_sign_keypair();
+  const targetId = '123456789';
+  const localFp = 'sha-256 11:22:33:44';
+  const errors: string[] = [];
+  const states: SessionState[] = [];
+  let iceTimer: ReturnType<typeof setInterval> | undefined;
+
+  const pc = {
+    onicecandidate: null,
+    onconnectionstatechange: null,
+    connectionState: 'new' as RTCPeerConnectionState,
+    createDataChannel: () => ({
+      binaryType: 'arraybuffer',
+      readyState: 'connecting',
+      onopen: null,
+      close: () => {},
+    }),
+    async createOffer() {
+      return {
+        type: 'offer' as RTCSdpType,
+        sdp: `v=0\r\na=fingerprint:${localFp}\r\nm=application 9 UDP/DTLS/SCTP\r\n`,
+      };
+    },
+    async setLocalDescription() {},
+    async addIceCandidate() {},
+    close() {},
+  };
+
+  const socketFactory = () => {
+    const socket = new Socket((bytes) => {
+      const msg = hbb.RendezvousMessage.decode(bytes);
+      if (msg.punchHoleRequest) {
+        iceTimer = setInterval(() => {
+          if (socket.readyState !== 1) return;
+          socket.receive(
+            hbb.RendezvousMessage.encode({
+              iceCandidate: {
+                id: targetId,
+                sessionKey: localFp,
+                candidate: JSON.stringify({
+                  candidate: 'candidate:1 1 udp 1 192.0.2.1 50000 typ host',
+                }),
+              },
+            }).finish(),
+          );
+        }, 5000);
+      }
+    });
     return socket as unknown as WebSocket;
   };
+
   const session = new RemoteSession(
     {
       authentication: () => {},
@@ -2275,20 +2888,181 @@ test('WebRTC offer rides in the punch request and the DataChannel wins over rela
     },
   );
   active.push(session);
-  const profile = {
-    idServerUrl: 'wss://example.test/id',
-    relayServerUrl: 'wss://example.test/relay',
-    serverPublicKey: sodium.to_base64(
-      server.publicKey,
-      sodium.base64_variants.ORIGINAL,
-    ),
-    iceServers: [{ urls: 'stun:stun.example.test:3478' }],
-  };
-  const run = session.connect(profile, id);
+  try {
+    const run = session.connect(
+      {
+        idServerUrl: 'wss://example.test/id',
+        relayServerUrl: 'wss://example.test/relay',
+        serverPublicKey: sodium.to_base64(
+          server.publicKey,
+          sodium.base64_variants.ORIGINAL,
+        ),
+        iceServers: [{ urls: 'stun:stun.example.test:3478' }],
+      },
+      targetId,
+    );
+    await jest.advanceTimersByTimeAsync(12_500);
+    await run;
+    expect(errors).toEqual(['timeout']);
+    expect(states.at(-1)).toBe('failed');
+  } finally {
+    if (iceTimer) clearInterval(iceTimer);
+  }
+});
 
-  await until(() => states.includes('authenticating'));
-  expect(capturedOffer).toContain('m=application');
-  expect(openedUrls).toContain('wss://example.test/id');
-  session.disconnect();
+test('WebRTC DataChannel closing during pending Console takeover aborts immediately without waiting for ack', async () => {
+  const server = sodium.crypto_sign_keypair();
+  const peer = sodium.crypto_sign_keypair();
+  const box = sodium.crypto_box_keypair();
+  const targetId = '123456789';
+  const localFp = 'sha-256 11:22:33:44';
+  const remoteFp = 'sha-256 AA:BB:CC:DD';
+  const errors: string[] = [];
+  const states: SessionState[] = [];
+  const frame = (bytes: Uint8Array) => {
+    const out = new Uint8Array(1 + bytes.length);
+    out[0] = FRAG_END;
+    out.set(bytes, 1);
+    return out.buffer;
+  };
+  const signed = (
+    key: Uint8Array,
+    signing: Uint8Array,
+    dtlsFingerprint?: string,
+  ) =>
+    sodium.crypto_sign(
+      hbb.IdPk.encode({
+        id: targetId,
+        pk: key,
+        kxVersion: 1,
+        ...(dtlsFingerprint ? { dtlsFingerprint } : {}),
+      }).finish(),
+      signing,
+    );
+
+  const channel = {
+    label: 'bootstrap',
+    binaryType: 'blob' as BinaryType,
+    readyState: 'connecting' as RTCDataChannelState,
+    bufferedAmount: 0,
+    onopen: null as ((ev: Event) => void) | null,
+    onmessage: null as ((ev: MessageEvent) => void) | null,
+    onclose: null as (() => void) | null,
+    onerror: null as ((ev: Event) => void) | null,
+    sent: [] as ArrayBuffer[],
+    send(data: ArrayBuffer) {
+      this.sent.push(data);
+    },
+    close() {
+      this.readyState = 'closed';
+      this.onclose?.();
+    },
+  };
+  const pc = {
+    onicecandidate: null,
+    onconnectionstatechange: null,
+    connectionState: 'new' as RTCPeerConnectionState,
+    createDataChannel: () => channel as unknown as RTCDataChannel,
+    async createOffer() {
+      return {
+        type: 'offer' as RTCSdpType,
+        sdp: `v=0\r\na=fingerprint:${localFp}\r\nm=application 9 UDP/DTLS/SCTP\r\n`,
+      };
+    },
+    async setLocalDescription() {},
+    async setRemoteDescription() {
+      setTimeout(() => {
+        channel.readyState = 'open';
+        channel.onopen?.(new Event('open'));
+      }, 0);
+      setTimeout(() => {
+        channel.onmessage?.({
+          data: frame(
+            hbb.Message.encode({
+              signedId: {
+                id: signed(
+                  box.publicKey,
+                  peer.privateKey,
+                  remoteFp.toLowerCase(),
+                ),
+              },
+            }).finish(),
+          ),
+        } as MessageEvent);
+      }, 0);
+    },
+    async addIceCandidate() {},
+    close() {},
+  };
+
+  let takeoverStarted!: () => void;
+  const waitingTakeover = new Promise<void>((resolve) => {
+    takeoverStarted = resolve;
+  });
+  const session = new RemoteSession(
+    {
+      authentication: () => {},
+      security: () => {},
+      transportSelected: () => {
+        takeoverStarted();
+        // Never resolves: simulates slow/stalled Console takeover HTTP request.
+        return new Promise<void>(() => {});
+      },
+      state: (s) => states.push(s),
+      error: (e) => errors.push(e),
+      message: () => {},
+      permissions: () => {},
+    },
+    (url) => {
+      if (url.endsWith('/id')) {
+        const socket = new Socket((bytes) => {
+          if (hbb.RendezvousMessage.decode(bytes).punchHoleRequest) {
+            socket.receive(
+              hbb.RendezvousMessage.encode({
+                relayResponse: {
+                  uuid: 'synthetic-uuid',
+                  version: '1.5.3',
+                  relayServer: 'example.test:21117',
+                  pk: signed(peer.publicKey, server.privateKey),
+                  webrtcSdpAnswer: encodeWebRtcEndpoint(
+                    'answer',
+                    `v=0\r\na=fingerprint:${remoteFp}\r\na=setup:active\r\n`,
+                  ),
+                },
+              }).finish(),
+            );
+          }
+        });
+        return socket as unknown as WebSocket;
+      }
+      return new Socket(() => {}) as unknown as WebSocket;
+    },
+    'desktop',
+    undefined,
+    'decoded-ack',
+    {
+      RTCPeerConnection: function (this: unknown) {
+        return pc as unknown as RTCPeerConnection;
+      } as unknown as typeof RTCPeerConnection,
+    },
+  );
+  active.push(session);
+  const run = session.connect(
+    {
+      idServerUrl: 'wss://example.test/id',
+      relayServerUrl: 'wss://example.test/relay',
+      serverPublicKey: sodium.to_base64(
+        server.publicKey,
+        sodium.base64_variants.ORIGINAL,
+      ),
+      iceServers: [{ urls: 'stun:stun.example.test:3478' }],
+    },
+    targetId,
+  );
+  await waitingTakeover;
+  channel.close();
   await run;
+  expect(errors).toEqual(['transport']);
+  expect(states.at(-1)).toBe('failed');
+  expect(channel.sent).toHaveLength(0);
 });

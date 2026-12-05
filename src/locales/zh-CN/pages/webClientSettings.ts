@@ -71,6 +71,8 @@ export default {
   'pages.webClientSettings.tab.defaultTag': '默认',
   'pages.webClientSettings.tab.webrtc': 'WebRTC P2P 加速',
   'pages.webClientSettings.tab.plannedTag': '阶段 3 规划',
+  'pages.webClientSettings.tab.enabledTag': '已开启',
+  'pages.webClientSettings.tab.disabledTag': '未开启',
 
   // Topology canvas
   'pages.webClientSettings.topo.tip': '点击节点或状态标签定位对应配置',
@@ -107,8 +109,10 @@ export default {
   'pages.webClientSettings.topo.rtcIceOff': '已关闭',
   'pages.webClientSettings.topo.rtcIcePlanned': '阶段 3 规划',
   'pages.webClientSettings.topo.signaling': '信令',
+  'pages.webClientSettings.topo.p2pRailDisabled':
+    'WebRTC P2P 已关闭 · 所有会话保持受控中继',
   'pages.webClientSettings.topo.p2pRail':
-    'WebRTC P2P 直连通道 · 失败 2.5s 自动回退 hbbr',
+    'WebRTC P2P 已就绪 · 直连超时自动回退 hbbr',
   'pages.webClientSettings.topo.p2pRailFallback':
     '当前观察设备不支持或未就绪 · 将自动回退 hbbr 中继',
   'pages.webClientSettings.topo.p2pRailPlanned':
@@ -272,9 +276,22 @@ export default {
   'pages.webClientSettings.rtc.iceTitle': 'STUN / TURN 服务器',
   'pages.webClientSettings.rtc.iceDesc': '协助双方探测公网地址并完成打洞。',
   'pages.webClientSettings.rtc.iceField': 'ICE 服务器列表（选填）',
-  'pages.webClientSettings.rtc.stage3Persist': '阶段 3 全站持久化',
+  'pages.webClientSettings.rtc.stage3Persist': '全站持久化生效',
+  'pages.webClientSettings.rtc.siteWideDefault': '全站生效 · 内置公共 STUN',
+  'pages.webClientSettings.rtc.siteWideCustom': '全站生效 · {count} 条自定义',
+  'pages.webClientSettings.rtc.iceInvalid': 'ICE 格式无效',
+  'pages.webClientSettings.rtc.iceTooLong': '超过 {max} 字符',
+  'pages.webClientSettings.rtc.iceTooMany': '超过 {max} 条上限',
+  'pages.webClientSettings.rtc.boundaryNote':
+    'P2P 直连流量不经过 Console：标准浏览器每 15 秒轮询撤权并协作断开，但服务端无法在网络层强切被修改的客户端。若需撤权/踢线后由服务端强制切断远控，请保持 WebRTC 关闭。TURN 凭据仅在开启时向有权限浏览器下发。',
+  'pages.webClientSettings.validation.iceServers':
+    'ICE 服务器列表格式无效（仅允许 stun:/turn:/turns:，TURN 须含用户名与凭据）',
+  'pages.webClientSettings.validation.iceServersTooLong':
+    'ICE 服务器列表不能超过 {max} 个字符',
+  'pages.webClientSettings.validation.iceServersTooMany':
+    'ICE 服务器列表最多配置 {max} 条',
   'pages.webClientSettings.rtc.icePlaceholder':
-    '留空默认用内置公共 STUN；填写后会替换默认列表（如需保留 STUN 请一并填写，例如 turn:turn.example.com:3478）',
+    '留空默认用内置公共 STUN；填写后会替换默认列表（如需保留 STUN 请一并填写，例如 turn:turn.example.com:3478 user pass）',
   'pages.webClientSettings.rtc.deviceTitle': '当前观察设备检测',
   'pages.webClientSettings.rtc.deviceDesc': '检查目标设备版本是否支持直连。',
   'pages.webClientSettings.rtc.versionReq': '客户端版本要求',
@@ -335,11 +352,133 @@ export default {
   'pages.webClientSettings.help.rtcReq.line1':
     '需要 RustDesk 1.5.0+ 被控端与支持 WebRTC 信令的 hbbs，旧版自动走受控中继。',
   'pages.webClientSettings.help.rtcReq.line2':
-    '使用浏览器本地 ICE 成功建立 WebRTC P2P 后画面将绕过 Console 网关；全站统一的 WebRTC 策略开关将在阶段 3 提供。',
+    'P2P 建立后画面直连传输，浏览器每 15 秒同步服务端撤权状态；如需严格网络层全流量中继，关闭 WebRTC 开关即可。',
   'pages.webClientSettings.originMaxReached':
     '最多只能配置 {max} 个允许的来源。',
   'pages.webClientSettings.origin.tagInvalid': '格式无效',
   'pages.webClientSettings.probeFailed':
     '连通性探测请求失败，请检查网络或 Console 后端服务状态。',
   'pages.webClientSettings.tab.transportAria': '传输方案切换',
+  'pages.webClientSettings.topo.peerSelectAria': '在拓扑节点选择观察设备',
+  'pages.webClientSettings.topo.rtcIceOkTurn': '已通 {ms}ms · TURN',
+  'pages.webClientSettings.topo.rtcIceOkStun': '已通 {ms}ms · 公网 NAT',
+  'pages.webClientSettings.topo.rtcIceTurnPartial': 'STUN 已通 · TURN 未通',
+  'pages.webClientSettings.topo.rtcIceHostOnly': '仅内网 · STUN 未通',
+  'pages.webClientSettings.topo.rtcIceTurnAuthFail': 'TURN 鉴权失败',
+  'pages.webClientSettings.topo.rtcIceUnavailable': 'WebRTC 不可用',
+  'pages.webClientSettings.topo.rtcIceUnreachable': 'ICE 不可达',
+  'pages.webClientSettings.topo.p2pRailBlockedPerm':
+    'WebRTC P2P 受阻 · 当前账号无网页远控权限',
+  'pages.webClientSettings.topo.p2pRailTurnAuthFail':
+    'WebRTC P2P 受阻 · TURN 鉴权失败（ICE {code}）',
+  'pages.webClientSettings.topo.p2pRailUnavailable':
+    'WebRTC P2P 不可用 · 当前浏览器不支持 RTCPeerConnection',
+  'pages.webClientSettings.topo.p2pRailIceUnreachable':
+    'WebRTC P2P 受阻 · 未收集到可用 ICE 候选（请检查 UDP 或 ICE 服务器）',
+  'pages.webClientSettings.topo.p2pRailBlockedPeerDetail':
+    'WebRTC P2P 受阻 · {reason}',
+  'pages.webClientSettings.topo.p2pRailFallbackVersion':
+    '被控端 {version} 不支持 WebRTC · 将自动走 hbbr 中继',
+  'pages.webClientSettings.topo.p2pRailProbing':
+    'WebRTC P2P · 正在探测 STUN / TURN 公网穿透…',
+  'pages.webClientSettings.rtc.iceDiagDisabled':
+    '开启上方 WebRTC 直连开关后，即可从当前浏览器真实探测 STUN / TURN 连通性。',
+  'pages.webClientSettings.rtc.iceDiagProbing':
+    '正在从当前浏览器探测 STUN / TURN 候选地址收集…',
+  'pages.webClientSettings.rtc.iceDiagIdle':
+    '点击顶部「测试连通性」即可由浏览器真实探测 STUN / TURN 连通性与延迟。',
+  'pages.webClientSettings.rtc.iceDiagOkTurn':
+    '已成功获取 TURN 中继候选（{ms}ms），支持对称 NAT 穿透。',
+  'pages.webClientSettings.rtc.iceDiagOkStun':
+    '已通过 STUN 获取公网 NAT（srflx）候选（{ms}ms）。',
+  'pages.webClientSettings.rtc.iceDiagTurnPartial':
+    'STUN 已通（{ms}ms），但未收到 TURN 中继候选{detail}；对称 NAT 环境将自动回退 hbbr。',
+  'pages.webClientSettings.rtc.iceDiagHostOnly':
+    '仅收集到局域网 host 候选，STUN / TURN 无响应{detail}；局域网仍可直连，公网将回退 hbbr。',
+  'pages.webClientSettings.rtc.iceDiagTurnAuth':
+    'TURN 服务器拒绝凭据（ICE {code}），请核对用户名与密码。',
+  'pages.webClientSettings.rtc.iceDiagUnavailable':
+    '当前浏览器环境未提供 RTCPeerConnection，会话将自动保持受控中继。',
+  'pages.webClientSettings.rtc.iceDiagInvalidConfig':
+    '浏览器构造 RTCPeerConnection 时拒绝了当前 ICE 服务器配置。',
+  'pages.webClientSettings.rtc.iceDiagNoCandidates':
+    '未收集到任何 ICE 候选{detail}，请检查浏览器 WebRTC 策略、UDP 防火墙或 ICE 服务器地址。',
+  'pages.webClientSettings.rtc.accessDesc':
+    '检测当前账号权限与指定设备的 WebRTC 直连条件。',
+  'pages.webClientSettings.rtc.permMissing': 'WebRTC 直连：需先开通网页远控',
+  'pages.webClientSettings.rtc.permReady': 'WebRTC 直连：可发起',
+  'pages.webClientSettings.rtc.permPolicyOff': 'WebRTC 直连：策略未开启',
+  'pages.webClientSettings.rtc.checkSignaling': '被控端与信令',
+  'pages.webClientSettings.rtc.signalingConsoleOnline': '已激活且在线',
+  'pages.webClientSettings.rtc.signalingReady': '在线可信令',
+  'pages.webClientSettings.rtc.routeFallbackVersion':
+    '回退中继（版本 < 1.5.0）',
+  'pages.webClientSettings.rtc.routeFallbackIceInvalid': '回退中继（ICE 无效）',
+  'pages.webClientSettings.rtc.routeFallbackTurnAuth':
+    '回退中继（TURN 鉴权失败）',
+  'pages.webClientSettings.rtc.routeFallbackIceFail': '回退中继（ICE 不可达）',
+  'pages.webClientSettings.rtc.routeLanOnly': '仅内网直连（公网走中继）',
+  'pages.webClientSettings.rtc.routeStunOnly': 'STUN 直连（TURN 未通）',
+  'pages.webClientSettings.rtc.routeP2pVerified': 'P2P 已就绪（{ms}ms）',
+  'pages.webClientSettings.rtc.badgeRelayOff': '仅走中继（未开启）',
+  'pages.webClientSettings.rtc.badgeFallbackVersion': '回退中继（< 1.5.0）',
+  'pages.webClientSettings.rtc.badgeIceBlocked': '直连受阻 ({passed}/{total})',
+  'pages.webClientSettings.rtc.badgePartialCount':
+    '部分就绪 ({passed}/{total})',
+  'pages.webClientSettings.rtc.badgeReadyCount': '可直连 ({passed}/{total})',
+  'pages.webClientSettings.rtc.p2pProbeBtn': '实测 P2P 握手',
+  'pages.webClientSettings.rtc.p2pProbeSaveFirst': '请先点击保存后再运行实测。',
+  'pages.webClientSettings.rtc.p2pProbeEnableFirst':
+    '请先开启网页客户端与 WebRTC。',
+  'pages.webClientSettings.rtc.p2pProbeNoPerm': '当前账号缺少网页远控权限。',
+  'pages.webClientSettings.rtc.p2pProbing':
+    '正在对被控端发起真实 WebRTC P2P 握手实测（无弹窗、不请求密码、建连即断）…',
+  'pages.webClientSettings.rtc.p2pRouteDirectNoIce': '内网 / 组网直连',
+  'pages.webClientSettings.rtc.p2pRouteNatStun': '公网 NAT 打洞',
+  'pages.webClientSettings.rtc.p2pRouteTurnRelay': '经 TURN 服务器中转',
+  'pages.webClientSettings.rtc.p2pRouteGeneric': 'WebRTC P2P 直连',
+  'pages.webClientSettings.rtc.p2pProbePeerAddr': '对端 {addr}',
+  'pages.webClientSettings.rtc.p2pProbeOk': '实测直连成功：{detail}',
+  'pages.webClientSettings.rtc.p2pProbeNoRemoteIce':
+    '实测失败：被控端 {ver} 已应答，但未收到对端网络地址（请确认 hbbs 支持 Trickle ICE 转发）',
+  'pages.webClientSettings.rtc.p2pProbeNoAnswer':
+    '实测失败：被控端 {ver} 未返回 WebRTC 应答（需升级客户端至 1.5.0+）',
+  'pages.webClientSettings.rtc.p2pProbeOffline':
+    '实测失败：被控端离线或拒绝信令连接。',
+  'pages.webClientSettings.rtc.p2pProbeAuthDenied':
+    '实测失败：会话鉴权被拒（请检查网页远控权限与设备授权范围）。',
+  'pages.webClientSettings.rtc.p2pProbeGatewayError':
+    '实测失败：无法完成 Console WebSocket 网关握手。',
+  'pages.webClientSettings.rtc.p2pProbeTimeout':
+    '实测失败：内网/组网与公网打洞均未连通（{ms}ms，请检查 UDP 防火墙或配置 TURN）',
+  'pages.webClientSettings.rtc.routeLiveBothOk': '直连 + 公网打洞均已通',
+  'pages.webClientSettings.rtc.routeLiveDirectOnly': '内网 / 组网直连已通',
+  'pages.webClientSettings.rtc.routeLiveNatOnly': '公网打洞 / TURN 已通',
+  'pages.webClientSettings.rtc.routeLiveBothFail': '实测 P2P 未通（走中继）',
+  'pages.webClientSettings.rtc.p2pRowDirectLabel': '内网 / 组网直连：',
+  'pages.webClientSettings.rtc.p2pRowNatLabel': '公网打洞 / TURN：',
+  'pages.webClientSettings.rtc.p2pPathOkDetail': '已通 · {meta}',
+  'pages.webClientSettings.rtc.p2pDirectFailReason':
+    '未通 · 建议检查内网/组网连通性或防火墙',
+  'pages.webClientSettings.rtc.p2pNatStunOkDetail': '已通 · {meta}',
+  'pages.webClientSettings.rtc.p2pNatTurnOkDetail': '已通 · TURN · {meta}',
+  'pages.webClientSettings.rtc.p2pNatSameNatReason':
+    '未通 · 同公网出口，建议检查路由器是否开启 NAT 回流',
+  'pages.webClientSettings.rtc.p2pNatFailReason':
+    '未通 · 建议检查 UDP 防火墙或配置 TURN',
+  'pages.webClientSettings.topo.p2pDirectUntested': '内网 / 组网直连',
+  'pages.webClientSettings.topo.p2pDualProbing': '正在实测直连与公网打洞…',
+  'pages.webClientSettings.topo.p2pDirectLiveOkAddr':
+    '内网 / 组网直连 · 已通 {addr}（{ms}ms）',
+  'pages.webClientSettings.topo.p2pDirectLiveOk':
+    '内网 / 组网直连 · 已通（{ms}ms）',
+  'pages.webClientSettings.topo.p2pDirectLiveFailNatOk':
+    '内网 / 组网直连 · 未通',
+  'pages.webClientSettings.topo.p2pDirectLiveFail': '内网 / 组网直连 · 未通',
+  'pages.webClientSettings.topo.p2pLiveSharedFail': '实测握手失败',
+  'pages.webClientSettings.topo.rtcIceLiveNatOkAddr': '已通 {addr}（{ms}ms）',
+  'pages.webClientSettings.topo.rtcIceLiveNatOk': '已通（{ms}ms）',
+  'pages.webClientSettings.topo.rtcIceLiveTurnOk': 'TURN 已通（{ms}ms）',
+  'pages.webClientSettings.topo.rtcIceLiveNatSameNat': '同公网出口 · 未连通',
+  'pages.webClientSettings.topo.rtcIceLiveNatFail': '公网打洞未通',
 };

@@ -56,12 +56,23 @@ const mockAuthorize =
 const mockFileAuthorize =
   jest.fn<(...args: unknown[]) => Promise<ReturnType<typeof mockGrant>>>();
 const mockEnd = jest.fn<(...args: unknown[]) => Promise<unknown>>();
+const mockMarkWebRtcOpen =
+  jest.fn<(...args: unknown[]) => Promise<{ active: true }>>();
+const mockGetSessionStatus =
+  jest.fn<
+    (
+      ...args: unknown[]
+    ) => Promise<{ active: true; transport: 'webrtc' | 'relay' }>
+  >();
 jest.mock('@/services/rustdesk-console/webClient', () => ({
   getWebClientDevices: async () => ({ data: [], total: 0 }),
   createWebClientSession: (...args: unknown[]) => mockAuthorize(...args),
   createWebClientFileSession: (...args: unknown[]) =>
     mockFileAuthorize(...args),
   endWebClientSession: (...args: unknown[]) => mockEnd(...args),
+  markWebClientWebRtcOpen: (...args: unknown[]) => mockMarkWebRtcOpen(...args),
+  getWebClientSessionStatus: (...args: unknown[]) =>
+    mockGetSessionStatus(...args),
   reportWebClientEvent: async () => ({ accepted: true }),
   webClientHttpStatus: (error: { response?: { status?: number } }) =>
     error?.response?.status,
@@ -1876,21 +1887,149 @@ test('Worker失败和撤销剪贴板权限清理复制回退并拒绝迟到内�
   expect(worker.terminate).toHaveBeenCalledTimes(1);
 });
 
-test('worker connection receives only the public profile, never future API extras', async () => {
+test('worker connection receives only the public profile, omitting iceServers when WebRTC is disabled and forwarding server/default ICE when enabled', async () => {
   mockConfiguration = {
     ...profile,
+    webrtcEnabled: false,
+    iceServers: [
+      { urls: 'turn:turn.example.com:3478', username: 'u', credential: 'p' },
+    ],
     unexpectedToken: 'never-forward',
   } as WebClientConfiguration;
   await start();
-  const sent = worker.postMessage.mock.calls.find(
+  const sentDisabled = worker.postMessage.mock.calls.find(
     ([m]) => m.type === 'connect',
   )?.[0];
-  expect(sent?.profile).toEqual({
+  expect(sentDisabled?.profile).toEqual({
+    idServerUrl: profile.idServerUrl,
+    relayServerUrl: profile.relayServerUrl,
+    serverPublicKey: profile.serverPublicKey,
+  });
+
+  cleanup();
+  worker.postMessage.mockClear();
+  mockConfiguration = {
+    ...profile,
+    webrtcEnabled: true,
+    unexpectedToken: 'never-forward',
+  } as WebClientConfiguration;
+  await start();
+  const sentEnabled = worker.postMessage.mock.calls.find(
+    ([m]) => m.type === 'connect',
+  )?.[0];
+  expect(sentEnabled?.profile).toEqual({
     idServerUrl: profile.idServerUrl,
     relayServerUrl: profile.relayServerUrl,
     serverPublicKey: profile.serverPublicKey,
     iceServers: DEFAULT_ICE_SERVERS,
   });
+});
+
+test('confirms WebRTC takeover with Console and disconnects on 403 revocation during P2P status polling', async () => {
+  jest.useFakeTimers();
+  try {
+    mockMarkWebRtcOpen.mockResolvedValueOnce({ active: true });
+    mockGetSessionStatus.mockRejectedValueOnce({ response: { status: 403 } });
+    mockConfiguration = {
+      ...profile,
+      webrtcEnabled: true,
+      iceServers: [{ urls: 'stun:stun.example.com:3478' }],
+    };
+    await start();
+    await act(async () => {
+      worker.emit({
+        type: 'transport-selected',
+        transport: 'webrtc',
+        req: 7,
+        generation: worker.generation,
+      });
+      await Promise.resolve();
+    });
+    expect(mockMarkWebRtcOpen).toHaveBeenCalledWith(
+      'desktop-grant',
+      expect.objectContaining({ signal: expect.any(Object) }),
+    );
+    expect(worker.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'transport-ack',
+        req: 7,
+        ok: true,
+      }),
+    );
+
+    await act(async () => {
+      jest.advanceTimersByTime(15_000);
+      await Promise.resolve();
+    });
+    expect(mockGetSessionStatus).toHaveBeenCalledWith(
+      'desktop-grant',
+      expect.objectContaining({ signal: expect.any(Object) }),
+    );
+    expect(worker.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'disconnect' }),
+    );
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test('WebRTC status polling fails closed on 3 consecutive transient errors and connection details show DTLS / WebRTC P2P without legacy warning', async () => {
+  jest.useFakeTimers();
+  try {
+    mockMarkWebRtcOpen.mockResolvedValueOnce({ active: true });
+    mockGetSessionStatus
+      .mockRejectedValueOnce({ response: { status: 503 } })
+      .mockRejectedValueOnce({ response: { status: 503 } })
+      .mockRejectedValueOnce({ response: { status: 503 } });
+    mockConfiguration = {
+      ...profile,
+      webrtcEnabled: true,
+      iceServers: [{ urls: 'stun:stun.example.com:3478' }],
+    };
+    await readyDesktop();
+    await act(async () => {
+      worker.emit({
+        type: 'transport-selected',
+        transport: 'webrtc',
+        req: 9,
+        generation: worker.generation,
+      });
+      await Promise.resolve();
+    });
+    await act(async () => {
+      worker.emit({
+        type: 'security',
+        kxVersion: 0,
+        generation: worker.generation,
+      });
+    });
+
+    openTool('Session');
+    expect(screen.getByText('DTLS (WebRTC)')).toBeTruthy();
+    expect(screen.getAllByText('P2P').length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText('Legacy encryption')).toBeNull();
+
+    // Two transient 503s keep the session alive; the 3rd fails closed.
+    const disconnectCallsBefore = () =>
+      worker.postMessage.mock.calls.filter(
+        ([msg]) => (msg as { type?: string })?.type === 'disconnect',
+      ).length;
+    const before = disconnectCallsBefore();
+    for (let i = 0; i < 2; i += 1) {
+      await act(async () => {
+        jest.advanceTimersByTime(15_000);
+        await Promise.resolve();
+      });
+    }
+    expect(disconnectCallsBefore()).toBe(before);
+    await act(async () => {
+      jest.advanceTimersByTime(15_000);
+      await Promise.resolve();
+    });
+    expect(disconnectCallsBefore()).toBe(before + 1);
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 test('输入撤权阻止软键盘，并在全屏容器保留卡键恢复说明', async () => {
@@ -3753,4 +3892,85 @@ test('记住密码默认未勾选，账号范围随连接发Worker，主动勾�
     generation: worker.generation,
   });
   expect(screen.getByText('Saved password cleared.')).toBeDefined();
+});
+
+test('entry WebRTC toggle appears only when admin enables it, omits iceServers when off, and persists preference', async () => {
+  window.localStorage.clear();
+  try {
+    mockConfiguration = { ...profile, webrtcEnabled: false };
+    render(React.createElement(WebClientPage));
+    await waitFor(() => expect(worker.onmessage).toBeDefined());
+    expect(
+      screen.queryByRole('switch', { name: 'Prefer WebRTC P2P direct' }),
+    ).toBeNull();
+    cleanup();
+
+    mockConfiguration = { ...profile, webrtcEnabled: true };
+    render(React.createElement(WebClientPage));
+    await waitFor(() => expect(worker.onmessage).toBeDefined());
+    worker.emit({
+      type: 'ready',
+      secureContext: true,
+      videoDecoder: true,
+      generation: 0,
+    });
+    const toggle = screen.getByRole('switch', {
+      name: 'Prefer WebRTC P2P direct',
+    });
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(window.localStorage.getItem('rustdesk.webClient.preferWebRtc')).toBe(
+      '0',
+    );
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    });
+    const connectCmd = worker.postMessage.mock.calls
+      .map(([m]) => m as Record<string, unknown>)
+      .find((m) => m.type === 'connect');
+    expect(connectCmd?.profile).toBeDefined();
+    expect(
+      (connectCmd?.profile as Record<string, unknown> | undefined)?.iceServers,
+    ).toBeUndefined();
+    expect(screen.getByText('Connecting via encrypted relay…')).toBeTruthy();
+  } finally {
+    window.localStorage.clear();
+  }
+});
+
+test('HUD displays equal-citizen transport badge when connected and toggles Quality Monitor on click', async () => {
+  window.localStorage.clear();
+  try {
+    mockConfiguration = { ...profile, webrtcEnabled: true };
+    await readyDesktop();
+    worker.emit({
+      type: 'transport-selected',
+      transport: 'relay',
+      fallbackReason: 'timeout',
+      generation: worker.generation,
+    });
+    const badge = screen.getByRole('button', {
+      name: 'Connection: Relay',
+    });
+    expect(badge.getAttribute('data-transport')).toBe('relay');
+    expect(badge.getAttribute('aria-pressed')).toBe('false');
+    expect(
+      screen.queryByRole('complementary', { name: 'Quality monitor' }),
+    ).toBeNull();
+
+    fireEvent.click(badge);
+    expect(badge.getAttribute('aria-pressed')).toBe('true');
+    const monitor = screen.getByRole('complementary', {
+      name: 'Quality monitor',
+    });
+    expect(monitor.textContent).toContain('Encrypted relay');
+    fireEvent.click(badge);
+    expect(
+      screen.queryByRole('complementary', { name: 'Quality monitor' }),
+    ).toBeNull();
+  } finally {
+    window.localStorage.clear();
+  }
 });

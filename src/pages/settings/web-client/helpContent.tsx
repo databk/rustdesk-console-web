@@ -186,7 +186,7 @@ export function getHelpContent(intl: IntlShape, helpKey: string): HelpContent {
           intl.formatMessage({
             id: 'pages.webClientSettings.help.rtcReq.line2',
             defaultMessage:
-              'When WebRTC P2P succeeds using browser-local ICE settings, media bypasses Console. Site-wide WebRTC policy controls arrive in Stage 3.',
+              'Once P2P opens, media flows directly while the browser polls Console every 15s for revocation; disable WebRTC for strict network-layer full relay.',
           }),
         ],
       };

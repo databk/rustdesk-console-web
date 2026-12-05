@@ -8,16 +8,16 @@ import {
 } from '../clipboard/text';
 import { validChat } from '../core/chat';
 import { cryptoReady } from '../core/crypto';
-import { gatewaySocketFactory } from '../core/gateway';
-import type { SocketFactory } from '../core/transport';
 import { DisplayCatalog, validFrameSize } from '../core/display';
+import { SessionError, type SessionErrorCode } from '../core/errors';
+import { gatewaySocketFactory } from '../core/gateway';
 import type { ServerProfile } from '../core/profile';
-import { RemoteSession } from '../core/session';
 import { RememberedCredentials } from '../core/remembered-credentials';
+import { RemoteSession } from '../core/session';
+import type { SocketFactory } from '../core/transport';
 import { FileTransfer } from '../files/transfer';
-import { OpusDecoder } from '../media/opus';
 import { av1Format } from '../media/av1-format';
-import { LatencyWindow } from '../media/video-diagnostics';
+import { OpusDecoder } from '../media/opus';
 import { type RecordingReason, StreamRecorder } from '../media/recorder';
 import {
   decoderConfig,
@@ -27,14 +27,20 @@ import {
   videoCapabilities,
   vp9Format,
 } from '../media/video-codecs';
+import { LatencyWindow } from '../media/video-diagnostics';
 import { VOICE_LIMITS, VoiceEncoder } from '../media/voice';
 import {
   type VideoDiagnostic,
-  videoFailureDiagnostic,
   Vp9Decoder,
+  videoFailureDiagnostic,
 } from '../media/vp9-decoder';
 import { hbb } from '../protocol';
 import type { Command, SessionEvent } from './contract';
+import {
+  createWorkerRtcBridge,
+  isRtcBridgeMessage,
+  type RtcToMainMessage,
+} from './webrtc-bridge';
 
 // Console token不进入Worker；派生设备凭据只在Worker本地加密保存。
 const post = (data: SessionEvent) =>
@@ -432,14 +438,65 @@ function present(frame: VideoFrame, readyAt = performance.now()) {
 const credentials = new RememberedCredentials((status) =>
   post({ type: 'credential-status', status }),
 );
+const workerRtcBridge = createWorkerRtcBridge(
+  (msg: RtcToMainMessage, transfer?: Transferable[]) => {
+    if (transfer?.length) {
+      globalThis.postMessage(msg, { transfer });
+    } else {
+      globalThis.postMessage(msg);
+    }
+  },
+);
+let transportAckSeq = 0;
+const pendingTransportAcks = new Map<
+  number,
+  {
+    resolve: () => void;
+    reject: (error: SessionError) => void;
+    timer: ReturnType<typeof setTimeout>;
+  }
+>();
+function clearPendingTransportAcks(code: SessionErrorCode = 'cancelled') {
+  for (const waiter of pendingTransportAcks.values()) {
+    clearTimeout(waiter.timer);
+    waiter.reject(new SessionError(code));
+  }
+  pendingTransportAcks.clear();
+}
+function confirmWebRtcTransport(): Promise<void> {
+  const req = ++transportAckSeq;
+  return new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      pendingTransportAcks.delete(req);
+      reject(new SessionError('timeout'));
+    }, 5000);
+    pendingTransportAcks.set(req, { resolve, reject, timer });
+    post({ type: 'transport-selected', transport: 'webrtc', req });
+  });
+}
 let gatewayFactory: SocketFactory | undefined;
 const session = new RemoteSession(
   {
     authentication: (succeeded) => post({ type: 'native-auth', succeeded }),
     security: (kxVersion) => post({ type: 'security', kxVersion }),
+    transportSelected: async (transport, detail) => {
+      if (transport === 'webrtc') {
+        await confirmWebRtcTransport();
+      } else {
+        post({
+          type: 'transport-selected',
+          transport: 'relay',
+          ...(detail?.fallbackReason
+            ? { fallbackReason: detail.fallbackReason }
+            : {}),
+        });
+      }
+    },
     state: (state) => {
       desktopConnected = state === 'connected';
       if (state === 'closed' || state === 'failed') {
+        clearPendingTransportAcks('cancelled');
+        workerRtcBridge.closeAll();
         finishResolution('cancelled');
         currentAudioFormat = undefined;
         stopRecording('disconnected');
@@ -858,6 +915,9 @@ const session = new RemoteSession(
   credentials,
   // 原生stream免逐批网络停等，本地解码/呈现仍执行有界依赖链恢复。
   'bounded-stream',
+  typeof globalThis.RTCPeerConnection === 'function'
+    ? undefined
+    : workerRtcBridge.rtcFactory,
 );
 
 const paste = new RemotePaste({
@@ -869,6 +929,10 @@ const paste = new RemotePaste({
 });
 
 globalThis.onmessage = (event: MessageEvent<Command>) => {
+  if (isRtcBridgeMessage(event.data)) {
+    workerRtcBridge.handleMessage(event.data);
+    return;
+  }
   const command = event.data;
   if (shuttingDown && command.type !== 'record-consumed') return;
   if (!Number.isSafeInteger(command.generation) || command.generation <= 0)
@@ -888,12 +952,27 @@ globalThis.onmessage = (event: MessageEvent<Command>) => {
     )
   )
     return;
+  if (command.type === 'transport-ack') {
+    const waiter = pendingTransportAcks.get(command.req);
+    if (!waiter) return;
+    pendingTransportAcks.delete(command.req);
+    clearTimeout(waiter.timer);
+    if (command.ok) waiter.resolve();
+    else waiter.reject(new SessionError(command.code ?? 'authorization'));
+    return;
+  }
   if (command.type === 'shutdown') {
     shuttingDown = true;
+    clearPendingTransportAcks('cancelled');
+    // Disconnect session FIRST so held key/mouse release frames queue over
+    // the DataChannel before the RTC bridge closes its peers.
     session.disconnect();
+    workerRtcBridge.closeAll();
     disposeVideo();
     post({ type: 'shutdown-complete' });
   } else if (command.type === 'connect') {
+    clearPendingTransportAcks('cancelled');
+    workerRtcBridge.closeAll();
     gatewayFactory = undefined;
     try {
       gatewayFactory = gatewaySocketFactory(

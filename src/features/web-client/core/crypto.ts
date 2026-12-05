@@ -7,6 +7,7 @@ export type KxVersion = 0 | 1;
 export interface VerifiedIdentity {
   publicKey: Uint8Array;
   kxVersion: number;
+  dtlsFingerprint?: string;
 }
 export interface KxTranscript {
   initiatorPk: Uint8Array;
@@ -50,16 +51,35 @@ export function verifyIdentity(
       !validVersion(identity.kxVersion)
     )
       throw new Error();
-    return { publicKey: identity.pk.slice(), kxVersion: identity.kxVersion };
+    return {
+      publicKey: identity.pk.slice(),
+      kxVersion: identity.kxVersion,
+      ...(identity.dtlsFingerprint
+        ? { dtlsFingerprint: identity.dtlsFingerprint }
+        : {}),
+    };
   } catch {
     throw new SessionError('identity');
   }
 }
 
-export function createKeyExchange(peer: VerifiedIdentity) {
+export function dtlsFingerprintBound(
+  signedFingerprint: string,
+  actualFingerprint: string,
+): boolean {
+  const signed = signedFingerprint.trim().toLowerCase();
+  const actual = actualFingerprint.trim().toLowerCase();
+  return signed.length > 0 && signed === actual;
+}
+
+export function createKeyExchange(
+  peer: VerifiedIdentity,
+  forceKxVersion?: KxVersion,
+) {
   if (peer.publicKey.length !== 32 || !validVersion(peer.kxVersion))
     throw new SessionError('identity');
-  const kxVersion: KxVersion = peer.kxVersion >= 1 ? 1 : 0;
+  const kxVersion: KxVersion =
+    forceKxVersion !== undefined ? forceKxVersion : peer.kxVersion >= 1 ? 1 : 0;
   const pair = sodium.crypto_box_keypair();
   let key: Uint8Array | undefined;
   try {

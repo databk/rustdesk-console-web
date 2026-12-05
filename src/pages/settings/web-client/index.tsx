@@ -40,6 +40,7 @@ const WebClientSettings: React.FC = () => {
   const [activeGroup, setActiveGroup] = useState<string>('grp-entry');
   const [focusedGroup, setFocusedGroup] = useState<string | null>(null);
 
+  const headerRef = useRef<HTMLElement>(null);
   const scrollPaneRef = useRef<HTMLDivElement>(null);
   const focusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -71,13 +72,17 @@ const WebClientSettings: React.FC = () => {
     [token],
   );
 
-  const scrollPaneTo = useCallback((top: number, smooth: boolean) => {
+  const scrollPaneToTop = useCallback(() => {
     const pane = scrollPaneRef.current;
-    if (!pane || pane.scrollHeight <= pane.clientHeight + 2) return;
-    if (typeof pane.scrollTo === 'function') {
-      pane.scrollTo({ top, behavior: smooth ? 'smooth' : 'auto' });
-    } else {
-      pane.scrollTop = top;
+    const header = headerRef.current;
+    if (!pane || typeof window.scrollTo !== 'function') return;
+    const headerBottom = header?.getBoundingClientRect().bottom ?? 0;
+    const paneTop = pane.getBoundingClientRect().top;
+    if (headerBottom > 0 && paneTop < headerBottom) {
+      window.scrollTo({
+        top: Math.max(0, window.scrollY + paneTop - headerBottom),
+        behavior: 'auto',
+      });
     }
   }, []);
 
@@ -90,16 +95,21 @@ const WebClientSettings: React.FC = () => {
       setActiveGroup(groupId);
       setFocusedGroup(groupId);
       const scrollToTarget = () => {
-        const pane = scrollPaneRef.current;
         const target = document.getElementById(groupId);
         if (!target) return;
-        if (pane && pane.scrollHeight > pane.clientHeight + 2) {
+        const header = headerRef.current;
+        const headerBottom = header?.getBoundingClientRect().bottom ?? 0;
+        const reservedTop =
+          header && window.getComputedStyle(header).position === 'sticky'
+            ? headerBottom
+            : 0;
+        if (headerBottom > 0 && typeof window.scrollTo === 'function') {
           const top =
+            window.scrollY +
             target.getBoundingClientRect().top -
-            pane.getBoundingClientRect().top +
-            pane.scrollTop -
-            14;
-          scrollPaneTo(Math.max(0, top), true);
+            reservedTop -
+            12;
+          window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
         } else if (typeof target.scrollIntoView === 'function') {
           target.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
@@ -121,7 +131,7 @@ const WebClientSettings: React.FC = () => {
         scrollToTarget();
       }
     },
-    [activeTab, scrollPaneTo],
+    [activeTab],
   );
 
   const peerName = state.selectedDeviceItem
@@ -196,6 +206,28 @@ const WebClientSettings: React.FC = () => {
     [state.devices],
   );
 
+  const webrtcTopo = useMemo(
+    () => ({
+      enabled: state.draft.webrtcEnabled,
+      iceValid: state.iceValidation.valid,
+      planned: false,
+      viewerCanConnect: state.viewer.canConnect,
+      iceProbing: state.iceProbing,
+      iceProbe: state.iceProbe,
+      p2pProbing: state.p2pProbing,
+      p2pProbe: state.p2pProbe,
+    }),
+    [
+      state.draft.webrtcEnabled,
+      state.iceValidation.valid,
+      state.viewer.canConnect,
+      state.iceProbing,
+      state.iceProbe,
+      state.p2pProbing,
+      state.p2pProbe,
+    ],
+  );
+
   const lastCheckedLabel = state.probeResult?.checkedAt
     ? intl.formatMessage(
         {
@@ -211,7 +243,7 @@ const WebClientSettings: React.FC = () => {
 
   return (
     <div className={styles.shell} style={cssVars}>
-      <header className={styles.pinnedHeader}>
+      <header ref={headerRef} className={styles.pinnedHeader}>
         <div className={styles.actionBar}>
           <div className={styles.titleGroup}>
             <span className={styles.emblem}>
@@ -292,6 +324,7 @@ const WebClientSettings: React.FC = () => {
           onToggleEnabled={(checked) =>
             state.setDraft((prev) => ({ ...prev, enabled: checked }))
           }
+          webrtc={webrtcTopo}
           deviceOptions={deviceOptions}
           devicesLoading={state.devicesLoading}
           selectedDeviceUuid={state.selectedDeviceUuid}
@@ -322,7 +355,7 @@ const WebClientSettings: React.FC = () => {
               onClick={() => {
                 setActiveTab('relay');
                 setActiveGroup('grp-entry');
-                scrollPaneTo(0, false);
+                scrollPaneToTop();
               }}
             >
               <SafetyCertificateOutlined
@@ -353,7 +386,7 @@ const WebClientSettings: React.FC = () => {
               onClick={() => {
                 setActiveTab('webrtc');
                 setActiveGroup('grp-rtc-policy');
-                scrollPaneTo(0, false);
+                scrollPaneToTop();
               }}
             >
               <ThunderboltOutlined style={{ color: 'var(--wcs-primary)' }} />
@@ -363,11 +396,21 @@ const WebClientSettings: React.FC = () => {
                   defaultMessage: 'WebRTC P2P Acceleration',
                 })}
               </span>
-              <span className={classNames(styles.pill, styles.pillPrimary)}>
-                {intl.formatMessage({
-                  id: 'pages.webClientSettings.tab.plannedTag',
-                  defaultMessage: 'Stage 3 Plan',
-                })}
+              <span
+                className={classNames(
+                  styles.pill,
+                  state.draft.webrtcEnabled ? styles.pillOk : styles.pillIdle,
+                )}
+              >
+                {state.draft.webrtcEnabled
+                  ? intl.formatMessage({
+                      id: 'pages.webClientSettings.tab.enabledTag',
+                      defaultMessage: 'Enabled',
+                    })
+                  : intl.formatMessage({
+                      id: 'pages.webClientSettings.tab.disabledTag',
+                      defaultMessage: 'Off',
+                    })}
               </span>
             </button>
           </div>
@@ -507,11 +550,44 @@ const WebClientSettings: React.FC = () => {
               <WebRtcPreviewSections
                 focusedGroup={focusedGroup}
                 loadFailed={state.loadFailed}
-                selectedDeviceItem={state.selectedDeviceItem}
-                peerName={peerName}
+                masterEnabled={state.draft.enabled}
+                isDirty={state.isDirty}
+                webrtcEnabled={state.draft.webrtcEnabled}
+                onWebRtcEnabledChange={(checked) => {
+                  state.clearP2pProbe();
+                  state.setDraft((prev) => ({
+                    ...prev,
+                    webrtcEnabled: checked,
+                  }));
+                  if (checked) {
+                    void state.runIceProbe(state.draft.iceServers);
+                  } else {
+                    state.clearIceProbe();
+                  }
+                }}
+                viewerDisplayName={state.viewerDisplayName}
+                viewer={state.viewer}
+                deviceOptions={deviceOptions}
+                devicesLoading={state.devicesLoading}
+                selectedDeviceUuid={state.selectedDeviceUuid}
                 deviceEval={state.deviceEval}
-                iceServersText={state.iceServersText}
-                onIceServersChange={state.setIceServersText}
+                onSelectDevice={state.handleSelectDevice}
+                onSearchDevices={state.handleSearchDevices}
+                onDevicePopupScroll={state.handleDevicePopupScroll}
+                iceServersText={state.draft.iceServers}
+                iceValid={state.iceValidation.valid}
+                iceReason={state.iceValidation.reason}
+                iceCount={state.iceValidation.count}
+                iceProbing={state.iceProbing}
+                iceProbe={state.iceProbe}
+                p2pProbing={state.p2pProbing}
+                p2pProbe={state.p2pProbe}
+                onRunP2pProbe={() => void state.runP2pProbe()}
+                onIceServersChange={(value) => {
+                  state.clearIceProbe();
+                  state.clearP2pProbe();
+                  state.setDraft((prev) => ({ ...prev, iceServers: value }));
+                }}
               />
             )}
           </Spin>

@@ -8,6 +8,7 @@ import {
   createKeyExchange,
   cryptoReady,
   decodeServerKey,
+  dtlsFingerprintBound,
   passwordChallenge,
   SessionCipher,
   verifyIdentity,
@@ -49,6 +50,35 @@ test('server-signed peer identity and peer-signed box key must both match the ta
     publicKey: box.publicKey,
     kxVersion: 0,
   });
+  const dtlsSigned = sodium.crypto_sign(
+    hbb.IdPk.encode({
+      id: '123456789',
+      pk: box.publicKey,
+      kxVersion: 1,
+      dtlsFingerprint: 'sha-256 AA:BB:CC',
+    }).finish(),
+    peer.privateKey,
+  );
+  const dtlsIdentity = verifyIdentity(
+    dtlsSigned,
+    verified.publicKey,
+    '123456789',
+  );
+  expect(dtlsIdentity.dtlsFingerprint).toBe('sha-256 AA:BB:CC');
+  expect(
+    dtlsFingerprintBound(
+      dtlsIdentity.dtlsFingerprint ?? '',
+      'sha-256 aa:bb:cc',
+    ),
+  ).toBe(true);
+  expect(dtlsFingerprintBound('', 'sha-256 aa:bb:cc')).toBe(false);
+  expect(dtlsFingerprintBound('sha-256 AA:BB:CC', 'sha-256 DD:EE:FF')).toBe(
+    false,
+  );
+  const forcedKx0 = createKeyExchange(dtlsIdentity, 0);
+  expect(forcedKx0.kxVersion).toBe(0);
+  expect(forcedKx0.publicKey.kxVersion).toBe(0);
+  forcedKx0.cipher.dispose();
   expect(() => verifyIdentity(signed, server.publicKey, '987654321')).toThrow(
     'identity',
   );

@@ -2,6 +2,8 @@ import type { NodeTone, ServerMode } from './helpers';
 
 export interface FormDraft {
   enabled: boolean;
+  webrtcEnabled: boolean;
+  iceServers: string;
   serverMode: ServerMode;
   customOrigins: string[];
   idServerUrl: string;
@@ -11,6 +13,8 @@ export interface FormDraft {
 
 export const EMPTY_DRAFT: FormDraft = {
   enabled: false,
+  webrtcEnabled: false,
+  iceServers: '',
   serverMode: 'external',
   customOrigins: [],
   idServerUrl: '',

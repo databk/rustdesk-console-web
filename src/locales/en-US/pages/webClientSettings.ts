@@ -82,6 +82,8 @@ export default {
   'pages.webClientSettings.tab.defaultTag': 'Default',
   'pages.webClientSettings.tab.webrtc': 'WebRTC P2P Acceleration',
   'pages.webClientSettings.tab.plannedTag': 'Stage 3 Plan',
+  'pages.webClientSettings.tab.enabledTag': 'Enabled',
+  'pages.webClientSettings.tab.disabledTag': 'Off',
 
   'pages.webClientSettings.topo.tip':
     'Click any node or status chip to jump to its settings below',
@@ -118,8 +120,10 @@ export default {
   'pages.webClientSettings.topo.rtcIceOff': 'Off',
   'pages.webClientSettings.topo.rtcIcePlanned': 'Stage 3 Plan',
   'pages.webClientSettings.topo.signaling': 'Signaling',
+  'pages.webClientSettings.topo.p2pRailDisabled':
+    'WebRTC P2P Disabled · All sessions use Controlled Relay',
   'pages.webClientSettings.topo.p2pRail':
-    'WebRTC P2P DataChannel · Auto-fallback to hbbr after 2.5s',
+    'WebRTC P2P Ready · Auto-fallback to hbbr if direct traversal times out',
   'pages.webClientSettings.topo.p2pRailFallback':
     'Selected device unavailable or < 1.5.0 · Falls back to hbbr relay',
   'pages.webClientSettings.topo.p2pRailPlanned':
@@ -281,10 +285,22 @@ export default {
   'pages.webClientSettings.rtc.iceDesc':
     'Helps peers discover public NAT addresses for hole-punching.',
   'pages.webClientSettings.rtc.iceField': 'ICE Server List (Optional)',
-  'pages.webClientSettings.rtc.stage3Persist':
-    'Site-wide persistence in Stage 3',
+  'pages.webClientSettings.rtc.stage3Persist': 'Site-wide setting',
+  'pages.webClientSettings.rtc.siteWideDefault': 'Site-wide · Built-in STUN',
+  'pages.webClientSettings.rtc.siteWideCustom': 'Site-wide · {count} custom',
+  'pages.webClientSettings.rtc.iceInvalid': 'Invalid ICE syntax',
+  'pages.webClientSettings.rtc.iceTooLong': 'Exceeds {max} chars',
+  'pages.webClientSettings.rtc.iceTooMany': 'Exceeds {max} entries',
+  'pages.webClientSettings.rtc.boundaryNote':
+    'P2P media bypasses Console: standard browsers poll revocation status every 15s and cooperatively disconnect, but Console cannot force-cut a modified client at the network layer. Keep WebRTC off if strict server-enforced cutoff is required. TURN credentials are only delivered to authorized browsers when enabled.',
+  'pages.webClientSettings.validation.iceServers':
+    'ICE server entries must use stun:, turn:, or turns: URLs (TURN requires username and credential)',
+  'pages.webClientSettings.validation.iceServersTooLong':
+    'ICE server list must not exceed {max} characters',
+  'pages.webClientSettings.validation.iceServersTooMany':
+    'ICE server list allows at most {max} entries',
   'pages.webClientSettings.rtc.icePlaceholder':
-    'Leave blank for built-in public STUN; custom entries replace defaults (include STUN alongside turn:turn.example.com:3478)',
+    'Leave blank for built-in public STUN; custom entries replace defaults (include STUN alongside turn:turn.example.com:3478 user pass)',
   'pages.webClientSettings.rtc.deviceTitle': 'Observed Device Check',
   'pages.webClientSettings.rtc.deviceDesc':
     'Checks whether the observed device supports WebRTC.',
@@ -346,11 +362,143 @@ export default {
   'pages.webClientSettings.help.rtcReq.line1':
     'Requires RustDesk 1.5.0+ peers and a WebRTC-capable hbbs; older peers remain on Controlled Relay.',
   'pages.webClientSettings.help.rtcReq.line2':
-    'When WebRTC P2P succeeds using browser-local ICE settings, media bypasses Console. Site-wide WebRTC policy controls arrive in Stage 3.',
+    'Once P2P opens, media flows directly while the browser polls Console every 15s for revocation; disable WebRTC for strict network-layer full relay.',
   'pages.webClientSettings.originMaxReached':
     'At most {max} allowed origins can be configured.',
   'pages.webClientSettings.origin.tagInvalid': 'Invalid',
   'pages.webClientSettings.probeFailed':
     'Connectivity probe request failed. Check network or Console service status.',
   'pages.webClientSettings.tab.transportAria': 'Transport Mode',
+  'pages.webClientSettings.topo.peerSelectAria': 'Select Target Device',
+  'pages.webClientSettings.topo.rtcIceOkTurn': 'OK {ms}ms · TURN',
+  'pages.webClientSettings.topo.rtcIceOkStun': 'OK {ms}ms · NAT',
+  'pages.webClientSettings.topo.rtcIceTurnPartial': 'STUN OK · TURN Fail',
+  'pages.webClientSettings.topo.rtcIceHostOnly': 'LAN Only · No STUN',
+  'pages.webClientSettings.topo.rtcIceTurnAuthFail': 'TURN Auth Failed',
+  'pages.webClientSettings.topo.rtcIceUnavailable': 'WebRTC Unavailable',
+  'pages.webClientSettings.topo.rtcIceUnreachable': 'ICE Unreachable',
+  'pages.webClientSettings.topo.p2pRailBlockedPerm':
+    'WebRTC P2P Blocked · Account lacks Web Control permission',
+  'pages.webClientSettings.topo.p2pRailTurnAuthFail':
+    'WebRTC P2P Blocked · TURN authentication failed (ICE {code})',
+  'pages.webClientSettings.topo.p2pRailUnavailable':
+    'WebRTC P2P Unavailable · Browser does not expose RTCPeerConnection',
+  'pages.webClientSettings.topo.p2pRailIceUnreachable':
+    'WebRTC P2P Blocked · No ICE candidates gathered (check UDP / ICE servers)',
+  'pages.webClientSettings.topo.p2pRailBlockedPeerDetail':
+    'WebRTC P2P Blocked · {reason}',
+  'pages.webClientSettings.topo.p2pRailFallbackVersion':
+    'Target device {version} does not support WebRTC · Uses hbbr relay',
+  'pages.webClientSettings.topo.p2pRailProbing':
+    'WebRTC P2P · Probing STUN / TURN NAT discovery…',
+  'pages.webClientSettings.rtc.iceDiagDisabled':
+    'Enable WebRTC P2P above to probe browser STUN / TURN reachability.',
+  'pages.webClientSettings.rtc.iceDiagProbing':
+    'Probing STUN / TURN ICE candidate gathering from this browser…',
+  'pages.webClientSettings.rtc.iceDiagIdle':
+    'Click "Test Connectivity" above to probe STUN / TURN NAT discovery from this browser.',
+  'pages.webClientSettings.rtc.iceDiagOkTurn':
+    'Gathered TURN relay candidate ({ms}ms); symmetric NAT traversal is available.',
+  'pages.webClientSettings.rtc.iceDiagOkStun':
+    'Gathered public NAT (srflx) candidate via STUN ({ms}ms).',
+  'pages.webClientSettings.rtc.iceDiagTurnPartial':
+    'STUN succeeded ({ms}ms) but TURN did not return a relay candidate{detail}; symmetric NAT will fall back to hbbr.',
+  'pages.webClientSettings.rtc.iceDiagHostOnly':
+    'Only LAN host candidates gathered; STUN/TURN did not respond{detail}. LAN P2P may work, while internet sessions will fall back to hbbr.',
+  'pages.webClientSettings.rtc.iceDiagTurnAuth':
+    'TURN server rejected credentials (ICE {code}). Check username and credential.',
+  'pages.webClientSettings.rtc.iceDiagUnavailable':
+    'RTCPeerConnection is unavailable in this browser context; sessions will stay on Controlled Relay.',
+  'pages.webClientSettings.rtc.iceDiagInvalidConfig':
+    'Browser rejected the ICE server configuration when constructing RTCPeerConnection.',
+  'pages.webClientSettings.rtc.iceDiagNoCandidates':
+    'No ICE candidates gathered{detail}. Check browser WebRTC settings, UDP firewall rules, or ICE server URLs.',
+  'pages.webClientSettings.rtc.accessDesc':
+    'Checks account permissions and target device WebRTC P2P readiness.',
+  'pages.webClientSettings.rtc.permMissing': 'WebRTC P2P: Requires Web Control',
+  'pages.webClientSettings.rtc.permReady': 'WebRTC P2P: Allowed',
+  'pages.webClientSettings.rtc.permPolicyOff': 'WebRTC P2P: Policy Off',
+  'pages.webClientSettings.rtc.checkSignaling': 'Peer & Signaling',
+  'pages.webClientSettings.rtc.signalingConsoleOnline': 'Active & Online',
+  'pages.webClientSettings.rtc.signalingReady': 'Online & Registered',
+  'pages.webClientSettings.rtc.routeFallbackVersion':
+    'Relay Fallback (< 1.5.0)',
+  'pages.webClientSettings.rtc.routeFallbackIceInvalid':
+    'Relay Fallback (Invalid ICE)',
+  'pages.webClientSettings.rtc.routeFallbackTurnAuth':
+    'Relay Fallback (TURN Auth)',
+  'pages.webClientSettings.rtc.routeFallbackIceFail':
+    'Relay Fallback (ICE Failed)',
+  'pages.webClientSettings.rtc.routeLanOnly': 'LAN P2P Only (WAN Relay)',
+  'pages.webClientSettings.rtc.routeStunOnly': 'STUN P2P (TURN Failed)',
+  'pages.webClientSettings.rtc.routeP2pVerified': 'P2P Ready ({ms}ms)',
+  'pages.webClientSettings.rtc.badgeRelayOff': 'Relay Only (WebRTC Off)',
+  'pages.webClientSettings.rtc.badgeFallbackVersion':
+    'Relay Fallback (< 1.5.0)',
+  'pages.webClientSettings.rtc.badgeIceBlocked':
+    'P2P Blocked ({passed}/{total})',
+  'pages.webClientSettings.rtc.badgePartialCount':
+    'Partial P2P ({passed}/{total})',
+  'pages.webClientSettings.rtc.badgeReadyCount': 'P2P Ready ({passed}/{total})',
+  'pages.webClientSettings.rtc.p2pProbeBtn': 'Test P2P Handshake',
+  'pages.webClientSettings.rtc.p2pProbeSaveFirst':
+    'Save settings first before running a live P2P handshake test.',
+  'pages.webClientSettings.rtc.p2pProbeEnableFirst':
+    'Enable Web Client and WebRTC first.',
+  'pages.webClientSettings.rtc.p2pProbeNoPerm':
+    'Web Remote Control permission is required.',
+  'pages.webClientSettings.rtc.p2pProbing':
+    'Running live WebRTC P2P handshake with target device (non-intrusive, disconnects immediately)…',
+  'pages.webClientSettings.rtc.p2pRouteDirectNoIce': 'LAN / overlay direct',
+  'pages.webClientSettings.rtc.p2pRouteNatStun': 'Public NAT traversal',
+  'pages.webClientSettings.rtc.p2pRouteTurnRelay': 'Relayed via TURN',
+  'pages.webClientSettings.rtc.p2pRouteGeneric': 'WebRTC P2P direct',
+  'pages.webClientSettings.rtc.p2pProbePeerAddr': 'Peer {addr}',
+  'pages.webClientSettings.rtc.p2pProbeOk': 'Live P2P succeeded: {detail}',
+  'pages.webClientSettings.rtc.p2pProbeNoRemoteIce':
+    'Live P2P failed: peer {ver} answered, but no remote network addresses arrived (ensure hbbs forwards Trickle ICE)',
+  'pages.webClientSettings.rtc.p2pProbeNoAnswer':
+    'Live P2P failed: peer {ver} returned no WebRTC answer (requires client 1.5.0+)',
+  'pages.webClientSettings.rtc.p2pProbeOffline':
+    'Live P2P failed: target device is offline or refused rendezvous.',
+  'pages.webClientSettings.rtc.p2pProbeAuthDenied':
+    'Live P2P failed: authorization denied (check Web Client permission and device scope).',
+  'pages.webClientSettings.rtc.p2pProbeGatewayError':
+    'Live P2P failed: could not complete Console WebSocket gateway handshake.',
+  'pages.webClientSettings.rtc.p2pProbeTimeout':
+    'Live P2P failed: neither LAN/overlay nor NAT traversal connected ({ms}ms; check UDP firewall or configure TURN)',
+  'pages.webClientSettings.rtc.routeLiveBothOk': 'Direct + Public NAT Verified',
+  'pages.webClientSettings.rtc.routeLiveDirectOnly':
+    'LAN / Overlay Direct Verified',
+  'pages.webClientSettings.rtc.routeLiveNatOnly': 'Public NAT / TURN Verified',
+  'pages.webClientSettings.rtc.routeLiveBothFail':
+    'P2P Unreachable (Uses Relay)',
+  'pages.webClientSettings.rtc.p2pRowDirectLabel': 'LAN / Overlay Direct:',
+  'pages.webClientSettings.rtc.p2pRowNatLabel': 'Public NAT / TURN:',
+  'pages.webClientSettings.rtc.p2pPathOkDetail': 'Connected · {meta}',
+  'pages.webClientSettings.rtc.p2pDirectFailReason':
+    'Unavailable · Check LAN/overlay reachability or firewall',
+  'pages.webClientSettings.rtc.p2pNatStunOkDetail': 'Connected · {meta}',
+  'pages.webClientSettings.rtc.p2pNatTurnOkDetail': 'Connected · TURN · {meta}',
+  'pages.webClientSettings.rtc.p2pNatSameNatReason':
+    'Unavailable · Same public IP (NAT hairpinning may be off)',
+  'pages.webClientSettings.rtc.p2pNatFailReason':
+    'Unavailable · Check UDP firewall or configure TURN',
+  'pages.webClientSettings.topo.p2pDirectUntested': 'LAN / Overlay Direct',
+  'pages.webClientSettings.topo.p2pDualProbing': 'Testing Direct & Public NAT…',
+  'pages.webClientSettings.topo.p2pDirectLiveOkAddr':
+    'LAN / Overlay Direct · Connected {addr} ({ms}ms)',
+  'pages.webClientSettings.topo.p2pDirectLiveOk':
+    'LAN / Overlay Direct · Connected ({ms}ms)',
+  'pages.webClientSettings.topo.p2pDirectLiveFailNatOk':
+    'LAN / Overlay Direct · Unavailable',
+  'pages.webClientSettings.topo.p2pDirectLiveFail':
+    'LAN / Overlay Direct · Unreachable',
+  'pages.webClientSettings.topo.p2pLiveSharedFail': 'Live P2P Handshake Failed',
+  'pages.webClientSettings.topo.rtcIceLiveNatOkAddr':
+    'Connected · {addr} ({ms}ms)',
+  'pages.webClientSettings.topo.rtcIceLiveNatOk': 'Connected ({ms}ms)',
+  'pages.webClientSettings.topo.rtcIceLiveTurnOk': 'TURN Connected ({ms}ms)',
+  'pages.webClientSettings.topo.rtcIceLiveNatSameNat': 'Same NAT · Unreachable',
+  'pages.webClientSettings.topo.rtcIceLiveNatFail': 'NAT Failed',
 };

@@ -17,6 +17,8 @@ import type {
   TopologyNodeStatuses,
 } from './types';
 
+export { buildIceNodeMeta, buildIceProbeDiagText } from './webrtcStatusDerived';
+
 type IntlShape = ReturnType<typeof useIntl>;
 
 export function formatDeviceOptions(devices: API.DeviceItem[]): DeviceOption[] {
@@ -185,7 +187,7 @@ export function deriveRouteState(params: {
       ? 'error'
       : hbbsEdgeTone === 'ok' && keyTone === 'ok'
         ? 'ok'
-        : keyTone === 'idle' && Boolean(idTrimmed)
+        : keyTone === 'idle' && idTrimmed
           ? 'warn'
           : 'idle';
 
