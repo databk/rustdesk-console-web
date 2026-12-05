@@ -109,6 +109,16 @@ export default {
   'pages.user.center.security.tfaPreference.totp':
     'Aplicación de autenticación',
   'pages.user.center.security.tfaPreference.email': 'Código por correo',
+  'pages.user.center.security.tfaPreference.emailMethod':
+    'Código de verificación por correo',
+  'pages.user.center.security.tfaPreference.emailRequired':
+    'Requerido por el administrador',
+  'pages.user.center.security.tfaPreference.emailEnabled':
+    'Código de verificación por correo activado',
+  'pages.user.center.security.tfaPreference.emailDisabled':
+    'Código de verificación por correo desactivado',
+  'pages.user.center.security.tfaPreference.emailToggleFailed':
+    'No se pudo actualizar el código de verificación por correo',
   'pages.user.center.security.tfaPreference.moveUp': 'Subir',
   'pages.user.center.security.tfaPreference.moveDown': 'Bajar',
   'pages.user.center.security.tfaPreference.save': 'Guardar preferencia',

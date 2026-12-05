@@ -103,6 +103,16 @@ export default {
   'pages.user.center.security.tfaPreference.passkey': 'Passkey',
   'pages.user.center.security.tfaPreference.totp': 'Приложение-аутентификатор',
   'pages.user.center.security.tfaPreference.email': 'Код по электронной почте',
+  'pages.user.center.security.tfaPreference.emailMethod':
+    'Код подтверждения по электронной почте',
+  'pages.user.center.security.tfaPreference.emailRequired':
+    'Требуется администратором',
+  'pages.user.center.security.tfaPreference.emailEnabled':
+    'Код подтверждения по электронной почте включен',
+  'pages.user.center.security.tfaPreference.emailDisabled':
+    'Код подтверждения по электронной почте отключен',
+  'pages.user.center.security.tfaPreference.emailToggleFailed':
+    'Не удалось обновить код подтверждения по электронной почте',
   'pages.user.center.security.tfaPreference.moveUp': 'Вверх',
   'pages.user.center.security.tfaPreference.moveDown': 'Вниз',
   'pages.user.center.security.tfaPreference.save': 'Сохранить предпочтение',

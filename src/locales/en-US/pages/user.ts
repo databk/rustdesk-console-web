@@ -98,6 +98,16 @@ export default {
   'pages.user.center.security.tfaPreference.passkey': 'Passkey',
   'pages.user.center.security.tfaPreference.totp': 'Authenticator app',
   'pages.user.center.security.tfaPreference.email': 'Email code',
+  'pages.user.center.security.tfaPreference.emailMethod':
+    'Email verification code',
+  'pages.user.center.security.tfaPreference.emailRequired':
+    'Required by administrator',
+  'pages.user.center.security.tfaPreference.emailEnabled':
+    'Email verification code enabled',
+  'pages.user.center.security.tfaPreference.emailDisabled':
+    'Email verification code disabled',
+  'pages.user.center.security.tfaPreference.emailToggleFailed':
+    'Failed to update email verification code',
   'pages.user.center.security.tfaPreference.moveUp': 'Move up',
   'pages.user.center.security.tfaPreference.moveDown': 'Move down',
   'pages.user.center.security.tfaPreference.save': 'Save preference',

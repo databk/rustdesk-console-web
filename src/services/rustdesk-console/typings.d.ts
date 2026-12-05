@@ -42,6 +42,7 @@ declare namespace API {
       other?: {
         passkey_tfa_enabled?: boolean;
         tfa_enforce?: boolean;
+        tfa_email_enabled?: boolean;
         tfa_order?: TfaMethod[];
         [key: string]: unknown;
       };
@@ -114,6 +115,7 @@ declare namespace API {
 
   type UpdateTfaPreferenceParams = {
     order: TfaMethod[];
+    email_enabled?: boolean;
   };
 
   type ResetTokenInfo = {

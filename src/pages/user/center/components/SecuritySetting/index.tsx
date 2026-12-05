@@ -72,6 +72,9 @@ const SecuritySetting: React.FC = () => {
   const isPasskeyTfaEnabled =
     currentUser?.info?.other?.passkey_tfa_enabled === true;
   const passkeySupported = isWebAuthnSupported();
+  const emailRequired = currentUser?.info?.email_verification === true;
+  const emailOptIn = currentUser?.info?.other?.tfa_email_enabled === true;
+  const emailAvailable = !!currentUser?.email;
 
   const availableTfaMethods: API.TfaMethod[] = [];
   if (isPasskeyTfaEnabled && passkeyList.length > 0 && passkeySupported) {
@@ -80,7 +83,7 @@ const SecuritySetting: React.FC = () => {
   if (is2FAEnabled) {
     availableTfaMethods.push('totp');
   }
-  if (currentUser?.info?.email_verification && currentUser?.email) {
+  if (emailAvailable && (emailRequired || emailOptIn)) {
     availableTfaMethods.push('email');
   }
   const storedTfaOrder = currentUser?.info?.other?.tfa_order ?? [];
@@ -268,9 +271,42 @@ const SecuritySetting: React.FC = () => {
     } catch (error: any) {
       messageApi.error(
         error?.data?.message ||
+          error?.data?.error ||
           intl.formatMessage({
             id: 'pages.user.center.security.tfaPreference.saveFailed',
             defaultMessage: 'Failed to save two-factor preference',
+          }),
+      );
+    } finally {
+      setTfaPreferenceSaving(false);
+    }
+  };
+
+  const handleToggleEmailMethod = async (enabled: boolean) => {
+    setTfaPreferenceSaving(true);
+    try {
+      const order: API.TfaMethod[] = enabled
+        ? [...orderedTfaMethods.filter((method) => method !== 'email'), 'email']
+        : orderedTfaMethods.filter((method) => method !== 'email');
+      await updateTfaPreference({ order, email_enabled: enabled });
+      messageApi.success(
+        intl.formatMessage({
+          id: enabled
+            ? 'pages.user.center.security.tfaPreference.emailEnabled'
+            : 'pages.user.center.security.tfaPreference.emailDisabled',
+          defaultMessage: enabled
+            ? 'Email verification code enabled'
+            : 'Email verification code disabled',
+        }),
+      );
+      await refresh();
+    } catch (error: any) {
+      messageApi.error(
+        error?.data?.message ||
+          error?.data?.error ||
+          intl.formatMessage({
+            id: 'pages.user.center.security.tfaPreference.emailToggleFailed',
+            defaultMessage: 'Failed to update email verification code',
           }),
       );
     } finally {
@@ -462,7 +498,11 @@ const SecuritySetting: React.FC = () => {
         <TwoFactorPreferenceSection
           methods={orderedTfaMethods}
           saving={tfaPreferenceSaving}
+          emailAvailable={emailAvailable}
+          emailEnabled={emailRequired || emailOptIn}
+          emailLocked={emailRequired}
           onSave={handleSaveTfaPreference}
+          onToggleEmail={handleToggleEmailMethod}
         />
       </Col>
 

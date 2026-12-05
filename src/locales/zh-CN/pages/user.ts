@@ -86,6 +86,12 @@ export default {
   'pages.user.center.security.tfaPreference.passkey': 'Passkey',
   'pages.user.center.security.tfaPreference.totp': '身份验证器',
   'pages.user.center.security.tfaPreference.email': '邮箱验证码',
+  'pages.user.center.security.tfaPreference.emailMethod': '邮箱验证码',
+  'pages.user.center.security.tfaPreference.emailRequired': '管理员要求启用',
+  'pages.user.center.security.tfaPreference.emailEnabled': '已启用邮箱验证码',
+  'pages.user.center.security.tfaPreference.emailDisabled': '已禁用邮箱验证码',
+  'pages.user.center.security.tfaPreference.emailToggleFailed':
+    '更新邮箱验证码设置失败',
   'pages.user.center.security.tfaPreference.moveUp': '上移',
   'pages.user.center.security.tfaPreference.moveDown': '下移',
   'pages.user.center.security.tfaPreference.save': '保存偏好',

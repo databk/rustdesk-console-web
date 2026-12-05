@@ -6,14 +6,18 @@ import {
   SafetyCertificateOutlined,
 } from '@ant-design/icons';
 import { FormattedMessage, useIntl } from '@umijs/max';
-import { Button, Card, Flex, List, Space, Tag, Typography } from 'antd';
+import { Button, Card, Flex, List, Space, Switch, Tag, Typography } from 'antd';
 import React, { useEffect, useState } from 'react';
 
 interface TwoFactorPreferenceSectionProps {
   /** Available methods, already in the saved order */
   methods: API.TfaMethod[];
   saving: boolean;
+  emailAvailable: boolean;
+  emailEnabled: boolean;
+  emailLocked: boolean;
   onSave: (order: API.TfaMethod[]) => Promise<void>;
+  onToggleEmail: (enabled: boolean) => Promise<void>;
 }
 
 const METHOD_LABELS: Record<
@@ -43,7 +47,11 @@ const METHOD_ICONS: Record<API.TfaMethod, React.ReactNode> = {
 const TwoFactorPreferenceSection: React.FC<TwoFactorPreferenceSectionProps> = ({
   methods,
   saving,
+  emailAvailable,
+  emailEnabled,
+  emailLocked,
   onSave,
+  onToggleEmail,
 }) => {
   const intl = useIntl();
   const [order, setOrder] = useState<API.TfaMethod[]>(methods);
@@ -150,6 +158,36 @@ const TwoFactorPreferenceSection: React.FC<TwoFactorPreferenceSectionProps> = ({
               />
             </Button>
           </>
+        )}
+
+        {emailAvailable && (
+          <Flex align="center" justify="space-between" gap="middle">
+            <Space>
+              <MailOutlined />
+              <span>
+                {intl.formatMessage({
+                  id: 'pages.user.center.security.tfaPreference.emailMethod',
+                  defaultMessage: 'Email verification code',
+                })}
+              </span>
+              {emailLocked && (
+                <Tag color="warning">
+                  {intl.formatMessage({
+                    id: 'pages.user.center.security.tfaPreference.emailRequired',
+                    defaultMessage: 'Required by administrator',
+                  })}
+                </Tag>
+              )}
+            </Space>
+            <Switch
+              checked={emailEnabled}
+              loading={saving}
+              disabled={emailLocked || saving}
+              onChange={(checked) => {
+                void onToggleEmail(checked);
+              }}
+            />
+          </Flex>
         )}
       </Flex>
     </Card>
