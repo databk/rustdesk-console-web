@@ -150,6 +150,40 @@ export default {
   'webClient.connectionInfo': 'Сведения о подключении',
   'webClient.encryption': 'Шифрование',
   'webClient.newEncryption': 'Новый обмен ключами',
+  'webClient.dtlsEncryption': 'Шифрование DTLS (WebRTC)',
   'webClient.connectionRoute': 'Способ подключения',
   'webClient.relayConnection': 'Зашифрованный ретранслятор',
+  'webClient.webrtcConnection': 'P2P',
+  'webClient.webrtcRouteHost': 'LAN',
+  'webClient.webrtcRouteNat': 'NAT',
+  'webClient.webrtcRouteTurn': 'TURN',
+  'webClient.webrtcStatus': 'Статус WebRTC',
+  'webClient.webrtcFallback.peer_no_answer':
+    'Откат на ретранслятор: удалённый клиент или hbbs не вернул ответ WebRTC (нужен клиент 1.5.0+ с WebRTC)',
+  'webClient.webrtcFallback.timeout':
+    'Откат на ретранслятор: таймаут 2,5с при установке P2P',
+  'webClient.webrtcFallback.ice_failed':
+    'Откат на ретранслятор: сбой ICE/NAT (UDP заблокирован или симметричный NAT; настройте TURN)',
+  'webClient.webrtcFallback.answer_invalid':
+    'Откат на ретранслятор: некорректный SDP-ответ WebRTC от удалённой стороны',
+  'webClient.webrtcFallback.no_remote_ice':
+    'Откат на ретранслятор: SDP-ответ WebRTC получен, но пришло 0 удалённых ICE-кандидатов (hbbs не пересылает Trickle ICE; обновите или исправьте hbbs)',
+  'webClient.webrtcFallback.offer_failed':
+    'Откат на ретранслятор: браузер не смог создать WebRTC-предложение',
+  'webClient.preferWebRtc': 'Предпочитать прямое WebRTC P2P',
+  'webClient.preferWebRtcOnHint':
+    'Сначала пробует P2P; при сбое автоматически переходит на ретранслятор.',
+  'webClient.preferWebRtcOffHint':
+    'Использовать только зашифрованный ретранслятор Console для этого сеанса.',
+  'webClient.connectingTryWebRtc':
+    'Попытка прямого WebRTC P2P (автооткат на ретранслятор)…',
+  'webClient.connectingViaRelay':
+    'Подключение через зашифрованный ретранслятор…',
+  'webClient.hudTransportP2p': 'P2P',
+  'webClient.hudTransportRelay': 'Ретранслятор',
+  'webClient.hudTransportClickQuality':
+    'Нажмите, чтобы открыть монитор качества',
+  'webClient.qualityP2pChannel': 'Прямой канал',
+  'webClient.qualityP2pBypass':
+    'WebRTC DataChannel (DTLS) · в обход TCP-ретранслятора Console',
 };

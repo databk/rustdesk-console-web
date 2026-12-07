@@ -165,6 +165,7 @@ export const OriginSection: React.FC<OriginSectionProps> = ({
                     </span>
                     <span
                       className={classNames(styles.originText, styles.mono)}
+                      title={orig}
                     >
                       {orig}
                     </span>

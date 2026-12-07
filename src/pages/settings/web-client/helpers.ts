@@ -1,4 +1,8 @@
-import { isLoopbackHostname } from '@/features/web-client/core/profile';
+import {
+  ICE_LIMITS,
+  isLoopbackHostname,
+  validIceServer,
+} from '@/features/web-client/core/profile';
 
 export type NodeTone = 'ok' | 'error' | 'warn' | 'probing' | 'idle';
 export type ServerMode = 'local' | 'external';
@@ -360,4 +364,52 @@ export function evaluateTargetDevice(
     version,
     webrtcCapable,
   };
+}
+
+export type IceValidationErrorReason =
+  | 'too_long'
+  | 'too_many'
+  | 'invalid_syntax';
+
+/**
+ * Validate newline-separated site-wide STUN/TURN entries using the exact same
+ * rules enforced by Console backend DTO (`@MaxLength(8192)`) and
+ * `parseAndValidateIceServers`. Blank text is valid (uses built-in defaults).
+ */
+export function validateIceServersText(text: string): {
+  valid: boolean;
+  count: number;
+  reason?: IceValidationErrorReason;
+} {
+  const trimmed = text.trim();
+  if (!trimmed) return { valid: true, count: 0 };
+  const lines = trimmed
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+  if (lines.length === 0) return { valid: true, count: 0 };
+  if (trimmed.length > ICE_LIMITS.maxTextLength) {
+    return { valid: false, count: lines.length, reason: 'too_long' };
+  }
+  if (lines.length > ICE_LIMITS.count) {
+    return { valid: false, count: lines.length, reason: 'too_many' };
+  }
+  for (const line of lines) {
+    const tokens = line.split(/\s+/);
+    if (tokens.length !== 1 && tokens.length !== 3) {
+      return { valid: false, count: lines.length, reason: 'invalid_syntax' };
+    }
+    const [urls, username, credential] = tokens;
+    if (
+      !urls ||
+      !validIceServer({
+        urls,
+        ...(username !== undefined ? { username } : {}),
+        ...(credential !== undefined ? { credential } : {}),
+      })
+    ) {
+      return { valid: false, count: lines.length, reason: 'invalid_syntax' };
+    }
+  }
+  return { valid: true, count: lines.length };
 }

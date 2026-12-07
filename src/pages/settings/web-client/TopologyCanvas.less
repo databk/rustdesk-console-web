@@ -113,7 +113,11 @@
   max-width: 1200px;
   min-width: 920px;
   margin: 0 auto;
-  padding: 14px 10px 52px;
+  padding: 20px 10px 24px;
+}
+
+.stageInnerRelay {
+  padding: 20px 10px 24px;
 }
 
 .wireSvg {
@@ -195,12 +199,19 @@
   pointer-events: none;
   display: grid;
   grid-template-columns:
-    156px minmax(122px, 1.35fr) 152px minmax(144px, 2fr) 166px minmax(
-      34px,
-      0.5fr
+    156px minmax(96px, 1.2fr) 152px minmax(118px, 1.8fr) 186px minmax(
+      28px,
+      0.45fr
     )
-    126px;
+    176px;
   gap: 0;
+  align-items: center;
+}
+
+.routeGridWebrtc {
+  grid-template-columns: 186px 1fr 196px;
+  grid-template-rows: auto auto;
+  row-gap: 24px;
   align-items: center;
 }
 
@@ -214,6 +225,23 @@
 
 .colServers {
   grid-column: 5;
+}
+
+.colBrowserRtc {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.colPeerRtc {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.colIceRtc {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: center;
+  width: 260px;
 }
 
 .colPeer {
@@ -456,6 +484,49 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--wcs-fg);
+}
+
+.nodeTitleControl {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  min-width: 0;
+}
+
+.peerNodeSelect {
+  width: 100%;
+  min-width: 0;
+
+  :global(.ant-select-selector) {
+    padding: 0 2px !important;
+    height: 20px !important;
+    min-height: 20px !important;
+    border-radius: 5px;
+    transition: background-color 140ms ease;
+  }
+
+  &:hover :global(.ant-select-selector) {
+    background: color-mix(
+      in srgb,
+      var(--wcs-primary) 10%,
+      transparent
+    ) !important;
+  }
+
+  :global(.ant-select-selection-item),
+  :global(.ant-select-selection-placeholder) {
+    font-size: 12px !important;
+    font-weight: 600;
+    line-height: 20px !important;
+    color: var(--wcs-fg) !important;
+    padding-inline-end: 16px !important;
+  }
+
+  :global(.ant-select-arrow),
+  :global(.ant-select-clear) {
+    inset-inline-end: 2px !important;
+    font-size: 10px !important;
+  }
 }
 
 .nodeSub {

@@ -151,6 +151,39 @@ export default {
   'webClient.connectionInfo': 'Informações da conexão',
   'webClient.encryption': 'Criptografia',
   'webClient.newEncryption': 'Nova troca de chaves',
+  'webClient.dtlsEncryption': 'Criptografia DTLS (WebRTC)',
   'webClient.connectionRoute': 'Tipo de conexão',
   'webClient.relayConnection': 'Retransmissão criptografada',
+  'webClient.webrtcConnection': 'P2P',
+  'webClient.webrtcRouteHost': 'LAN',
+  'webClient.webrtcRouteNat': 'NAT',
+  'webClient.webrtcRouteTurn': 'TURN',
+  'webClient.webrtcStatus': 'Status WebRTC',
+  'webClient.webrtcFallback.peer_no_answer':
+    'Fallback para relay: dispositivo ou hbbs não retornou resposta WebRTC (requer cliente 1.5.0+ com WebRTC ativo)',
+  'webClient.webrtcFallback.timeout':
+    'Fallback para relay: tempo esgotado de 2,5s no P2P',
+  'webClient.webrtcFallback.ice_failed':
+    'Fallback para relay: falha ICE/NAT (UDP bloqueado ou NAT simétrico; configure TURN)',
+  'webClient.webrtcFallback.answer_invalid':
+    'Fallback para relay: resposta SDP WebRTC remota inválida',
+  'webClient.webrtcFallback.no_remote_ice':
+    'Fallback para relay: resposta WebRTC recebida do par, mas 0 candidatos ICE remotos (hbbs não encaminhou Trickle ICE; atualize ou corrija o hbbs)',
+  'webClient.webrtcFallback.offer_failed':
+    'Fallback para relay: falha ao criar oferta WebRTC no navegador',
+  'webClient.preferWebRtc': 'Preferir conexão direta WebRTC P2P',
+  'webClient.preferWebRtcOnHint':
+    'Tenta P2P direto primeiro; volta ao relay automaticamente em caso de falha.',
+  'webClient.preferWebRtcOffHint':
+    'Usar apenas a retransmissão criptografada do Console nesta conexão.',
+  'webClient.connectingTryWebRtc':
+    'Tentando WebRTC P2P direto (fallback automático para relay)…',
+  'webClient.connectingViaRelay': 'Conectando via retransmissão criptografada…',
+  'webClient.hudTransportP2p': 'P2P',
+  'webClient.hudTransportRelay': 'Relay',
+  'webClient.hudTransportClickQuality':
+    'Clique para abrir o monitor de qualidade',
+  'webClient.qualityP2pChannel': 'Canal direto',
+  'webClient.qualityP2pBypass':
+    'WebRTC DataChannel (DTLS) · ignora o relay TCP do Console',
 };

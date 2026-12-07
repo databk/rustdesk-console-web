@@ -53,11 +53,31 @@ export class BinaryTransport {
   private waiter?: Waiter;
   private end?: SessionError;
   private cancelOpen?: (error: SessionError) => void;
+  private closeListeners = new Set<(error: SessionError) => void>();
 
   constructor(
     private readonly createSocket: SocketFactory = (url) =>
       new WebSocket(url) as unknown as TransportSocket,
   ) {}
+
+  get closed(): boolean {
+    return Boolean(this.end);
+  }
+
+  get endError(): SessionError | undefined {
+    return this.end;
+  }
+
+  onClose(listener: (error: SessionError) => void): () => void {
+    if (this.end) {
+      listener(this.end);
+      return () => {};
+    }
+    this.closeListeners.add(listener);
+    return () => {
+      this.closeListeners.delete(listener);
+    };
+  }
 
   open(url: string, timeout = 12000): Promise<void> {
     if (this.socket || this.end)
@@ -260,6 +280,15 @@ export class BinaryTransport {
           null;
       if (this.socket.readyState < 2) this.socket.close();
       this.socket = undefined;
+    }
+    const listeners = [...this.closeListeners];
+    this.closeListeners.clear();
+    for (const listener of listeners) {
+      try {
+        listener(error);
+      } catch {
+        // Listener errors must never interrupt transport cleanup.
+      }
     }
   }
 }

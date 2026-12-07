@@ -3,6 +3,8 @@ import {
   CopyOutlined,
   DesktopOutlined,
   SafetyCertificateOutlined,
+  SwapOutlined,
+  ThunderboltOutlined,
 } from '@ant-design/icons';
 import { PageContainer } from '@ant-design/pro-components';
 import { useIntl, useLocation, useModel } from '@umijs/max';
@@ -30,12 +32,13 @@ import type {
   Resolution,
 } from '@/features/web-client/core/display';
 import { GrantLifecycle } from '@/features/web-client/core/grant-lifecycle';
-import { loadIceServers } from '@/features/web-client/core/ice-config';
+import { DEFAULT_ICE_SERVERS } from '@/features/web-client/core/ice-config';
 import { normalizeTargetId } from '@/features/web-client/core/profile';
 import type { CredentialStatus } from '@/features/web-client/core/remembered-credentials';
 import type {
   SessionState,
   ViewOptions,
+  WebRtcFallbackReason,
 } from '@/features/web-client/core/session';
 import {
   type RemoteDisplay,
@@ -71,6 +74,12 @@ import type {
 import { createSessionWorker } from '@/features/web-client/worker/create-worker';
 import { shutdownSessionWorker } from '@/features/web-client/worker/shutdown-worker';
 import {
+  isRtcBridgeMessage,
+  MainThreadRtcHost,
+  type RtcToWorkerMessage,
+  type WebRtcRouteInfo,
+} from '@/features/web-client/worker/webrtc-bridge';
+import {
   createWebClientSession,
   endWebClientSession,
   handleWebClientAuthError,
@@ -91,6 +100,15 @@ import { LegacyEncryptionNotice } from './legacy-notice';
 import { QualityMonitor } from './quality-monitor';
 import { ScreenKeyboard, type ScreenKeyboardHandle } from './screen-keyboard';
 import { FileDialog, SessionToolbar, type ToolName } from './toolbar';
+import {
+  formatTransportDetail,
+  formatTransportFallback,
+  formatTransportHudBadge,
+  readPreferWebRtc,
+  resolveTransportTone,
+  writePreferWebRtc,
+} from './transport-display';
+import { WebRtcSessionLifecycle } from './webrtc-lifecycle';
 
 export default function WebClientPage() {
   const intl = useIntl();
@@ -154,6 +172,16 @@ export default function WebClientPage() {
     new URLSearchParams(location.search).get('mode') === 'camera';
   const [state, setState] = useState<SessionState>('idle');
   const [kxVersion, setKxVersion] = useState<KxVersion>();
+  const [activeTransport, setActiveTransport] = useState<'webrtc' | 'relay'>();
+  const [transportFallback, setTransportFallback] =
+    useState<WebRtcFallbackReason>();
+  const [webrtcRoute, setWebRtcRoute] = useState<WebRtcRouteInfo>();
+  const [preferWebRtc, setPreferWebRtc] = useState<boolean>(() =>
+    readPreferWebRtc(),
+  );
+  const preferWebRtcRef = useRef(preferWebRtc);
+  preferWebRtcRef.current = preferWebRtc;
+  const [attemptingWebRtc, setAttemptingWebRtc] = useState(false);
   const [audioSupported, setAudioSupported] = useState(false);
   const [audioEnabled, setAudioEnabled] = useState(false);
   const [volume, setVolume] = useState(1);
@@ -233,7 +261,23 @@ export default function WebClientPage() {
   const surface = useRef<HTMLDivElement>(null);
   const pointer = useRef<HTMLDivElement>(null);
   const worker = useRef<Worker | undefined>(undefined);
+  const rtcHost = useRef<MainThreadRtcHost | undefined>(undefined);
+  const webrtcLifecycle = useRef<WebRtcSessionLifecycle | undefined>(undefined);
+  if (!webrtcLifecycle.current) {
+    webrtcLifecycle.current = new WebRtcSessionLifecycle();
+  }
   const generation = useRef(0);
+  const acceptsWebRtcRoute = useRef(false);
+  const stopWebRtcStatusPoll = () => {
+    webrtcLifecycle.current?.stop();
+  };
+  const clearTransportState = () => {
+    acceptsWebRtcRoute.current = false;
+    setActiveTransport(undefined);
+    setTransportFallback(undefined);
+    setWebRtcRoute(undefined);
+    setAttemptingWebRtc(false);
+  };
   const post = (message: SessionCommand, owner?: number) =>
     worker.current?.postMessage({
       ...message,
@@ -333,6 +377,9 @@ export default function WebClientPage() {
     if (pointer.current) pointer.current.style.display = 'none';
   };
   const disconnect = () => {
+    stopWebRtcStatusPoll();
+    // Keep rtcHost open so queued input-release frames from post({ type: 'disconnect' })
+    // flush over the DataChannel before the worker's rtc:close tears down the peer.
     setKeyboardOpen(false);
     keyboardCaptureEnabledRef.current = false;
     closeShortcutGuide();
@@ -357,6 +404,7 @@ export default function WebClientPage() {
     post({ type: 'disconnect' });
     setState('closed');
     setKxVersion(undefined);
+    clearTransportState();
     setDisplay(undefined);
     setDisplayReady(false);
     setDisplays([]);
@@ -406,6 +454,7 @@ export default function WebClientPage() {
     setError('');
     setState('idle');
     setKxVersion(undefined);
+    clearTransportState();
     const pending = new AbortController();
     let created: Worker | undefined;
     void createSessionWorker(pending.signal)
@@ -416,8 +465,23 @@ export default function WebClientPage() {
         }
         created = instance;
         worker.current = instance;
+        const host = new MainThreadRtcHost(
+          (msg: RtcToWorkerMessage, transfer?: Transferable[]) => {
+            if (transfer?.length) instance.postMessage(msg, transfer);
+            else instance.postMessage(msg);
+          },
+          undefined,
+          (route) => {
+            if (active && acceptsWebRtcRoute.current) setWebRtcRoute(route);
+          },
+        );
+        rtcHost.current?.dispose();
+        rtcHost.current = host;
         instance.onerror = () => {
           if (active) {
+            stopWebRtcStatusPoll();
+            host.dispose();
+            if (rtcHost.current === host) rtcHost.current = undefined;
             closeShortcutGuide();
             advanced.reset();
             clipboardContext.current.connected = false;
@@ -428,6 +492,7 @@ export default function WebClientPage() {
             setError('worker');
             setState('failed');
             setKxVersion(undefined);
+            clearTransportState();
             setReady(false);
             setPassword('');
             setTwoFactorCode('');
@@ -442,6 +507,10 @@ export default function WebClientPage() {
           }
         };
         instance.onmessage = (event: MessageEvent<WorkerEvent>) => {
+          if (active && isRtcBridgeMessage(event.data)) {
+            host.handleMessage(event.data);
+            return;
+          }
           const message = event.data;
           // 旧桌面已断开时，只有仍归本页保存句柄的录制块/收尾允许完成。
           if (
@@ -469,6 +538,63 @@ export default function WebClientPage() {
             setReady(message.secureContext && message.videoDecoder);
             if (!message.secureContext || !message.videoDecoder)
               setError('unsupported');
+          } else if (message.type === 'transport-selected') {
+            if (message.transport === 'webrtc') {
+              const req = message.req;
+              const ownerGen = message.generation;
+              const guid = grant.current.current()?.sessionGuid;
+              if (!guid) {
+                if (req !== undefined) {
+                  post(
+                    {
+                      type: 'transport-ack',
+                      req,
+                      ok: false,
+                      code: 'authorization',
+                    },
+                    ownerGen,
+                  );
+                }
+                return;
+              }
+              webrtcLifecycle.current?.startTakeover({
+                guid,
+                req,
+                ownerGen,
+                isCurrent: () =>
+                  active &&
+                  ownerGen === generation.current &&
+                  grant.current.current()?.sessionGuid === guid,
+                onConfirmed: () => {
+                  setActiveTransport('webrtc');
+                  setTransportFallback(undefined);
+                },
+                onAck: (ackReq, ackGen, ok, code) => {
+                  post(
+                    ok
+                      ? { type: 'transport-ack', req: ackReq, ok: true }
+                      : {
+                          type: 'transport-ack',
+                          req: ackReq,
+                          ok: false,
+                          code: code ?? 'transport',
+                        },
+                    ackGen,
+                  );
+                },
+                onRevoked: (code) => {
+                  disconnect();
+                  setState('failed');
+                  setError(code);
+                },
+              });
+            } else {
+              acceptsWebRtcRoute.current = false;
+              setActiveTransport('relay');
+              setTransportFallback(message.fallbackReason);
+              setWebRtcRoute(undefined);
+              stopWebRtcStatusPoll();
+            }
           } else if (message.type === 'native-auth') {
             const guid = grant.current.current()?.sessionGuid;
             if (guid)
@@ -489,6 +615,7 @@ export default function WebClientPage() {
             }
             setState(message.state);
             if (message.state === 'failed' || message.state === 'closed') {
+              stopWebRtcStatusPoll();
               closeShortcutGuide();
               advanced.reset();
               stopAudio();
@@ -496,6 +623,7 @@ export default function WebClientPage() {
               releaseModifiers();
               setKeyboardOpen(false);
               setKxVersion(undefined);
+              clearTransportState();
               setPassword('');
               setTwoFactorCode('');
 
@@ -690,6 +818,9 @@ export default function WebClientPage() {
       });
     return () => {
       active = false;
+      stopWebRtcStatusPoll();
+      const hostToDispose = rtcHost.current;
+      rtcHost.current = undefined;
       closeShortcutGuide();
       advanced.reset();
       clipboardContext.current.connected = false;
@@ -703,9 +834,12 @@ export default function WebClientPage() {
       input.current?.dispose();
       input.current = undefined;
       ++generation.current;
-      if (created) shutdownSessionWorker(created, generation.current);
+      if (created)
+        shutdownSessionWorker(created, generation.current, hostToDispose);
+      else hostToDispose?.dispose();
       worker.current = undefined;
       setKxVersion(undefined);
+      clearTransportState();
       cursorRenderer.current?.dispose();
       cursorRenderer.current = undefined;
       setPassword('');
@@ -1093,6 +1227,12 @@ export default function WebClientPage() {
       });
       setNoticesOpen(false);
       setKxVersion(undefined);
+      clearTransportState();
+      const willTryWebRtc = Boolean(
+        configuration.webrtcEnabled && preferWebRtcRef.current,
+      );
+      acceptsWebRtcRoute.current = willTryWebRtc;
+      setAttemptingWebRtc(willTryWebRtc);
       setError('');
       setPassword('');
       setTwoFactorCode('');
@@ -1117,7 +1257,13 @@ export default function WebClientPage() {
         return;
       }
       grantPending.current = false;
-      const iceServers = loadIceServers();
+      // Boundary #2: only attach ICE servers when Console administrator has
+      // explicitly enabled WebRTC P2P and the user has not opted out at entry.
+      const iceServers = willTryWebRtc
+        ? configuration.iceServers?.length
+          ? configuration.iceServers
+          : DEFAULT_ICE_SERVERS
+        : undefined;
       post({
         type: 'connect',
         grant: authorized,
@@ -1130,7 +1276,7 @@ export default function WebClientPage() {
             ? { relayServerUrl: configuration.relayServerUrl }
             : {}),
           serverPublicKey: configuration.serverPublicKey,
-          iceServers,
+          ...(iceServers ? { iceServers } : {}),
         },
         id: target,
         ...(account ? { account } : {}),
@@ -1489,6 +1635,13 @@ export default function WebClientPage() {
     unconfirmed: 'Resolution change unconfirmed. Check the picture and retry.',
     rejected: 'Resolution request could not be sent.',
   };
+  const hudTransport = connected
+    ? formatTransportHudBadge(activeTransport, webrtcRoute, text)
+    : undefined;
+  const fallbackDetail =
+    activeTransport === 'relay'
+      ? formatTransportFallback(transportFallback, text)
+      : undefined;
   const hasNotices =
     !!error ||
     (connected &&
@@ -1705,6 +1858,43 @@ export default function WebClientPage() {
                                   : 'Choose a device below, or enter its ID to connect.',
                       )}
                     </p>
+                    {activeSession && (
+                      <div
+                        className={styles.stageTransport}
+                        data-transport={
+                          resolveTransportTone(activeTransport) ??
+                          (attemptingWebRtc ? 'webrtc' : 'relay')
+                        }
+                        role="status"
+                      >
+                        {(
+                          activeTransport
+                            ? activeTransport === 'webrtc'
+                            : attemptingWebRtc
+                        ) ? (
+                          <ThunderboltOutlined />
+                        ) : (
+                          <SwapOutlined />
+                        )}
+                        <span>
+                          {activeTransport
+                            ? formatTransportDetail(
+                                activeTransport,
+                                webrtcRoute,
+                                text,
+                              )
+                            : attemptingWebRtc
+                              ? text(
+                                  'connectingTryWebRtc',
+                                  'Trying WebRTC P2P direct (auto relay fallback)…',
+                                )
+                              : text(
+                                  'connectingViaRelay',
+                                  'Connecting via encrypted relay…',
+                                )}
+                        </span>
+                      </div>
+                    )}
                     {twoFactor && (
                       <div className={styles.authForm}>
                         <Input
@@ -2069,16 +2259,30 @@ export default function WebClientPage() {
                       </dd>
                       <dt>{text('encryption', 'Encryption')}</dt>
                       <dd>
-                        {kxVersion === undefined
-                          ? '—'
-                          : kxVersion === 0
-                            ? text('legacyBadge', 'Legacy encryption')
-                            : text('newEncryption', 'New key exchange')}
+                        {activeTransport === 'webrtc'
+                          ? text('dtlsEncryption', 'DTLS (WebRTC)')
+                          : kxVersion === undefined
+                            ? '—'
+                            : kxVersion === 0
+                              ? text('legacyBadge', 'Legacy encryption')
+                              : text('newEncryption', 'New key exchange')}
                       </dd>
                       <dt>{text('connectionRoute', 'Connection')}</dt>
-                      <dd>{text('relayConnection', 'Encrypted relay')}</dd>
+                      <dd>
+                        {formatTransportDetail(
+                          activeTransport ?? 'relay',
+                          webrtcRoute,
+                          text,
+                        )}
+                      </dd>
+                      {fallbackDetail && (
+                        <>
+                          <dt>{text('webrtcStatus', 'WebRTC')}</dt>
+                          <dd>{fallbackDetail}</dd>
+                        </>
+                      )}
                     </dl>
-                    {kxVersion === 0 && (
+                    {kxVersion === 0 && activeTransport !== 'webrtc' && (
                       <LegacyEncryptionNotice
                         text={text}
                         version={peerVersion}
@@ -2619,11 +2823,34 @@ export default function WebClientPage() {
           )}
           {activeSession && (
             <div className={styles.sessionHud}>
-              <span className={styles.sessionIdentity}>
-                <DesktopOutlined />
-                <span title={id}>{id}</span>
-                <span className={styles.statusDot} data-connected={connected} />
-              </span>
+              <div className={styles.sessionHudRow}>
+                <span className={styles.sessionIdentity}>
+                  <DesktopOutlined />
+                  <span title={id}>{id}</span>
+                  <span
+                    className={styles.statusDot}
+                    data-connected={connected}
+                  />
+                </span>
+                {hudTransport && (
+                  <button
+                    type="button"
+                    className={styles.transportBadge}
+                    data-transport={hudTransport.tone}
+                    aria-pressed={qualityEnabled}
+                    aria-label={`${text('connectionRoute', 'Connection')}: ${hudTransport.label}`}
+                    title={hudTransport.title}
+                    onClick={() => setQualityEnabled((open) => !open)}
+                  >
+                    {hudTransport.tone === 'webrtc' ? (
+                      <ThunderboltOutlined />
+                    ) : (
+                      <SwapOutlined />
+                    )}
+                    <span>{hudTransport.label}</span>
+                  </button>
+                )}
+              </div>
               {connected && (readOnly || !permissions.keyboard) && (
                 <span
                   className={styles.sessionMode}
@@ -2633,7 +2860,7 @@ export default function WebClientPage() {
                   {text('viewOnlyMode', 'View only')}
                 </span>
               )}
-              {kxVersion === 0 && (
+              {kxVersion === 0 && activeTransport !== 'webrtc' && (
                 <LegacyEncryptionNotice text={text} version={peerVersion} />
               )}
               {connected && fileStatus.legacy && !fileOpen && (
@@ -2753,6 +2980,9 @@ export default function WebClientPage() {
             <QualityMonitor
               reading={qualityReading}
               sessionGuid={grant.current.current()?.sessionGuid}
+              transport={activeTransport}
+              webrtcRoute={webrtcRoute}
+              transportFallback={transportFallback}
               format={advanced.format}
               display={display}
               ready={displayReady}
@@ -2872,6 +3102,46 @@ export default function WebClientPage() {
                   maxLength={256}
                 />
               </div>
+              {configuration.webrtcEnabled && (
+                <div className={styles.transportOption}>
+                  <div className={styles.transportOptionHeader}>
+                    <label
+                      htmlFor="web-client-prefer-webrtc"
+                      className={styles.transportOptionLabel}
+                    >
+                      <ThunderboltOutlined />
+                      <span>
+                        {text('preferWebRtc', 'Prefer WebRTC P2P direct')}
+                      </span>
+                    </label>
+                    <Switch
+                      id="web-client-prefer-webrtc"
+                      size="small"
+                      aria-label={text(
+                        'preferWebRtc',
+                        'Prefer WebRTC P2P direct',
+                      )}
+                      checked={preferWebRtc}
+                      disabled={activeSession}
+                      onChange={(checked) => {
+                        setPreferWebRtc(checked);
+                        writePreferWebRtc(checked);
+                      }}
+                    />
+                  </div>
+                  <p className={styles.transportOptionHint}>
+                    {preferWebRtc
+                      ? text(
+                          'preferWebRtcOnHint',
+                          'Try direct P2P first; automatically falls back to relay on failure.',
+                        )
+                      : text(
+                          'preferWebRtcOffHint',
+                          'Use Console encrypted relay only for this connection.',
+                        )}
+                  </p>
+                </div>
+              )}
               <Button
                 type="primary"
                 block

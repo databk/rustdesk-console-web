@@ -148,6 +148,38 @@ export default {
   'webClient.connectionInfo': 'Connection information',
   'webClient.encryption': 'Encryption',
   'webClient.newEncryption': 'New key exchange',
+  'webClient.dtlsEncryption': 'DTLS (WebRTC)',
   'webClient.connectionRoute': 'Connection',
   'webClient.relayConnection': 'Encrypted relay',
+  'webClient.webrtcConnection': 'P2P',
+  'webClient.webrtcRouteHost': 'LAN',
+  'webClient.webrtcRouteNat': 'NAT',
+  'webClient.webrtcRouteTurn': 'TURN',
+  'webClient.webrtcStatus': 'WebRTC',
+  'webClient.webrtcFallback.peer_no_answer':
+    'Fallback to relay: peer or hbbs returned no WebRTC answer (requires client 1.5.0+ with WebRTC enabled and WebRTC-capable hbbs)',
+  'webClient.webrtcFallback.timeout':
+    'Fallback to relay: P2P hole-punch timed out after 2.5s',
+  'webClient.webrtcFallback.ice_failed':
+    'Fallback to relay: ICE/NAT traversal failed (UDP blocked or symmetric NAT; configure TURN if needed)',
+  'webClient.webrtcFallback.answer_invalid':
+    'Fallback to relay: invalid remote WebRTC answer SDP',
+  'webClient.webrtcFallback.no_remote_ice':
+    'Fallback to relay: received peer WebRTC answer but 0 remote ICE candidates (hbbs did not forward trickle ICE; upgrade or patch hbbs)',
+  'webClient.webrtcFallback.offer_failed':
+    'Fallback to relay: browser failed to create WebRTC offer (check browser or ICE config)',
+  'webClient.preferWebRtc': 'Prefer WebRTC P2P direct',
+  'webClient.preferWebRtcOnHint':
+    'Try direct P2P first; automatically falls back to relay on failure.',
+  'webClient.preferWebRtcOffHint':
+    'Use Console encrypted relay only for this connection.',
+  'webClient.connectingTryWebRtc':
+    'Trying WebRTC P2P direct (auto relay fallback)…',
+  'webClient.connectingViaRelay': 'Connecting via encrypted relay…',
+  'webClient.hudTransportP2p': 'P2P',
+  'webClient.hudTransportRelay': 'Relay',
+  'webClient.hudTransportClickQuality': 'Click to view quality monitor',
+  'webClient.qualityP2pChannel': 'Direct channel',
+  'webClient.qualityP2pBypass':
+    'WebRTC DataChannel (DTLS) · bypasses Console TCP relay',
 };

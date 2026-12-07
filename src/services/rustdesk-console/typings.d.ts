@@ -1044,6 +1044,8 @@ declare namespace API {
 
   type WebClientSettings = {
     enabled: boolean;
+    webrtcEnabled?: boolean;
+    iceServers?: string;
     idServerUrl: string;
     relayServerUrl: string;
     serverPublicKey: string;
@@ -1059,6 +1061,8 @@ declare namespace API {
 
   type UpdateWebClientSettingsParams = {
     enabled?: boolean;
+    webrtcEnabled?: boolean;
+    iceServers?: string;
     idServerUrl?: string;
     relayServerUrl?: string;
     serverPublicKey?: string;

@@ -138,4 +138,34 @@ export default {
   'webClient.newEncryption': '新密钥交换',
   'webClient.connectionRoute': '连接方式',
   'webClient.relayConnection': '加密中继',
+  'webClient.webrtcConnection': 'P2P',
+  'webClient.dtlsEncryption': 'DTLS（WebRTC）',
+  'webClient.webrtcRouteHost': '局域网',
+  'webClient.webrtcRouteNat': '打洞',
+  'webClient.webrtcRouteTurn': 'TURN',
+  'webClient.webrtcStatus': 'WebRTC 状态',
+  'webClient.webrtcFallback.peer_no_answer':
+    '已回退中继：被控端或 hbbs 未返回 WebRTC 应答（需被控端 ≥ 1.5.0 且开启 WebRTC，hbbs 支持 WebRTC 信令）',
+  'webClient.webrtcFallback.timeout':
+    '已回退中继：P2P 2.5 秒打洞超时（可检查 UDP 防火墙或配置 TURN 服务器）',
+  'webClient.webrtcFallback.ice_failed':
+    '已回退中继：ICE / NAT 打洞失败（UDP 受阻或对称 NAT，建议配置 TURN 服务器）',
+  'webClient.webrtcFallback.answer_invalid':
+    '已回退中继：远端返回的 WebRTC 应答 SDP 无效',
+  'webClient.webrtcFallback.no_remote_ice':
+    '已回退中继：已收到对端 WebRTC 应答，但未收到任何对端 ICE 候选（hbbs 服务端未转发 Trickle ICE，请升级或修复 hbbs）',
+  'webClient.webrtcFallback.offer_failed':
+    '已回退中继：浏览器创建 WebRTC 通道失败（请检查浏览器能力或 ICE 配置）',
+  'webClient.preferWebRtc': '优先 WebRTC P2P 直连',
+  'webClient.preferWebRtcOnHint':
+    '优先尝试 P2P 直连，超时或失败时自动回退受控中继。',
+  'webClient.preferWebRtcOffHint': '本次仅使用 Console 受控中继连接。',
+  'webClient.connectingTryWebRtc':
+    '正在尝试 WebRTC P2P 直连（可自动回退中继）…',
+  'webClient.connectingViaRelay': '正在通过加密中继连接…',
+  'webClient.hudTransportP2p': 'P2P',
+  'webClient.hudTransportRelay': '中继',
+  'webClient.hudTransportClickQuality': '点击查看质量监测',
+  'webClient.qualityP2pChannel': '直连通道',
+  'webClient.qualityP2pBypass': 'WebRTC DataChannel（DTLS）· 不经网关 TCP 中继',
 };

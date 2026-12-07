@@ -210,7 +210,25 @@ test.each(['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'] as QualityEdge[])(
     }
   },
 );
-function setup(sessionGuid: string | undefined = guid, ready = true) {
+function setup(
+  sessionGuid: string | undefined = guid,
+  ready = true,
+  extra?: {
+    transport?: 'webrtc' | 'relay';
+    webrtcRoute?: {
+      candidateType?: 'host' | 'srflx' | 'prflx' | 'relay';
+      protocol?: 'udp' | 'tcp';
+    };
+    transportFallback?:
+      | 'disabled'
+      | 'offer_failed'
+      | 'peer_no_answer'
+      | 'answer_invalid'
+      | 'no_remote_ice'
+      | 'ice_failed'
+      | 'timeout';
+  },
+) {
   let bounds = { width: 1000, height: 700 };
   const host = document.createElement('div');
   host.getBoundingClientRect = () =>
@@ -227,6 +245,7 @@ function setup(sessionGuid: string | undefined = guid, ready = true) {
     format: { codec: 'vp8', chroma: '4:2:0' },
     text: (_: string, fallback: string) => fallback,
     onClose,
+    ...extra,
   };
   const view = render(React.createElement(QualityMonitor, props), {
     container: host,
@@ -364,3 +383,40 @@ test.each(['blur', 'hidden', 'fullscreen', 'resize', 'unmount'])(
     }
   },
 );
+
+test('WebRTC P2P 显示简洁单行路线与 DTLS 通道说明，展开诊断不轮询网关 TCP 接口', () => {
+  const { panel } = setup(guid, true, {
+    transport: 'webrtc',
+    webrtcRoute: { candidateType: 'srflx', protocol: 'udp' },
+  });
+  expect(screen.getByText('P2P · NAT UDP')).toBeTruthy();
+  toggleDiagnostics(panel, true);
+  expect(getServerNetwork).not.toHaveBeenCalled();
+  expect(screen.getByText('Direct channel')).toBeTruthy();
+  expect(
+    screen.getByText('WebRTC DataChannel (DTLS) · bypasses Console TCP relay'),
+  ).toBeTruthy();
+});
+
+test('中继模式下质量监测主视图保持简洁，仅在展开帧诊断后显示 WebRTC 回退明细', async () => {
+  const { panel } = setup(guid, true, {
+    transport: 'relay',
+    transportFallback: 'timeout',
+  });
+  expect(screen.getByText('Encrypted relay')).toBeTruthy();
+  expect(
+    screen.queryByText(
+      'Fallback to relay: P2P hole-punch timed out after 2.5s',
+    ),
+  ).toBeTruthy();
+  // 回退明细位于默认折叠的 <details> 帧诊断中，而非主视图
+  const details = panel.querySelector('details');
+  expect(details?.open).toBe(false);
+  expect(
+    details?.textContent?.includes(
+      'Fallback to relay: P2P hole-punch timed out after 2.5s',
+    ),
+  ).toBe(true);
+  toggleDiagnostics(panel, true);
+  await screen.findByText('BBR');
+});

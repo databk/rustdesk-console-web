@@ -29,6 +29,7 @@ export type WebClientConfiguration =
   | ({
       enabled: true;
       gatewayPath?: '/api/web-client/socket';
+      webrtcEnabled?: boolean;
     } & ServerProfile);
 
 export interface WebClientSessionNetwork {
@@ -65,4 +66,16 @@ export function endWebClientSession(guid: string) {
 }
 export function reportWebClientEvent(guid: string, data: WebClientAuditEvent) {
   return webClientRequest<{ accepted: true }>(`/api/web-client/sessions/${encodeURIComponent(guid)}/events`, { method: 'POST', data });
+}
+export function markWebClientWebRtcOpen(
+  guid: string,
+  options: { signal?: AbortSignal } = {},
+) {
+  return webClientRequest<{ active: true }>(
+    `/api/web-client/sessions/${encodeURIComponent(guid)}/webrtc`,
+    { method: 'POST', ...options },
+  );
+}
+export function getWebClientSessionStatus(guid: string, options: { signal?: AbortSignal } = {}) {
+  return webClientRequest<{ active: true; transport: 'webrtc' | 'relay' }>(`/api/web-client/sessions/${encodeURIComponent(guid)}/status`, { method: 'GET', timeout: 10000, ...options });
 }

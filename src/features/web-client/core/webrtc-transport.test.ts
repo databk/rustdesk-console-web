@@ -1,10 +1,38 @@
 /** @jest-environment node */
 import { afterEach, expect, jest, test } from '@jest/globals';
 import { SessionError } from './errors';
-import { WebRtcOfferer } from './webrtc-transport';
+import {
+  DATA_CHANNEL_LABEL,
+  decodeWebRtcEndpoint,
+  encodeWebRtcEndpoint,
+  extractSdpDtlsFingerprint,
+  FRAG_END,
+  FRAG_MORE,
+  MAX_FRAGMENT_PAYLOAD,
+  MAX_RX_FRAGMENTS,
+  WebRtcOfferer,
+} from './webrtc-transport';
+
+const OFFER_FP = 'sha-256 11:22:33:44';
+const ANSWER_FP = 'sha-256 AA:BB:CC:DD';
+const SAMPLE_OFFER_SDP = [
+  'v=0',
+  `a=fingerprint:${OFFER_FP}`,
+  'm=application 9 UDP/DTLS/SCTP webrtc-datachannel',
+  'a=candidate:1 1 udp 2113929471 192.168.1.2 50000 typ host',
+  'a=end-of-candidates',
+  '',
+].join('\r\n');
+const SAMPLE_ANSWER_SDP = [
+  'v=0',
+  'm=application 9 UDP/DTLS/SCTP webrtc-datachannel',
+  `a=fingerprint:${ANSWER_FP}`,
+  'a=setup:active',
+  '',
+].join('\r\n');
 
 class MockChannel {
-  label = 'rustdesk';
+  label = 'bootstrap';
   ordered = true;
   binaryType: BinaryType = 'blob';
   readyState: RTCDataChannelState = 'connecting';
@@ -40,6 +68,7 @@ class MockPC {
   channel?: MockChannel;
   addedIce: RTCIceCandidateInit[] = [];
   closed = false;
+  emitEarlyIce = false;
   constructor(config?: RTCConfiguration) {
     this.iceServers = config?.iceServers;
   }
@@ -51,11 +80,14 @@ class MockPC {
   async createOffer() {
     return {
       type: 'offer' as RTCSdpType,
-      sdp: 'v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc\r\n',
+      sdp: SAMPLE_OFFER_SDP,
     };
   }
   async setLocalDescription(desc: RTCSessionDescriptionInit) {
     this.localDescription = desc;
+    if (this.emitEarlyIce) {
+      this.emitIce('candidate:0 1 udp 2113929471 192.168.1.1 49999 typ host');
+    }
   }
   async setRemoteDescription(desc: RTCSessionDescriptionInit) {
     this.remoteDescription = desc;
@@ -87,10 +119,11 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-function offerer() {
+function offerer(emitEarlyIce = false) {
   let pc!: MockPC;
   const Ctor = function (this: unknown, config?: RTCConfiguration) {
     pc = new MockPC(config);
+    pc.emitEarlyIce = emitEarlyIce;
     return pc as unknown as RTCPeerConnection;
   } as unknown as typeof RTCPeerConnection;
   const instance = new WebRtcOfferer(
@@ -105,41 +138,90 @@ function offerer() {
   };
 }
 
-test('createOffer opens a DataChannel and returns the SDP offer', async () => {
+test('createOffer opens bootstrap DataChannel, strips inline candidates, and encodes webrtc:// envelope', async () => {
   const { pc, instance } = offerer();
-  const sdp = await instance.createOffer();
-  expect(sdp).toContain('m=application');
-  expect(pc.channel?.label).toBe('rustdesk');
+  const endpoint = await instance.createOffer();
+  expect(endpoint.startsWith('webrtc://')).toBe(true);
+  expect(pc.channel?.label).toBe(DATA_CHANNEL_LABEL);
   expect(pc.localDescription?.type).toBe('offer');
+  expect(instance.sessionKey).toBe(OFFER_FP);
+
+  const decoded = decodeWebRtcEndpoint(endpoint);
+  expect(decoded.type).toBe('offer');
+  expect(decoded.sdp).toContain('m=application');
+  expect(decoded.sdp).not.toContain('a=candidate:');
+  expect(decoded.sdp).not.toContain('a=end-of-candidates');
+
+  const rawJson = JSON.parse(
+    Buffer.from(endpoint.slice('webrtc://'.length), 'base64').toString('utf8'),
+  );
+  expect(rawJson.ice_policy).toBe('all');
+  expect(extractSdpDtlsFingerprint(SAMPLE_ANSWER_SDP)).toBe(ANSWER_FP);
+
+  // RFC 8122 §5: media-level fingerprint in m=application overrides session-level
+  // fingerprint for remote DTLS verification, while preferMediaLevel=false preserves
+  // session-level priority for native session_key routing.
+  const dualFpSdp = [
+    'v=0',
+    'a=fingerprint:sha-256 00:00:00:00',
+    'm=application 9 UDP/DTLS/SCTP webrtc-datachannel',
+    `a=fingerprint:${ANSWER_FP}`,
+    '',
+  ].join('\r\n');
+  expect(extractSdpDtlsFingerprint(dualFpSdp, true)).toBe(ANSWER_FP);
+  expect(extractSdpDtlsFingerprint(dualFpSdp, false)).toBe(
+    'sha-256 00:00:00:00',
+  );
+  await instance.setRemoteAnswer(encodeWebRtcEndpoint('answer', dualFpSdp));
+  expect(instance.remoteFingerprint).toBe(ANSWER_FP);
 });
 
-test('local ICE candidates trickle through the registered callback', async () => {
-  const { pc, instance } = offerer();
+test('early local ICE candidates generated during setLocalDescription buffer and flush in JSON format', async () => {
+  const { pc, instance } = offerer(true);
   await instance.createOffer();
   const candidates: string[] = [];
   instance.onLocalIce((candidate: string) => candidates.push(candidate));
   pc.emitIce('candidate:1 1 udp 2113929471 192.168.1.2 50000 typ host');
-  pc.emitIce('candidate:2 1 udp 2113929471 10.0.0.2 50001 typ host');
-  expect(candidates).toEqual([
-    'candidate:1 1 udp 2113929471 192.168.1.2 50000 typ host',
-    'candidate:2 1 udp 2113929471 10.0.0.2 50001 typ host',
+  expect(candidates.map((raw) => JSON.parse(raw))).toEqual([
+    {
+      candidate: 'candidate:0 1 udp 2113929471 192.168.1.1 49999 typ host',
+      sdpMid: '0',
+      sdpMLineIndex: 0,
+    },
+    {
+      candidate: 'candidate:1 1 udp 2113929471 192.168.1.2 50000 typ host',
+      sdpMid: '0',
+      sdpMLineIndex: 0,
+    },
   ]);
 });
 
-test('remote ICE candidates buffer before the answer and flush after', async () => {
+test('remote JSON ICE candidates buffer before webrtc:// answer and skip one malformed candidate without stopping remaining flush', async () => {
   const { pc, instance } = offerer();
   await instance.createOffer();
-  await instance.addRemoteIce('candidate:a');
-  await instance.addRemoteIce('candidate:b');
+  await instance.addRemoteIce('malformed-not-json');
+  await instance.addRemoteIce(
+    JSON.stringify({
+      candidate: 'candidate:a',
+      sdpMid: '0',
+      sdpMLineIndex: 0,
+    }),
+  );
+  await instance.addRemoteIce(
+    JSON.stringify({ candidate: 'candidate:b', sdpMid: '0', sdpMLineIndex: 0 }),
+  );
   expect(pc.addedIce).toHaveLength(0);
   await instance.setRemoteAnswer(
-    'v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc\r\n',
+    encodeWebRtcEndpoint('answer', SAMPLE_ANSWER_SDP),
   );
+  expect(instance.remoteFingerprint).toBe(ANSWER_FP);
   expect(pc.addedIce.map((c) => c.candidate)).toEqual([
     'candidate:a',
     'candidate:b',
   ]);
-  await instance.addRemoteIce('candidate:c');
+  await instance.addRemoteIce(JSON.stringify({ candidate: 'candidate:c' }));
+  // End-of-candidates empty string is a safe no-op.
+  await instance.addRemoteIce(JSON.stringify({ candidate: '' }));
   expect(pc.addedIce.map((c) => c.candidate)).toEqual([
     'candidate:a',
     'candidate:b',
@@ -147,10 +229,17 @@ test('remote ICE candidates buffer before the answer and flush after', async () 
   ]);
 });
 
-test('setRemoteAnswer rejects empty SDP and a missing answer is reported', async () => {
+test('setRemoteAnswer rejects empty or non-webrtc:// SDP and malformed ICE JSON', async () => {
   const { instance } = offerer();
   await instance.createOffer();
   await expect(instance.setRemoteAnswer('')).rejects.toThrow('protocol');
+  await expect(
+    instance.setRemoteAnswer('v=0\r\nm=application 9 UDP/DTLS/SCTP\r\n'),
+  ).rejects.toThrow('protocol');
+  await instance.setRemoteAnswer(
+    encodeWebRtcEndpoint('answer', SAMPLE_ANSWER_SDP),
+  );
+  await expect(instance.addRemoteIce('not-json')).rejects.toThrow('protocol');
 });
 
 test('whenOpen resolves when the DataChannel opens', async () => {
@@ -161,13 +250,22 @@ test('whenOpen resolves when the DataChannel opens', async () => {
   await expect(opened).resolves.toBe(pc.channel);
 });
 
-test('whenOpen rejects on timeout', async () => {
+test('whenOpen rejects on timeout and clears timer on close()', async () => {
   jest.useFakeTimers();
   const { instance } = offerer();
   await instance.createOffer();
   const pending = expect(instance.whenOpen(20)).rejects.toThrow('timeout');
   jest.advanceTimersByTime(20);
   await pending;
+
+  const second = offerer();
+  await second.instance.createOffer();
+  const cancelled = expect(second.instance.whenOpen(5000)).rejects.toThrow(
+    'cancelled',
+  );
+  second.instance.close();
+  await cancelled;
+  expect(jest.getTimerCount()).toBe(0);
 });
 
 test('whenOpen rejects when the peer connection fails', async () => {
@@ -178,23 +276,73 @@ test('whenOpen rejects when the peer connection fails', async () => {
   await pending;
 });
 
-test('asSocket adapts the DataChannel onto the transport subset', async () => {
+test('asSocket frames and reassembles single-chunk, empty, and >60KB multi-fragment payloads', async () => {
   const { pc, instance } = offerer();
   await instance.createOffer();
   const socket = instance.asSocket();
+  expect(socket.maxMessageSize).toBeUndefined();
   expect(socket.readyState).toBe(0);
   pc.channel?.open();
   expect(socket.readyState).toBe(1);
+
+  // Small payload -> [FRAG_END, 1, 2, 3]
   socket.send(new Uint8Array([1, 2, 3]).buffer);
-  expect(pc.channel?.sent[0]).toEqual(new Uint8Array([1, 2, 3]).buffer);
-  let received: Uint8Array | undefined;
+  expect(Array.from(new Uint8Array(pc.channel!.sent[0]))).toEqual([
+    FRAG_END,
+    1,
+    2,
+    3,
+  ]);
+
+  // Empty payload -> [FRAG_END]
+  socket.send(new Uint8Array(0).buffer);
+  expect(Array.from(new Uint8Array(pc.channel!.sent[1]))).toEqual([FRAG_END]);
+
+  // Large payload > MAX_FRAGMENT_PAYLOAD -> FRAG_MORE + FRAG_END
+  const big = new Uint8Array(MAX_FRAGMENT_PAYLOAD + 123);
+  big.fill(0x5a);
+  big[0] = 0x11;
+  big[big.length - 1] = 0x99;
+  socket.send(big.buffer);
+  expect(pc.channel!.sent).toHaveLength(4);
+  const frag1 = new Uint8Array(pc.channel!.sent[2]);
+  const frag2 = new Uint8Array(pc.channel!.sent[3]);
+  expect(frag1[0]).toBe(FRAG_MORE);
+  expect(frag1.length).toBe(MAX_FRAGMENT_PAYLOAD + 1);
+  expect(frag2[0]).toBe(FRAG_END);
+  expect(frag2.length).toBe(124);
+
+  // Reassemble fragmented incoming message
+  const received: Uint8Array[] = [];
   socket.onmessage = (event) => {
-    received = new Uint8Array(event.data);
+    received.push(new Uint8Array(event.data));
   };
-  pc.channel?.receive(new Uint8Array([9]).buffer);
-  expect(received).toEqual(new Uint8Array([9]));
-  socket.close();
+  pc.channel?.receive(frag1.buffer);
+  expect(received).toHaveLength(0);
+  pc.channel?.receive(frag2.buffer);
+  expect(received).toHaveLength(1);
+  expect(received[0]).toEqual(big);
+
+  // Invalid fragment header closes the socket cleanly.
+  const closed = jest.fn();
+  socket.onclose = closed;
+  pc.channel?.receive(new Uint8Array([FRAG_MORE]).buffer);
+  expect(closed).toHaveBeenCalledTimes(1);
   expect(socket.readyState).toBe(3);
+
+  // Exceeding MAX_RX_FRAGMENTS with 1-byte chunks fails closed to prevent OOM.
+  const flood = offerer();
+  await flood.instance.createOffer();
+  const floodSock = flood.instance.asSocket();
+  flood.pc.channel?.open();
+  const floodClosed = jest.fn();
+  floodSock.onclose = floodClosed;
+  const tiny = new Uint8Array([FRAG_MORE, 0x41]).buffer;
+  for (let i = 0; i <= MAX_RX_FRAGMENTS; i += 1) {
+    flood.pc.channel?.receive(tiny);
+  }
+  expect(floodClosed).toHaveBeenCalledTimes(1);
+  expect(floodSock.readyState).toBe(3);
 });
 
 test('close is idempotent and releases the peer connection', async () => {

@@ -1,14 +1,9 @@
 import { ICE_LIMITS, type IceServer, validIceServer } from './profile';
 
-// ICE servers are a front-of-browser concern (STUN/TURN for WebRTC) and are not
-// part of the server-persisted web client configuration, so they live in
-// localStorage and are edited in the web client settings page.
-const STORAGE_KEY = 'webClient.iceServers';
-
-// Mirrors rustdesk's hbb_common::webrtc::DEFAULT_ICE_SERVERS.  Four networks,
-// not four names: webrtc-ice queries each URL from its own socket, so entries
-// sharing a host buy no redundancy.  Two anycast, two unicast; the 443 entry
-// is for networks that pass no other UDP port.
+// Built-in public STUN fallback used when WebRTC P2P is enabled on Console
+// without custom site-wide ICE servers. Mirrors RustDesk's
+// `hbb_common::webrtc::DEFAULT_ICE_SERVERS`: four independent networks so
+// webrtc-ice gets real path redundancy, including port 443 for strict firewalls.
 export const DEFAULT_ICE_SERVERS: IceServer[] = [
   { urls: 'stun:stun.cloudflare.com:3478' },
   { urls: 'stun:stun.l.google.com:19302' },
@@ -19,17 +14,21 @@ export const DEFAULT_ICE_SERVERS: IceServer[] = [
 function parseLine(line: string): IceServer | undefined {
   const trimmed = line.trim();
   if (!trimmed) return undefined;
-  const [urls, username, credential] = trimmed.split(/\s+/);
+  const tokens = trimmed.split(/\s+/);
+  if (tokens.length !== 1 && tokens.length !== 3) return undefined;
+  const [urls, username, credential] = tokens;
   if (!urls) return undefined;
-  const server: IceServer = { urls };
-  if (username) server.username = username;
-  if (credential) server.credential = credential;
+  const server: IceServer = {
+    urls,
+    ...(username !== undefined ? { username } : {}),
+    ...(credential !== undefined ? { credential } : {}),
+  };
   return validIceServer(server) ? server : undefined;
 }
 
 export function parseIceServersText(text: string): IceServer[] {
   const servers: IceServer[] = [];
-  for (const line of text.split('\n')) {
+  for (const line of text.split(/\r?\n/)) {
     const server = parseLine(line);
     if (server) {
       servers.push(server);
@@ -48,32 +47,4 @@ export function formatIceServersText(servers: IceServer[] | undefined): string {
         .join(' '),
     )
     .join('\n');
-}
-
-export function loadIceServers(): IceServer[] {
-  try {
-    const text = localStorage.getItem(STORAGE_KEY);
-    if (!text) return DEFAULT_ICE_SERVERS;
-    const servers = parseIceServersText(text);
-    return servers.length > 0 ? servers : DEFAULT_ICE_SERVERS;
-  } catch {
-    return DEFAULT_ICE_SERVERS;
-  }
-}
-
-export function loadIceServersText(): string {
-  try {
-    return localStorage.getItem(STORAGE_KEY) ?? '';
-  } catch {
-    return '';
-  }
-}
-
-export function saveIceServers(servers: IceServer[] | undefined): void {
-  try {
-    if (!servers || servers.length === 0) localStorage.removeItem(STORAGE_KEY);
-    else localStorage.setItem(STORAGE_KEY, formatIceServersText(servers));
-  } catch {
-    // localStorage unavailable (private mode); WebRTC falls back to relay.
-  }
 }

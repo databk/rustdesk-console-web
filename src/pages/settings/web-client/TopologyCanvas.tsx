@@ -131,6 +131,7 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
       intl,
       draftEnabled,
       webrtc,
+      activeTab,
     );
     if (!computed) {
       setGeom((prev) =>
@@ -157,7 +158,7 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
         ? prev
         : nextGeom,
     );
-  }, [statuses, deviceEval, intl, draftEnabled, webrtc]);
+  }, [activeTab, statuses, deviceEval, intl, draftEnabled, webrtc]);
 
   const measureRef = useRef(measure);
 
@@ -232,7 +233,13 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
       </div>
 
       <div className={topoStyles.stageScroll}>
-        <div ref={stageRef} className={topoStyles.stageInner}>
+        <div
+          ref={stageRef}
+          className={classNames(
+            topoStyles.stageInner,
+            activeTab === 'relay' && topoStyles.stageInnerRelay,
+          )}
+        >
           {geom.width > 0 && (
             <svg
               className={topoStyles.wireSvg}
@@ -368,7 +375,7 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                           d={p.d}
                           fill="none"
                           stroke={p.color}
-                          strokeWidth="6"
+                          strokeWidth={(p.strokeWidth ?? 2) * 3}
                           strokeLinecap="round"
                           opacity="0.14"
                         />
@@ -377,7 +384,7 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
                         d={p.d}
                         fill="none"
                         stroke={p.color}
-                        strokeWidth="2"
+                        strokeWidth={p.strokeWidth ?? 2}
                         strokeLinecap="round"
                         className={wireClass(p.styleKind)}
                         markerEnd={`url(#${p.marker})`}
@@ -457,12 +464,19 @@ export const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
           </div>
 
           <UnifiedTopologyNodes
+            activeTab={activeTab}
             activeGroup={activeGroup}
             statuses={statuses}
             draftEnabled={draftEnabled}
             switchDisabled={switchDisabled}
             onToggleEnabled={onToggleEnabled}
             webrtc={webrtc}
+            deviceOptions={deviceOptions}
+            devicesLoading={devicesLoading}
+            selectedDeviceUuid={selectedDeviceUuid}
+            onSelectDevice={onSelectDevice}
+            onSearchDevices={onSearchDevices}
+            onDevicePopupScroll={onDevicePopupScroll}
             setNodeRef={setNodeRef}
             onJump={onJump}
           />

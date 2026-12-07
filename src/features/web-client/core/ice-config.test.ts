@@ -1,57 +1,56 @@
 /** @jest-environment node */
-import { afterEach, beforeEach, expect, jest, test } from '@jest/globals';
+import { expect, test } from '@jest/globals';
 import {
   DEFAULT_ICE_SERVERS,
   formatIceServersText,
-  loadIceServers,
   parseIceServersText,
-  saveIceServers,
 } from './ice-config';
 
-const store = new Map<string, string>();
-const mockStorage = {
-  getItem: (key: string) => store.get(key) ?? null,
-  setItem: (key: string, value: string) => void store.set(key, value),
-  removeItem: (key: string) => void store.delete(key),
-  clear: () => store.clear(),
-  key: () => null,
-  get length() {
-    return store.size;
-  },
-};
-beforeEach(() => {
-  store.clear();
-  Object.defineProperty(globalThis, 'localStorage', {
-    value: mockStorage,
-    writable: true,
-    configurable: true,
-  });
-});
-afterEach(() => {
-  jest.restoreAllMocks();
-});
-
-test('parses STUN and TURN lines with optional credentials', () => {
+test('parses STUN and credentialed TURN lines and rejects browser-incompatible entries', () => {
   expect(parseIceServersText('stun:stun.example.test:3478')).toEqual([
     { urls: 'stun:stun.example.test:3478' },
   ]);
   expect(
     parseIceServersText(
-      'stun:stun.example.test:3478\nturn:turn.example.test:3478 user secret',
+      [
+        'stun:stun.example.test:3478',
+        'stun:stun.example.test.:3478',
+        'stun:[2001:db8::1]:3478',
+        'turn:turn.example.test:3478 user secret',
+        'turns:[2001:db8::1]:5349?transport=tcp bob pass',
+      ].join('\n'),
     ),
   ).toEqual([
     { urls: 'stun:stun.example.test:3478' },
+    { urls: 'stun:stun.example.test.:3478' },
+    { urls: 'stun:[2001:db8::1]:3478' },
     {
       urls: 'turn:turn.example.test:3478',
       username: 'user',
       credential: 'secret',
     },
+    {
+      urls: 'turns:[2001:db8::1]:5349?transport=tcp',
+      username: 'bob',
+      credential: 'pass',
+    },
   ]);
 });
 
-test('ignores blank lines and invalid schemes', () => {
+test('ignores blank lines and invalid Chrome-rejected entries', () => {
   expect(
-    parseIceServersText('\n  \nhttp://evil.test\nstun:good.test:3478'),
+    parseIceServersText(
+      [
+        '',
+        '  ',
+        'http://evil.test',
+        'turn:example.com:3478',
+        'stun:example.com:99999',
+        'stun:example.com:abc',
+        'stun:example.com/path',
+        'stun:good.test:3478',
+      ].join('\n'),
+    ),
   ).toEqual([{ urls: 'stun:good.test:3478' }]);
 });
 
@@ -70,7 +69,7 @@ test('allows TURN transport query per RFC 7065', () => {
   expect(parseIceServersText('stun:stun.example.test:3478?x=1')).toEqual([]);
 });
 
-test('round-trips through format and parse', () => {
+test('round-trips through format and parse and exposes four built-in STUN defaults', () => {
   const servers = [
     { urls: 'stun:stun.example.test:3478' },
     {
@@ -80,17 +79,6 @@ test('round-trips through format and parse', () => {
     },
   ];
   expect(parseIceServersText(formatIceServersText(servers))).toEqual(servers);
-});
-
-test('returns default STUN servers when no config is stored', () => {
-  expect(loadIceServers()).toEqual(DEFAULT_ICE_SERVERS);
   expect(DEFAULT_ICE_SERVERS).toHaveLength(4);
   expect(DEFAULT_ICE_SERVERS[0].urls).toBe('stun:stun.cloudflare.com:3478');
-});
-
-test('load and save persist across calls', () => {
-  saveIceServers([{ urls: 'stun:stun.example.test:3478' }]);
-  expect(loadIceServers()).toEqual([{ urls: 'stun:stun.example.test:3478' }]);
-  saveIceServers(undefined);
-  expect(loadIceServers()).toEqual(DEFAULT_ICE_SERVERS);
 });

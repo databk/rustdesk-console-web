@@ -41,6 +41,14 @@ const mockGetDevices =
   >();
 const mockProbeGateway =
   jest.fn<(...args: unknown[]) => Promise<GatewayProbeResult>>();
+const mockProbeWebRtcHandshake =
+  jest.fn<
+    (
+      options: import('@/features/web-client/core/p2p-probe').P2pHandshakeProbeOptions,
+    ) => Promise<
+      import('@/features/web-client/core/p2p-probe').P2pHandshakeProbeResult
+    >
+  >();
 const mockHistoryPush = jest.fn();
 
 jest.mock('@umijs/max', () => ({
@@ -85,6 +93,12 @@ jest.mock('@/features/web-client/core/gateway', () => ({
   probeGatewaySocket: (...args: unknown[]) => mockProbeGateway(...args),
 }));
 
+jest.mock('@/features/web-client/core/p2p-probe', () => ({
+  probeWebRtcHandshake: (
+    options: import('@/features/web-client/core/p2p-probe').P2pHandshakeProbeOptions,
+  ) => mockProbeWebRtcHandshake(options),
+}));
+
 import WebClientSettingsPage from './index';
 
 const VALID_KEY = Buffer.alloc(32, 7).toString('base64');
@@ -112,6 +126,7 @@ describe('WebClientSettings page', () => {
     mockProbeSettings.mockReset();
     mockGetDevices.mockReset();
     mockProbeGateway.mockReset();
+    mockProbeWebRtcHandshake.mockReset();
     mockHistoryPush.mockReset();
 
     mockGetDevices.mockResolvedValue({
@@ -579,11 +594,17 @@ describe('WebClientSettings page', () => {
         expect(sw.getAttribute('aria-checked')).toBe('true');
       }
 
-      // Both Controlled Relay (hbbs/hbbr) and WebRTC (STUN / TURN) nodes render
-      // simultaneously in the unified topology without switching tabs.
+      // Relay tab renders Controlled Relay nodes (hbbs/hbbr) without WebRTC STUN / TURN.
       expect(view.getByText('hbbs · ID & Key')).toBeTruthy();
       expect(view.getByText('hbbr · Relay')).toBeTruthy();
+      expect(view.queryByText('STUN / TURN')).toBeNull();
+
+      // Switching to WebRTC tab renders pure P2P topology (Browser, Peer, STUN / TURN) without Relay nodes.
+      fireEvent.click(view.getByRole('tab', { name: /WebRTC/i }));
       expect(view.getByText('STUN / TURN')).toBeTruthy();
+      expect(view.queryByText('hbbs · ID & Key')).toBeNull();
+      expect(view.queryByText('hbbr · Relay')).toBeNull();
+      expect(view.queryByText('Console Gateway')).toBeNull();
     } finally {
       rectSpy.mockRestore();
     }
@@ -854,7 +875,10 @@ describe('WebClientSettings page', () => {
       pendingSave = result.current.handleSave();
     });
     act(() => {
-      result.current.setIceServersText('stun:new.example.com:3478');
+      result.current.setDraft((prev) => ({
+        ...prev,
+        iceServers: 'stun:new.example.com:3478',
+      }));
       result.current.handleKeyChange(NEW_KEY);
     });
     await act(async () => {
@@ -871,7 +895,7 @@ describe('WebClientSettings page', () => {
       await pendingSave;
     });
 
-    expect(result.current.iceServersText).toBe('stun:new.example.com:3478');
+    expect(result.current.draft.iceServers).toBe('stun:new.example.com:3478');
     expect(result.current.editingKey).toBe(true);
     expect(result.current.keyDraftInput).toBe(NEW_KEY);
   });
@@ -1200,5 +1224,408 @@ describe('WebClientSettings page', () => {
       expect(page2Attempts).toBe(2);
       expect(result.current.devices.some((d) => d.guid === 'dev-2')).toBe(true);
     });
+  });
+
+  test('toggles site-wide WebRTC P2P switch and persists validated ICE servers to Console backend', async () => {
+    mockGetSettings.mockResolvedValueOnce({
+      enabled: true,
+      webrtcEnabled: false,
+      iceServers: '',
+      allowedOrigin: 'https://console.example.com',
+      idServerUrl: 'ws://hbbs:21118',
+      relayServerUrl: 'ws://hbbr:21119',
+      serverPublicKey: VALID_KEY,
+      idUpstreamUrl: '',
+      relayUpstreamUrl: '',
+      siteFrontendOrigin: 'https://console.example.com',
+    });
+    mockProbeSettings.mockResolvedValue({
+      checkedAt: '2026-12-04T08:00:00.000Z',
+      origin: {
+        status: 'ok',
+        effectiveOrigins: ['https://console.example.com'],
+        inherited: false,
+        siteFrontendOrigin: 'https://console.example.com',
+      },
+      publicKey: { status: 'ok' },
+      idServer: {
+        status: 'ok',
+        code: 'ok',
+        url: 'ws://hbbs:21118',
+        latencyMs: 2,
+      },
+      relayServer: {
+        status: 'ok',
+        code: 'ok',
+        url: 'ws://hbbr:21119',
+        latencyMs: 3,
+      },
+      gatewayProbe: null,
+    });
+    mockUpdateSettings.mockResolvedValueOnce({
+      enabled: true,
+      webrtcEnabled: true,
+      iceServers:
+        'stun:stun.example.com:3478\nturn:turn.example.com:3478 user pass',
+      allowedOrigin: 'https://console.example.com',
+      idServerUrl: 'ws://hbbs:21118',
+      relayServerUrl: 'ws://hbbr:21119',
+      serverPublicKey: VALID_KEY,
+      idUpstreamUrl: '',
+      relayUpstreamUrl: '',
+      siteFrontendOrigin: 'https://console.example.com',
+    });
+
+    const view = render(React.createElement(WebClientSettingsPage));
+    await waitFor(() => {
+      expect(
+        view.container
+          .querySelector('#masterWebClientSwitch')
+          ?.getAttribute('aria-checked'),
+      ).toBe('true');
+    });
+
+    // Invalid ICE syntax blocks Save even when Web Client master switch is off.
+    // Master switch lives on the Relay topology node, so disable it there first.
+    const masterSwitchOff = view.container.querySelector(
+      '#masterWebClientSwitch',
+    );
+    expect(masterSwitchOff).toBeTruthy();
+    if (masterSwitchOff) {
+      fireEvent.click(masterSwitchOff);
+      expect(masterSwitchOff.getAttribute('aria-checked')).toBe('false');
+    }
+
+    fireEvent.click(view.getByText('WebRTC P2P Acceleration'));
+    const rtcSwitch = view.container.querySelector('#fWebRtcEnabled');
+    expect(rtcSwitch).toBeTruthy();
+    if (rtcSwitch) fireEvent.click(rtcSwitch);
+
+    const iceInput = view.container.querySelector(
+      '#fIceServers',
+    ) as HTMLTextAreaElement;
+    for (const invalidIce of [
+      'https://not-ice.example',
+      'turn:turn.example.com:3478 useronly',
+      'stun://bad.example.com:3478',
+    ]) {
+      fireEvent.change(iceInput, { target: { value: invalidIce } });
+      fireEvent.click(view.getByText('Save'));
+      expect(mockUpdateSettings).not.toHaveBeenCalled();
+    }
+
+    // 16 individually valid TURN entries exceeding backend 8192-char DTO cap
+    // show the concrete length error during editing and block Save.
+    const oversizedIce = Array.from(
+      { length: 16 },
+      () => `turn:turn.example.com:3478 ${'u'.repeat(256)} ${'p'.repeat(256)}`,
+    ).join('\n');
+    fireEvent.change(iceInput, { target: { value: oversizedIce } });
+    expect(view.getByText('Exceeds 8192 chars')).toBeTruthy();
+    expect(
+      view.getByText('ICE server list must not exceed 8192 characters'),
+    ).toBeTruthy();
+    fireEvent.click(view.getByText('Save'));
+    expect(mockUpdateSettings).not.toHaveBeenCalled();
+
+    // 17 valid short entries show the concrete count error and block Save.
+    const tooManyIce = Array.from(
+      { length: 17 },
+      (_, idx) => `stun:stun${idx}.example.com:3478`,
+    ).join('\n');
+    fireEvent.change(iceInput, { target: { value: tooManyIce } });
+    expect(view.getByText('Exceeds 16 entries')).toBeTruthy();
+    expect(
+      view.getByText('ICE server list allows at most 16 entries'),
+    ).toBeTruthy();
+    fireEvent.click(view.getByText('Save'));
+    expect(mockUpdateSettings).not.toHaveBeenCalled();
+
+    // Re-enable master switch on Relay tab before verifying valid save.
+    fireEvent.click(view.getByRole('tab', { name: /Controlled Relay/i }));
+    const masterSwitchOn = view.container.querySelector(
+      '#masterWebClientSwitch',
+    );
+    expect(masterSwitchOn).toBeTruthy();
+    if (masterSwitchOn) {
+      fireEvent.click(masterSwitchOn);
+      expect(masterSwitchOn.getAttribute('aria-checked')).toBe('true');
+    }
+    fireEvent.click(view.getByText('WebRTC P2P Acceleration'));
+
+    // Valid STUN + TURN saves cleanly with webrtcEnabled=true
+    const iceInputAgain = view.container.querySelector(
+      '#fIceServers',
+    ) as HTMLTextAreaElement;
+    fireEvent.change(iceInputAgain, {
+      target: {
+        value:
+          'stun:stun.example.com:3478\nturn:turn.example.com:3478 user pass',
+      },
+    });
+    fireEvent.click(view.getByText('Save'));
+    await waitFor(() => {
+      expect(mockUpdateSettings).toHaveBeenCalledWith(
+        expect.objectContaining({
+          webrtcEnabled: true,
+          iceServers:
+            'stun:stun.example.com:3478\nturn:turn.example.com:3478 user pass',
+        }),
+      );
+    });
+  });
+
+  test('renders unified Permissions & Target Device in WebRTC tab and in-place peer selector on topology node', async () => {
+    mockGetSettings.mockResolvedValueOnce({
+      enabled: true,
+      webrtcEnabled: true,
+      iceServers: '',
+      allowedOrigin: 'https://console.example.com',
+      idServerUrl: 'ws://hbbs:21118',
+      relayServerUrl: 'ws://hbbr:21119',
+      serverPublicKey: VALID_KEY,
+      idUpstreamUrl: '',
+      relayUpstreamUrl: '',
+      siteFrontendOrigin: 'https://console.example.com',
+    });
+    mockGetDevices.mockResolvedValueOnce({
+      data: [
+        {
+          guid: 'dev-rtc-1',
+          id: '283818172',
+          status: 1,
+          is_online: true,
+          info: { device_name: 'yardbirds', version: '1.5.3' },
+        } as API.DeviceItem,
+      ],
+      total: 1,
+    });
+    mockProbeSettings.mockResolvedValue({
+      checkedAt: '2026-12-06T10:00:00.000Z',
+      origin: {
+        status: 'ok',
+        effectiveOrigins: ['https://console.example.com'],
+        inherited: false,
+        siteFrontendOrigin: 'https://console.example.com',
+      },
+      publicKey: { status: 'ok' },
+      idServer: {
+        status: 'ok',
+        code: 'ok',
+        url: 'ws://hbbs:21118',
+        latencyMs: 1,
+      },
+      relayServer: {
+        status: 'ok',
+        code: 'ok',
+        url: 'ws://hbbr:21119',
+        latencyMs: 2,
+      },
+      gatewayProbe: null,
+      viewer: {
+        canConnect: false,
+        canFileTransfer: false,
+        canManageRoles: true,
+      },
+      device: {
+        found: true,
+        uuid: 'dev-rtc-1',
+        id: '283818172',
+        authorized: false,
+        deviceStatus: 'ACTIVE',
+        consoleOnline: true,
+        lastOnline: '2026-12-06T10:00:00.000Z',
+        hbbsStatus: 'online',
+        hbbsStatusSource: 'matched',
+        version: '1.5.3',
+        webrtcCapable: true,
+      },
+    });
+
+    const view = render(React.createElement(WebClientSettingsPage));
+    await waitFor(() => {
+      expect(view.getByLabelText('Select Target Device')).toBeTruthy();
+    });
+
+    fireEvent.click(view.getByText('WebRTC P2P Acceleration'));
+    await waitFor(() => {
+      expect(view.container.querySelector('#grp-rtc-access')).toBeTruthy();
+    });
+    expect(view.getByText('Permissions & Target Device')).toBeTruthy();
+    expect(view.getByText(/WebRTC P2P: Requires Web Control/)).toBeTruthy();
+    expect(view.getByText('Edit in Role Management ›')).toBeTruthy();
+    expect(view.getByLabelText('Target Device Diagnostics')).toBeTruthy();
+    expect(view.getByText('Peer & Signaling')).toBeTruthy();
+    expect(view.getByText('Client Version')).toBeTruthy();
+    expect(view.getByText('Expected Route')).toBeTruthy();
+  });
+
+  test('clears stale P2P probe result on config edits, key changes, and Save (including aborting in-flight probe)', async () => {
+    const NEW_KEY = Buffer.alloc(32, 11).toString('base64');
+    const savedConfig: API.WebClientSettings = {
+      enabled: true,
+      webrtcEnabled: true,
+      iceServers: '',
+      allowedOrigin: 'https://console.example.com',
+      idServerUrl: 'ws://old-id.example:21118',
+      relayServerUrl: 'ws://old-relay.example:21119',
+      serverPublicKey: VALID_KEY,
+      idUpstreamUrl: '',
+      relayUpstreamUrl: '',
+      siteFrontendOrigin: 'https://console.example.com',
+    };
+    const okP2pResult: import('@/features/web-client/core/p2p-probe').P2pHandshakeProbeResult =
+      {
+        status: 'ok',
+        code: 'ok',
+        totalLatencyMs: 220,
+        answerLatencyMs: 45,
+        peerVersion: '1.5.3',
+        localIceCount: 3,
+        remoteIceCount: 3,
+        candidateType: 'host',
+        protocol: 'udp',
+        remoteAddress: '10.144.144.10',
+        iceServerUsage: 'none',
+        direct: {
+          mode: 'direct',
+          status: 'ok',
+          code: 'ok',
+          latencyMs: 120,
+          candidateType: 'host',
+          protocol: 'udp',
+          remoteAddress: '10.144.144.10',
+          iceServerUsage: 'none',
+        },
+        nat: {
+          mode: 'nat',
+          status: 'ok',
+          code: 'ok',
+          latencyMs: 210,
+          candidateType: 'srflx',
+          protocol: 'udp',
+          remoteAddress: '198.51.100.2',
+          iceServerUsage: 'stun',
+        },
+      };
+
+    mockGetSettings.mockResolvedValueOnce(savedConfig);
+    mockProbeSettings.mockResolvedValue({
+      checkedAt: '2026-12-07T08:00:00.000Z',
+      origin: {
+        status: 'ok',
+        effectiveOrigins: ['https://console.example.com'],
+        inherited: false,
+        siteFrontendOrigin: 'https://console.example.com',
+      },
+      publicKey: { status: 'ok' },
+      idServer: {
+        status: 'ok',
+        code: 'ok',
+        url: savedConfig.idServerUrl,
+        latencyMs: 2,
+      },
+      relayServer: {
+        status: 'ok',
+        code: 'ok',
+        url: savedConfig.relayServerUrl,
+        latencyMs: 3,
+      },
+      gatewayProbe: null,
+      viewer: {
+        canConnect: true,
+        canFileTransfer: true,
+        canManageRoles: true,
+      },
+      device: {
+        found: true,
+        uuid: 'dev-1',
+        id: '842910331',
+        authorized: true,
+        deviceStatus: 'ACTIVE',
+        consoleOnline: true,
+        lastOnline: '2026-12-07T07:59:55.000Z',
+        hbbsStatus: 'online',
+        version: '1.5.3',
+        webrtcCapable: true,
+      },
+    });
+    mockUpdateSettings.mockResolvedValue(savedConfig);
+    mockProbeWebRtcHandshake.mockResolvedValue(okP2pResult);
+
+    const { result } = renderHook(() => useWebClientSettings());
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+      expect(result.current.selectedDeviceItem?.id).toBe('842910331');
+    });
+
+    // 1. Live P2P probe succeeds, then saving config immediately clears it.
+    await act(async () => {
+      await result.current.runP2pProbe();
+    });
+    expect(result.current.p2pProbe?.status).toBe('ok');
+
+    await act(async () => {
+      await result.current.handleSave();
+    });
+    expect(result.current.p2pProbe).toBeUndefined();
+
+    // 2. Editing server URL clears previous P2P probe result immediately.
+    await act(async () => {
+      await result.current.runP2pProbe();
+    });
+    expect(result.current.p2pProbe?.status).toBe('ok');
+
+    act(() => {
+      result.current.setDraft((prev) => ({
+        ...prev,
+        idServerUrl: 'ws://new-id.example:21118',
+      }));
+    });
+    expect(result.current.p2pProbe).toBeUndefined();
+
+    // 3. Editing server public key clears previous P2P probe result immediately.
+    await act(async () => {
+      await result.current.runP2pProbe();
+    });
+    expect(result.current.p2pProbe?.status).toBe('ok');
+
+    act(() => {
+      result.current.handleKeyChange(NEW_KEY);
+    });
+    expect(result.current.p2pProbe).toBeUndefined();
+
+    // 4. Saving while a P2P probe is in flight aborts it and discards late results.
+    let resolveDeferred!: (
+      value: import('@/features/web-client/core/p2p-probe').P2pHandshakeProbeResult,
+    ) => void;
+    let capturedSignal: AbortSignal | undefined;
+    mockProbeWebRtcHandshake.mockImplementationOnce(
+      (options) =>
+        new Promise((resolve) => {
+          capturedSignal = options.signal;
+          resolveDeferred = resolve;
+        }),
+    );
+
+    let pendingProbe!: Promise<void>;
+    act(() => {
+      pendingProbe = result.current.runP2pProbe();
+    });
+    await waitFor(() => {
+      expect(result.current.p2pProbing).toBe(true);
+    });
+    await act(async () => {
+      await result.current.handleSave();
+    });
+    expect(capturedSignal?.aborted).toBe(true);
+    expect(result.current.p2pProbing).toBe(false);
+    expect(result.current.p2pProbe).toBeUndefined();
+
+    await act(async () => {
+      resolveDeferred(okP2pResult);
+      await pendingProbe;
+    });
+    expect(result.current.p2pProbe).toBeUndefined();
   });
 });

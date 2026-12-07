@@ -1,11 +1,15 @@
 import { CloseOutlined, SettingOutlined } from '@ant-design/icons';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { TcpLabel, TcpValue } from '@/components/TcpCongestionInfo';
+import type { WebRtcFallbackReason } from '@/features/web-client/core/session';
 import type { RemoteDisplay } from '@/features/web-client/input/input';
 import type { QualityReading } from '@/features/web-client/media/quality-metrics';
-import { getWebClientSessionNetwork } from '@/services/rustdesk-console/webClient';
-import type { WebClientSessionNetwork } from '@/services/rustdesk-console/webClient';
-import { TcpLabel, TcpValue } from '@/components/TcpCongestionInfo';
+import type { WebRtcRouteInfo } from '@/features/web-client/worker/webrtc-bridge';
 import { unavailableTcp } from '@/services/rustdesk-console/tcpObservation';
+import {
+  getWebClientSessionNetwork,
+  type WebClientSessionNetwork,
+} from '@/services/rustdesk-console/webClient';
 import styles from './index.less';
 import {
   fitQualityBox,
@@ -13,6 +17,11 @@ import {
   type QualityEdge,
   resizeQualityBox,
 } from './quality-geometry';
+import {
+  formatTransportDetail,
+  formatTransportFallback,
+  resolveTransportTone,
+} from './transport-display';
 import { nextToolLayer } from './use-tool-window';
 
 export function QualityMonitor({
@@ -20,6 +29,9 @@ export function QualityMonitor({
   display,
   ready,
   sessionGuid,
+  transport,
+  webrtcRoute,
+  transportFallback,
   onClose,
   text,
   format,
@@ -28,6 +40,9 @@ export function QualityMonitor({
   display?: RemoteDisplay;
   ready: boolean;
   sessionGuid?: string;
+  transport?: 'webrtc' | 'relay';
+  webrtcRoute?: WebRtcRouteInfo;
+  transportFallback?: WebRtcFallbackReason;
   onClose: () => void;
   text: (key: string, fallback: string) => string;
   format?: { codec: string; chroma?: string };
@@ -51,9 +66,18 @@ export function QualityMonitor({
   const [serverNetwork, setServerNetwork] = useState<WebClientSessionNetwork>();
   const [opacity, setOpacity] = useState(80);
   const [layer, setLayer] = useState(nextToolLayer);
+  const isWebRtc = transport === 'webrtc';
+  const transportTone = resolveTransportTone(transport);
+  const transportDetail = transport
+    ? formatTransportDetail(transport, webrtcRoute, text)
+    : '—';
+  const fallbackDetail =
+    transport === 'relay'
+      ? formatTransportFallback(transportFallback, text)
+      : undefined;
   useEffect(() => {
     setServerNetwork(undefined);
-    if (!diagnosticsOpen || !ready || !sessionGuid) return;
+    if (!diagnosticsOpen || !ready || !sessionGuid || isWebRtc) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const load = async () => {
@@ -83,7 +107,7 @@ export function QualityMonitor({
       controller.abort();
       if (timer) clearTimeout(timer);
     };
-  }, [diagnosticsOpen, ready, sessionGuid]);
+  }, [diagnosticsOpen, ready, sessionGuid, isWebRtc]);
   const bounds = () => {
     const rect = panel.current?.parentElement?.getBoundingClientRect();
     return rect && rect.width > 0 && rect.height > 0
@@ -285,6 +309,14 @@ export function QualityMonitor({
           </label>
         )}
         <dl>
+          <dt>{text('connectionRoute', 'Connection')}</dt>
+          <dd
+            className={styles.qualityTransport}
+            data-transport={transportTone}
+            title={transportDetail}
+          >
+            {transportDetail}
+          </dd>
           <dt>{text('qualityFps', 'Frame rate')}</dt>
           <dd>
             {reading.fps === undefined ? '—' : `${reading.fps.toFixed(1)} FPS`}
@@ -308,40 +340,66 @@ export function QualityMonitor({
         >
           <summary>{text('qualityDiagnostics', 'Frame diagnostics')}</summary>
           <dl>
-            <dt>
-              <TcpLabel kind="entry">
-                {text('qualityTcpEntry', 'Entry sender')}
-              </TcpLabel>
-            </dt>
-            <dd>
-              <TcpValue
-                observation={
-                  ready && sessionGuid
-                    ? serverNetwork?.entry
-                    : unavailableTcp('connection', 'not_connected')
-                }
-                loading={
-                  diagnosticsOpen && ready && !!sessionGuid && !serverNetwork
-                }
-              />
-            </dd>
-            <dt>
-              <TcpLabel kind="relay">
-                {text('qualityTcpRelay', 'Relay sender')}
-              </TcpLabel>
-            </dt>
-            <dd>
-              <TcpValue
-                observation={
-                  ready && sessionGuid
-                    ? serverNetwork?.relay
-                    : unavailableTcp('connection', 'not_connected')
-                }
-                loading={
-                  diagnosticsOpen && ready && !!sessionGuid && !serverNetwork
-                }
-              />
-            </dd>
+            {isWebRtc ? (
+              <>
+                <dt>{text('qualityP2pChannel', 'Direct channel')}</dt>
+                <dd>
+                  {text(
+                    'qualityP2pBypass',
+                    'WebRTC DataChannel (DTLS) · bypasses Console TCP relay',
+                  )}
+                </dd>
+              </>
+            ) : (
+              <>
+                <dt>
+                  <TcpLabel kind="entry">
+                    {text('qualityTcpEntry', 'Entry sender')}
+                  </TcpLabel>
+                </dt>
+                <dd>
+                  <TcpValue
+                    observation={
+                      ready && sessionGuid
+                        ? serverNetwork?.entry
+                        : unavailableTcp('connection', 'not_connected')
+                    }
+                    loading={
+                      diagnosticsOpen &&
+                      ready &&
+                      !!sessionGuid &&
+                      !serverNetwork
+                    }
+                  />
+                </dd>
+                <dt>
+                  <TcpLabel kind="relay">
+                    {text('qualityTcpRelay', 'Relay sender')}
+                  </TcpLabel>
+                </dt>
+                <dd>
+                  <TcpValue
+                    observation={
+                      ready && sessionGuid
+                        ? serverNetwork?.relay
+                        : unavailableTcp('connection', 'not_connected')
+                    }
+                    loading={
+                      diagnosticsOpen &&
+                      ready &&
+                      !!sessionGuid &&
+                      !serverNetwork
+                    }
+                  />
+                </dd>
+                {fallbackDetail && (
+                  <>
+                    <dt>{text('webrtcStatus', 'WebRTC')}</dt>
+                    <dd className={styles.qualityFallback}>{fallbackDetail}</dd>
+                  </>
+                )}
+              </>
+            )}
             <dt>{text('qualityReceivedFps', 'Received frame rate')}</dt>
             <dd>
               {reading.receivedFps === undefined

@@ -1,25 +1,26 @@
 import type { KxVersion } from '../core/crypto';
 import type { DisplayOptions } from '../core/display';
 import type { SessionErrorCode } from '../core/errors';
-import type { ServerProfile } from '../core/profile';
 import type { WebClientGrant } from '../core/gateway';
-import type { TransportMetrics } from '../core/transport';
+import type { ServerProfile } from '../core/profile';
 import type {
   SessionPermissions,
   SessionState,
   ViewOptions,
+  WebRtcFallbackReason,
 } from '../core/session';
+import type { TransportMetrics } from '../core/transport';
 import type { FileCommand, FileEvent } from '../files/transfer';
-import type { PcmFrame } from '../media/opus';
 import type { AudioDiagnostic, AudioMetrics } from '../media/audio-diagnostics';
+import type { PcmFrame } from '../media/opus';
 import type { RecordingReason } from '../media/recorder';
-import type { VideoDiagnostics } from '../media/video-diagnostics';
-import type { VideoDiagnostic } from '../media/vp9-decoder';
 import type {
   CodecPreference,
   VideoCapabilities,
   VideoFormat,
 } from '../media/video-codecs';
+import type { VideoDiagnostics } from '../media/video-diagnostics';
+import type { VideoDiagnostic } from '../media/vp9-decoder';
 import type { hbb } from '../protocol';
 export type CallState =
   | 'idle'
@@ -92,6 +93,12 @@ export type SessionCommand =
   | {
       type: 'input';
       input: { keyEvent?: hbb.IKeyEvent; mouseEvent?: hbb.IMouseEvent };
+    }
+  | {
+      type: 'transport-ack';
+      req: number;
+      ok: boolean;
+      code?: SessionErrorCode;
     }
   | { type: 'text'; text: string };
 export type Command = SessionCommand & {
@@ -218,5 +225,11 @@ export type SessionEvent =
     }
   | { type: 'files-error'; code: SessionErrorCode; fileGeneration: number }
   | { type: 'files-event'; event: FileEvent; fileGeneration: number }
+  | {
+      type: 'transport-selected';
+      transport: 'webrtc' | 'relay';
+      req?: number;
+      fallbackReason?: WebRtcFallbackReason;
+    }
   | { type: 'shutdown-complete' };
 export type WorkerEvent = SessionEvent & { generation: number };
