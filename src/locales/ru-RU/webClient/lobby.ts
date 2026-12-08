@@ -1,0 +1,33 @@
+export default {
+  'webClient.allDeviceGroups': 'Все группы',
+  'webClient.allSystems': 'Все системы',
+  'webClient.clearFilters': 'Сбросить фильтры',
+  'webClient.copiedId': 'Скопировано',
+  'webClient.copyDeviceId': 'Копировать ID',
+  'webClient.deviceColumnActions': 'Действия',
+  'webClient.deviceColumnName': 'Устройство',
+  'webClient.deviceGroupFilter': 'Группа устройств',
+  'webClient.deviceSearchIdPlaceholder': 'Поиск по ID устройства',
+  'webClient.deviceSearchPlaceholder': 'Поиск по ID, имени или заметке',
+  'webClient.devicesFilterEmpty':
+    'Нет устройств, соответствующих текущим фильтрам.',
+  'webClient.engineReady': 'Готово',
+  'webClient.favoriteDevice': 'Добавить в избранное',
+  'webClient.gridView': 'Сетка',
+  'webClient.groupsLoadFailed':
+    'Не удалось загрузить группы устройств. Повторите попытку, чтобы обновить фильтр.',
+  'webClient.listView': 'Список',
+  'webClient.lobbySubtitle':
+    'Удалённое управление и передача файлов в браузере со сквозным шифрованием.',
+  'webClient.osFilter': 'Операционная система',
+  'webClient.recentDevicesTitle': 'Недавние и избранные',
+  'webClient.removeRecent': 'Убрать',
+  'webClient.selectedDeviceGroup': 'Выбранная группа',
+  'webClient.sortById': 'По ID устройства',
+  'webClient.sortByName': 'По имени устройства',
+  'webClient.sortDefault': 'По умолчанию',
+  'webClient.sortDevices': 'Сортировка устройств',
+  'webClient.sortRecentOnline': 'Недавно в сети',
+  'webClient.unfavoriteDevice': 'Убрать из избранного',
+  'webClient.viewLayout': 'Вид списка',
+};

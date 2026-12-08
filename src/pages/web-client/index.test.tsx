@@ -66,6 +66,7 @@ const mockGetSessionStatus =
   >();
 jest.mock('@/services/rustdesk-console/webClient', () => ({
   getWebClientDevices: async () => ({ data: [], total: 0 }),
+  getWebClientDeviceGroups: async () => ({ data: [] }),
   createWebClientSession: (...args: unknown[]) => mockAuthorize(...args),
   createWebClientFileSession: (...args: unknown[]) =>
     mockFileAuthorize(...args),
@@ -120,8 +121,9 @@ jest.mock('antd', () => {
     React.createElement('div', null, children);
   const Field = ({
     onPressEnter,
+    allowClear: _allowClear,
     ...props
-  }: InputProps & { onPressEnter?: () => void }) =>
+  }: InputProps & { onPressEnter?: () => void; allowClear?: unknown }) =>
     React.createElement('input', {
       ...props,
       onKeyDown: (e: KeyboardEvent) => {
@@ -371,6 +373,7 @@ test('服务端拒绝目标时显示授权错误，不打开原生连接', async
   expect(document.querySelector('[data-session-state="failed"]')).toBeTruthy();
 });
 beforeEach(() => {
+  window.localStorage.clear();
   mockSearch = '?id=123456789';
   mockConfiguration = profile;
   mockAccount = 'fixture-account';

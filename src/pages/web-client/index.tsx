@@ -1,5 +1,4 @@
 import {
-  ArrowRightOutlined,
   CopyOutlined,
   DesktopOutlined,
   SafetyCertificateOutlined,
@@ -87,7 +86,7 @@ import {
   webClientHttpStatus,
 } from '@/services/rustdesk-console/webClient';
 import { AdvancedDialogs, useAdvancedTools } from './advanced-tools';
-import { DevicePicker } from './devices';
+import { LobbyView } from './components/LobbyView';
 import { CustomQuality, FrameRate, ResolutionOptions } from './display-options';
 import {
   FilePanel,
@@ -99,6 +98,7 @@ import styles from './index.less';
 import { LegacyEncryptionNotice } from './legacy-notice';
 import { QualityMonitor } from './quality-monitor';
 import { ScreenKeyboard, type ScreenKeyboardHandle } from './screen-keyboard';
+import tokenStyles from './styles/tokens.less';
 import { FileDialog, SessionToolbar, type ToolName } from './toolbar';
 import {
   formatTransportDetail,
@@ -108,7 +108,37 @@ import {
   resolveTransportTone,
   writePreferWebRtc,
 } from './transport-display';
+import { useRecentDevices } from './use-recent-devices';
 import { WebRtcSessionLifecycle } from './webrtc-lifecycle';
+
+function isDarkBgColor(color?: string): boolean {
+  if (!color) return false;
+  const hex = color.trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (hex) {
+    const raw = hex[1];
+    const [r, g, b] =
+      raw.length === 3
+        ? [
+            parseInt(raw[0] + raw[0], 16),
+            parseInt(raw[1] + raw[1], 16),
+            parseInt(raw[2] + raw[2], 16),
+          ]
+        : [
+            parseInt(raw.slice(0, 2), 16),
+            parseInt(raw.slice(2, 4), 16),
+            parseInt(raw.slice(4, 6), 16),
+          ];
+    return 0.299 * r + 0.587 * g + 0.114 * b < 64;
+  }
+  const rgb = color.trim().match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+  if (rgb) {
+    return (
+      0.299 * Number(rgb[1]) + 0.587 * Number(rgb[2]) + 0.114 * Number(rgb[3]) <
+      64
+    );
+  }
+  return false;
+}
 
 export default function WebClientPage() {
   const intl = useIntl();
@@ -127,6 +157,14 @@ export default function WebClientPage() {
     useModel('webClient');
   const { initialState } = useModel('@@initialState');
   const account = initialState?.currentUser?.guid;
+  const recent = useRecentDevices(account);
+  const isDark =
+    initialState?.settings?.navTheme === 'realDark' ||
+    isDarkBgColor(
+      typeof token.colorBgContainer === 'string'
+        ? token.colorBgContainer
+        : undefined,
+    );
   const access = createAccess(initialState);
   const canConnect = !!account && access.canWebClientConnect;
   const automaticConnection = useRef({
@@ -1176,7 +1214,10 @@ export default function WebClientPage() {
     if (error && activeSession) setNoticesOpen(true);
   }, [error, activeSession]);
 
-  const connect = async (targetId = id) => {
+  const connect = async (
+    targetId = id,
+    meta?: { name?: string; os?: string; group?: string },
+  ) => {
     if (
       !configuration?.enabled ||
       !ready ||
@@ -1257,6 +1298,7 @@ export default function WebClientPage() {
         return;
       }
       grantPending.current = false;
+      recent.recordConnection({ id: target, ...meta });
       // Boundary #2: only attach ICE servers when Console administrator has
       // explicitly enabled WebRTC P2P and the user has not opted out at entry.
       const iceServers = willTryWebRtc
@@ -1713,44 +1755,12 @@ export default function WebClientPage() {
       ) : (
         <section
           ref={surface}
-          className={styles.workbench}
-          style={
-            {
-              '--wc-bg': token.colorBgContainer,
-              '--wc-text': token.colorText,
-              '--wc-muted': token.colorTextSecondary,
-              '--wc-border': token.colorBorderSecondary,
-              '--wc-soft': token.colorFillQuaternary,
-              '--wc-accent': token.colorPrimary,
-              '--wc-accent-bg': token.colorPrimaryBg,
-              '--wc-warning-text': token.colorWarningText,
-              '--wc-warning-bg': token.colorWarningBg,
-              '--wc-warning-border': token.colorWarningBorder,
-            } as React.CSSProperties
-          }
+          className={`${tokenStyles.themeScope} ${styles.workbench}`}
+          data-wc-theme={isDark ? 'dark' : 'light'}
           aria-label={text('title', 'Web Client')}
           data-session-state={state}
           data-active-session={activeSession}
         >
-          <header className={styles.header} hidden={activeSession}>
-            <div className={styles.brand}>
-              <span className={styles.brandIcon}>
-                <DesktopOutlined />
-              </span>
-              <div>
-                <h1>{text('title', 'Web Client')}</h1>
-              </div>
-            </div>
-            <span
-              className={styles.status}
-              data-connected={connected}
-              role="status"
-              aria-live="polite"
-            >
-              <span className={styles.statusDot} />
-              {text('state.' + state, state)}
-            </span>
-          </header>
           <div
             data-workspace
             hidden={!activeSession}
@@ -3079,90 +3089,32 @@ export default function WebClientPage() {
             )}
           </div>
 
-          <section
-            className={styles.deviceSelection}
-            data-device-selection
+          <LobbyView
             hidden={activeSession}
-            aria-label={text('selectDevice', 'Choose a device')}
-          >
-            <div className={styles.connectionCard}>
-              <h2>{text('connectDevice', 'Connect to a device')}</h2>
-              <div className={styles.connectionField}>
-                <label htmlFor="web-client-target">
-                  {text('id', 'Remote ID')}
-                </label>
-                <Input
-                  id="web-client-target"
-                  aria-label={text('id', 'Remote ID')}
-                  placeholder={text('idPlaceholder', 'Enter the device ID')}
-                  value={id}
-                  onChange={(event) => setId(event.target.value)}
-                  onPressEnter={() => connect()}
-                  disabled={activeSession}
-                  maxLength={256}
-                />
-              </div>
-              {configuration.webrtcEnabled && (
-                <div className={styles.transportOption}>
-                  <div className={styles.transportOptionHeader}>
-                    <label
-                      htmlFor="web-client-prefer-webrtc"
-                      className={styles.transportOptionLabel}
-                    >
-                      <ThunderboltOutlined />
-                      <span>
-                        {text('preferWebRtc', 'Prefer WebRTC P2P direct')}
-                      </span>
-                    </label>
-                    <Switch
-                      id="web-client-prefer-webrtc"
-                      size="small"
-                      aria-label={text(
-                        'preferWebRtc',
-                        'Prefer WebRTC P2P direct',
-                      )}
-                      checked={preferWebRtc}
-                      disabled={activeSession}
-                      onChange={(checked) => {
-                        setPreferWebRtc(checked);
-                        writePreferWebRtc(checked);
-                      }}
-                    />
-                  </div>
-                  <p className={styles.transportOptionHint}>
-                    {preferWebRtc
-                      ? text(
-                          'preferWebRtcOnHint',
-                          'Try direct P2P first; automatically falls back to relay on failure.',
-                        )
-                      : text(
-                          'preferWebRtcOffHint',
-                          'Use Console encrypted relay only for this connection.',
-                        )}
-                  </p>
-                </div>
-              )}
-              <Button
-                type="primary"
-                block
-                icon={<ArrowRightOutlined />}
-                onClick={() => connect()}
-                disabled={!ready || activeSession || !id.trim()}
-              >
-                {text('connect', 'Connect')}
-              </Button>
-              <p className={styles.connectionHint}>
-                <SafetyCertificateOutlined />
-                {text(
-                  'connectionApproval',
-                  'The remote device must approve the connection, or you can use its password.',
-                )}
-              </p>
-            </div>
-            {!activeSession && (
-              <DevicePicker disabled={!ready} onConnect={connect} />
-            )}
-          </section>
+            ready={ready}
+            activeSession={activeSession}
+            state={state}
+            connected={connected}
+            targetId={id}
+            onTargetIdChange={setId}
+            webrtcEnabled={Boolean(configuration.webrtcEnabled)}
+            preferWebRtc={preferWebRtc}
+            onPreferWebRtcChange={(checked) => {
+              setPreferWebRtc(checked);
+              writePreferWebRtc(checked);
+            }}
+            recentEntries={recent.entries}
+            onToggleFavorite={recent.toggleFavorite}
+            onRemoveRecent={recent.removeRecent}
+            isFavorite={recent.isFavorite}
+            onConnect={(targetId) => {
+              void connect(targetId);
+            }}
+            onConnectWithMeta={(device) => {
+              void connect(device.id, device);
+            }}
+            text={text}
+          />
         </section>
       )}
     </PageContainer>

@@ -1,0 +1,33 @@
+export default {
+  'webClient.allDeviceGroups': 'Tous les groupes',
+  'webClient.allSystems': 'Tous les systèmes',
+  'webClient.clearFilters': 'Effacer les filtres',
+  'webClient.copiedId': 'Copié',
+  'webClient.copyDeviceId': 'Copier l’ID',
+  'webClient.deviceColumnActions': 'Actions',
+  'webClient.deviceColumnName': 'Appareil',
+  'webClient.deviceGroupFilter': 'Groupe d’appareils',
+  'webClient.deviceSearchIdPlaceholder': 'Rechercher par ID d’appareil',
+  'webClient.deviceSearchPlaceholder': 'Rechercher ID, nom ou note',
+  'webClient.devicesFilterEmpty':
+    'Aucun appareil ne correspond aux filtres actuels.',
+  'webClient.engineReady': 'Prêt',
+  'webClient.favoriteDevice': 'Épingler aux favoris',
+  'webClient.gridView': 'Vue grille',
+  'webClient.groupsLoadFailed':
+    'Impossible de charger les groupes d’appareils. Réessayez pour actualiser le filtre.',
+  'webClient.listView': 'Vue liste',
+  'webClient.lobbySubtitle':
+    'Contrôle à distance et transfert de fichiers chiffrés de bout en bout.',
+  'webClient.osFilter': 'Système d’exploitation',
+  'webClient.recentDevicesTitle': 'Récents et favoris',
+  'webClient.removeRecent': 'Retirer',
+  'webClient.selectedDeviceGroup': 'Groupe sélectionné',
+  'webClient.sortById': 'ID de l’appareil',
+  'webClient.sortByName': 'Nom de l’appareil',
+  'webClient.sortDefault': 'Ordre par défaut',
+  'webClient.sortDevices': 'Trier les appareils',
+  'webClient.sortRecentOnline': 'En ligne récemment',
+  'webClient.unfavoriteDevice': 'Retirer des favoris',
+  'webClient.viewLayout': 'Disposition',
+};

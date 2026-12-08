@@ -52,11 +52,62 @@ export function getWebClientConfiguration() {
   return webClientRequest<WebClientConfiguration>('/api/web-client/config', { method: 'GET' }, false);
 }
 
-export function getWebClientDevices(params: { current: number; pageSize: number; is_online?: string }, options: { signal?: AbortSignal } = {}) {
-  return webClientRequest<{ data: API.DeviceItem[]; total: number }>('/api/web-client/devices', { method: 'GET', params, ...options });
+export interface WebClientDeviceGroup {
+  guid: string;
+  name: string;
+}
+
+export type WebClientOsFamily =
+  | 'windows'
+  | 'macos'
+  | 'linux'
+  | 'android'
+  | 'ios';
+
+export interface WebClientDevicesQuery {
+  current: number;
+  pageSize: number;
+  id?: string;
+  keyword?: string;
+  is_online?: string;
+  os?: string;
+  os_family?: WebClientOsFamily;
+  device_group_guid?: string;
+  device_group_name?: string;
+  sort_by?:
+    | 'id'
+    | 'device_name'
+    | 'device_group_name'
+    | 'user_name'
+    | 'status'
+    | 'note'
+    | 'last_online';
+  sort_order?: 'asc' | 'desc';
+}
+
+export function getWebClientDevices(
+  params: WebClientDevicesQuery,
+  options: { signal?: AbortSignal } = {},
+) {
+  return webClientRequest<{ data: API.DeviceItem[]; total: number }>(
+    '/api/web-client/devices',
+    { method: 'GET', params, ...options },
+  );
+}
+
+export function getWebClientDeviceGroups(
+  options: { signal?: AbortSignal } = {},
+) {
+  return webClientRequest<{ data: WebClientDeviceGroup[] }>(
+    '/api/web-client/device-groups',
+    { method: 'GET', ...options },
+  );
 }
 export function createWebClientSession(targetId: string) {
-  return webClientRequest<WebClientGrant>('/api/web-client/sessions', { method: 'POST', data: { targetId } });
+  return webClientRequest<WebClientGrant>('/api/web-client/sessions', {
+    method: 'POST',
+    data: { targetId },
+  });
 }
 export function createWebClientFileSession(parentGuid: string) {
   return webClientRequest<WebClientGrant>(`/api/web-client/sessions/${encodeURIComponent(parentGuid)}/files`, { method: 'POST' });
