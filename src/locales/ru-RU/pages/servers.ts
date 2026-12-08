@@ -98,6 +98,11 @@ export default {
     'Это сохранение затрагивает hbbs · {name} и все hbbr, которыми он управляет, а не одно реле.',
   'pages.servers.confirmSaveRules': 'Сохранить правила',
   'pages.servers.keepEditing': 'Продолжить редактирование',
+  'pages.servers.discardTitle': 'Отменить несохранённые изменения?',
+  'pages.servers.discardContent':
+    'Изменения в {label} не сохранены. Продолжение отменит их.',
+  'pages.servers.discardOk': 'Отменить и продолжить',
+  'pages.servers.discardCancel': 'Продолжить редактирование',
   'pages.servers.globalBanRulesSaved':
     'Глобальные правила блокировки сохранены.',
   'pages.servers.someRulesPending':

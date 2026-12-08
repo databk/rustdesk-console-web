@@ -84,6 +84,11 @@ export default {
     '本次保存将作用于 hbbs · {name} 及它管理的全部 hbbr，而非单台中继。',
   'pages.servers.confirmSaveRules': '确认保存规则',
   'pages.servers.keepEditing': '继续编辑',
+  'pages.servers.discardTitle': '放弃未保存的修改？',
+  'pages.servers.discardContent':
+    '{label} 的修改尚未保存。继续后将丢失这些修改。',
+  'pages.servers.discardOk': '放弃修改并继续',
+  'pages.servers.discardCancel': '继续编辑',
   'pages.servers.globalBanRulesSaved': '全局封禁规则已保存。',
   'pages.servers.someRulesPending': '部分规则仍在等待同步。',
   'pages.servers.deviceIdsLabel': '设备 ID（每行一个）',

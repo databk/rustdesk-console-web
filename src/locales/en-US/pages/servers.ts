@@ -96,6 +96,11 @@ export default {
     'This save affects hbbs · {name} and every hbbr it manages, rather than one relay.',
   'pages.servers.confirmSaveRules': 'Save rules',
   'pages.servers.keepEditing': 'Keep editing',
+  'pages.servers.discardTitle': 'Discard unsaved changes?',
+  'pages.servers.discardContent':
+    'Changes to {label} have not been saved. Continuing will discard them.',
+  'pages.servers.discardOk': 'Discard and continue',
+  'pages.servers.discardCancel': 'Keep editing',
   'pages.servers.globalBanRulesSaved': 'Global ban rules saved.',
   'pages.servers.someRulesPending':
     'Some rules are still waiting to synchronize.',

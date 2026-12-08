@@ -68,7 +68,7 @@ export default {
   'pages.servers.serviceOffline':
     'Servicio fuera de línea. Se muestran las configuraciones guardadas; los campos no establecidos conservan los parámetros de despliegue.',
   'pages.servers.restartRequired': 'Reinicio requerido',
-  'pages.servers.dynamicSetting': 'Configuración dinámicaFámica',
+  'pages.servers.dynamicSetting': 'Configuración dinámica',
   'pages.servers.secretFieldPlaceholder':
     'Conservar el valor existente o introducir uno nuevo',
   'pages.servers.saveConfiguration': 'Guardar configuración',
@@ -98,6 +98,11 @@ export default {
     'Este guardado afecta a hbbs · {name} y a todos los hbbr que gestiona, no a un solo relé.',
   'pages.servers.confirmSaveRules': 'Guardar reglas',
   'pages.servers.keepEditing': 'Seguir editando',
+  'pages.servers.discardTitle': '¿Descartar los cambios no guardados?',
+  'pages.servers.discardContent':
+    'Los cambios en {label} no se han guardado. Continuar los descartará.',
+  'pages.servers.discardOk': 'Descartar y continuar',
+  'pages.servers.discardCancel': 'Seguir editando',
   'pages.servers.globalBanRulesSaved': 'Reglas de bloqueo globales guardadas.',
   'pages.servers.someRulesPending':
     'Algunas reglas siguen esperando sincronización.',

@@ -98,6 +98,11 @@ export default {
     'Este salvamento afeta hbbs · {name} e todos os hbbr que ele gerencia, em vez de um único relé.',
   'pages.servers.confirmSaveRules': 'Salvar regras',
   'pages.servers.keepEditing': 'Continuar editando',
+  'pages.servers.discardTitle': 'Descartar as alterações não salvas?',
+  'pages.servers.discardContent':
+    'As alterações em {label} não foram salvas. Continuar as descartará.',
+  'pages.servers.discardOk': 'Descartar e continuar',
+  'pages.servers.discardCancel': 'Continuar editando',
   'pages.servers.globalBanRulesSaved': 'Regras de banimento globais salvas.',
   'pages.servers.someRulesPending':
     'Algumas regras ainda estão aguardando sincronização.',

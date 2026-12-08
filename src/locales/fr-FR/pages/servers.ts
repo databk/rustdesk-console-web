@@ -99,6 +99,12 @@ export default {
     "Cet enregistrement affecte hbbs · {name} et tous les hbbr qu'il gère, plutôt qu'un seul relais.",
   'pages.servers.confirmSaveRules': 'Enregistrer les règles',
   'pages.servers.keepEditing': "Continuer l'édition",
+  'pages.servers.discardTitle':
+    'Abandonner les modifications non enregistrées ?',
+  'pages.servers.discardContent':
+    "Les modifications de {label} n'ont pas été enregistrées. Continuer les abandonnera.",
+  'pages.servers.discardOk': 'Abandonner et continuer',
+  'pages.servers.discardCancel': "Continuer l'édition",
   'pages.servers.globalBanRulesSaved':
     'Règles de bannissement globales enregistrées.',
   'pages.servers.someRulesPending':

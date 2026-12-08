@@ -36,8 +36,8 @@ import {
   saveServerBans,
   saveServerConfig,
 } from '@/services/rustdesk-console/server';
-import NetworkSettings from './network';
 import ExportConfigModal from './ExportConfigModal';
+import NetworkSettings from './network';
 import { useUnsavedChanges } from './useUnsavedChanges';
 
 interface Instance {
@@ -155,7 +155,7 @@ const Servers: React.FC = () => {
     configDirty || bansDirty,
     discardDrafts,
     configDirty ? target?.label || '' : t('pages.servers.globalBanRules'),
-    intl.locale.startsWith('zh'),
+    intl,
   );
 
   useEffect(() => {

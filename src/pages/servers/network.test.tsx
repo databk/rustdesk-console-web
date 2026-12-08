@@ -47,18 +47,23 @@ jest.mock('@umijs/max', () => ({
   useAccess: () => mockAccess,
   useIntl: () => ({
     locale: 'en-US',
-    formatMessage: ({
-      id,
-      defaultMessage,
-    }: {
-      id: string;
-      defaultMessage?: string;
-    }) =>
-      jest.requireActual<{ default: Record<string, string> }>(
-        '@/locales/en-US/serverNetwork',
-      ).default[id] ||
-      defaultMessage ||
-      id,
+    formatMessage: (
+      { id, defaultMessage }: { id: string; defaultMessage?: string },
+      values?: Record<string, string>,
+    ) => {
+      const networkMessages = jest.requireActual<{
+        default: Record<string, string>;
+      }>('@/locales/en-US/serverNetwork').default;
+      const serverMessages = jest.requireActual<{
+        default: Record<string, string>;
+      }>('@/locales/en-US/pages/servers').default;
+      const template =
+        networkMessages[id] || serverMessages[id] || defaultMessage || id;
+      if (!values) return template;
+      return template.replace(/\{(\w+)\}/g, (_, key: string) =>
+        key in values ? values[key] : `{${key}}`,
+      );
+    },
   }),
 }));
 jest.mock('@ant-design/pro-components', () => {
