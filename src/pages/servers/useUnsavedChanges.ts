@@ -2,11 +2,13 @@ import { history } from '@umijs/max';
 import { App } from 'antd';
 import { useCallback, useEffect, useRef } from 'react';
 
+type IntlShape = ReturnType<typeof import('@umijs/max').useIntl>;
+
 export function useUnsavedChanges(
   dirty: boolean,
   discard: () => void,
   label: string,
-  zh: boolean,
+  intl: IntlShape,
 ) {
   const { modal } = App.useApp();
   const confirming = useRef(false);
@@ -19,12 +21,13 @@ export function useUnsavedChanges(
       if (confirming.current) return;
       confirming.current = true;
       modal.confirm({
-        title: zh ? '放弃未保存的修改？' : 'Discard unsaved changes?',
-        content: zh
-          ? `${label} 的修改尚未保存。继续后将丢失这些修改。`
-          : `Changes to ${label} have not been saved. Continuing will discard them.`,
-        okText: zh ? '放弃修改并继续' : 'Discard and continue',
-        cancelText: zh ? '继续编辑' : 'Keep editing',
+        title: intl.formatMessage({ id: 'pages.servers.discardTitle' }),
+        content: intl.formatMessage(
+          { id: 'pages.servers.discardContent' },
+          { label },
+        ),
+        okText: intl.formatMessage({ id: 'pages.servers.discardOk' }),
+        cancelText: intl.formatMessage({ id: 'pages.servers.discardCancel' }),
         onOk: () => {
           confirming.current = false;
           discard();
@@ -35,7 +38,7 @@ export function useUnsavedChanges(
         },
       });
     },
-    [dirty, discard, label, modal, zh],
+    [dirty, discard, label, modal, intl],
   );
 
   useEffect(() => {

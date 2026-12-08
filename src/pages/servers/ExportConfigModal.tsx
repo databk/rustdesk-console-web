@@ -21,8 +21,7 @@ const ExportConfigModal: React.FC<ExportConfigModalProps> = ({
   defaultKey = '',
 }) => {
   const intl = useIntl();
-  const zh = intl.locale.startsWith('zh');
-  const t = (cn: string, en: string) => (zh ? cn : en);
+  const t = (id: string) => intl.formatMessage({ id });
 
   const [config, setConfig] = useState<ServerConfigValues>({
     host: '',
@@ -54,7 +53,7 @@ const ExportConfigModal: React.FC<ExportConfigModalProps> = ({
 
   return (
     <Modal
-      title={t('导出服务器配置', 'Export Server Configuration')}
+      title={t('pages.servers.export.title')}
       open={open}
       onCancel={onClose}
       footer={null}
@@ -65,52 +64,40 @@ const ExportConfigModal: React.FC<ExportConfigModalProps> = ({
         <Alert
           type="info"
           showIcon
-          title={t(
-            '填写客户端连接所需的服务器地址，生成的配置字符串和二维码可用于 RustDesk 客户端快速导入。',
-            'Fill in the server addresses that clients need to connect to. The generated config string and QR code can be used to quickly import settings into RustDesk clients.',
-          )}
+          title={t('pages.servers.export.description')}
         />
 
         <div>
-          <Text strong>{t('ID 服务器', 'ID Server')}</Text>
+          <Text strong>{t('pages.servers.export.idServer')}</Text>
           <Input
-            placeholder={t(
-              '例如：myrustdesk.example.com',
-              'e.g. myrustdesk.example.com',
-            )}
+            placeholder={t('pages.servers.export.idServerPlaceholder')}
             value={config.host}
             onChange={(e) => setConfig({ ...config, host: e.target.value })}
           />
         </div>
 
         <div>
-          <Text strong>{t('中继服务器', 'Relay Server')}</Text>
+          <Text strong>{t('pages.servers.export.relayServer')}</Text>
           <Input
-            placeholder={t(
-              '例如：myrustdesk.example.com',
-              'e.g. myrustdesk.example.com',
-            )}
+            placeholder={t('pages.servers.export.relayServerPlaceholder')}
             value={config.relay}
             onChange={(e) => setConfig({ ...config, relay: e.target.value })}
           />
         </div>
 
         <div>
-          <Text strong>{t('API 服务器', 'API Server')}</Text>
+          <Text strong>{t('pages.servers.export.apiServer')}</Text>
           <Input
-            placeholder={t(
-              '例如：https://myrustdesk.example.com',
-              'e.g. https://myrustdesk.example.com',
-            )}
+            placeholder={t('pages.servers.export.apiServerPlaceholder')}
             value={config.api}
             onChange={(e) => setConfig({ ...config, api: e.target.value })}
           />
         </div>
 
         <div>
-          <Text strong>{t('Key', 'Key')}</Text>
+          <Text strong>{t('pages.servers.export.key')}</Text>
           <Input
-            placeholder={t('服务器公钥', 'Server public key')}
+            placeholder={t('pages.servers.export.keyPlaceholder')}
             value={config.key}
             onChange={(e) => setConfig({ ...config, key: e.target.value })}
           />
@@ -119,30 +106,24 @@ const ExportConfigModal: React.FC<ExportConfigModalProps> = ({
         {encodedString && (
           <>
             <div>
-              <Text strong>{t('配置字符串', 'Config String')}</Text>
+              <Text strong>{t('pages.servers.export.configString')}</Text>
               <Paragraph>
                 <Text copyable code style={{ wordBreak: 'break-all' }}>
                   {encodedString}
                 </Text>
               </Paragraph>
               <Text type="secondary">
-                {t(
-                  '在 RustDesk 客户端的 网络 → ID/中继服务器 设置中，点击粘贴按钮即可导入。',
-                  'In RustDesk client, go to Network → ID/Relay Server settings and click the paste button to import.',
-                )}
+                {t('pages.servers.export.pasteHint')}
               </Text>
             </div>
 
             <div style={{ textAlign: 'center' }}>
-              <Text strong>{t('二维码', 'QR Code')}</Text>
+              <Text strong>{t('pages.servers.export.qrCode')}</Text>
               <div style={{ marginTop: 12 }}>
                 <QRCodeSVG value={qrValue} size={200} />
               </div>
               <Text type="secondary" style={{ display: 'block', marginTop: 8 }}>
-                {t(
-                  '移动端 RustDesk 可在设置页面点击扫码按钮扫描此二维码。',
-                  'Mobile RustDesk clients can scan this QR code from the settings page scan button.',
-                )}
+                {t('pages.servers.export.qrCodeHint')}
               </Text>
             </div>
           </>
