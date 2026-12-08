@@ -71,6 +71,11 @@ export type SessionCommand =
   | { type: 'select-display'; index: number }
   | { type: 'audio'; enabled: boolean }
   | { type: 'read-only'; enabled: boolean }
+  | { type: 'privacy-mode'; enabled: boolean; implKey?: string }
+  | { type: 'block-input'; enabled: boolean }
+  | { type: 'lock-after-session-end'; enabled: boolean }
+  | { type: 'restart-remote' }
+  | { type: 'clipboard-push'; text: string }
   | { type: 'view-options'; options: ViewOptions }
   | { type: 'paste'; content: { text: string } | { bytes: Uint8Array } }
   | { type: 'cancel-paste' }
@@ -95,6 +100,10 @@ export type SessionCommand =
       input: { keyEvent?: hbb.IKeyEvent; mouseEvent?: hbb.IMouseEvent };
     }
   | {
+      type: 'raw-input';
+      input: { keyEvent?: hbb.IKeyEvent; mouseEvent?: hbb.IMouseEvent };
+    }
+  | {
       type: 'transport-ack';
       req: number;
       ok: boolean;
@@ -111,6 +120,28 @@ type VideoFailureDetails = {
   videoSaturationAttempts?: number;
   videoRecovery?: 'key-refresh' | 'software' | 'vp9' | 'closed';
 };
+export type PrivacyModeStatus =
+  | 'requested'
+  | 'rejected'
+  | 'on'
+  | 'off'
+  | 'off-by-peer'
+  | 'off-unknown'
+  | 'on-by-other'
+  | 'not-supported'
+  | 'denied'
+  | 'plugin-missing'
+  | 'on-failed'
+  | 'off-failed'
+  | 'unknown';
+export type BlockInputStatus =
+  | 'requested'
+  | 'rejected'
+  | 'on'
+  | 'off'
+  | 'on-failed'
+  | 'off-failed'
+  | 'unknown';
 export type SessionEvent =
   | { type: 'native-auth'; succeeded: boolean }
   | {
@@ -181,6 +212,19 @@ export type SessionEvent =
       audioGeneration?: number;
     } & VideoFailureDetails)
   | { type: 'permissions'; permissions: SessionPermissions }
+  | {
+      type: 'privacy-mode-state';
+      status: PrivacyModeStatus;
+      requested?: boolean;
+      implKey?: string;
+      details?: string;
+    }
+  | {
+      type: 'block-input-state';
+      status: BlockInputStatus;
+      requested?: boolean;
+      details?: string;
+    }
   | { type: 'peer'; peer: hbb.IPeerInfo }
   | ({
       type: 'display';

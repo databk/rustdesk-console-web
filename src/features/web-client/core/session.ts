@@ -85,6 +85,9 @@ export interface SessionPermissions {
   audio: boolean;
   file: boolean;
   recording?: boolean;
+  restart?: boolean;
+  blockInput?: boolean;
+  privacyMode?: boolean;
 }
 export interface ViewOptions {
   quality: 'low' | 'balanced' | 'best' | 'custom';
@@ -309,6 +312,31 @@ function raceTransports(
   });
 }
 
+const MAX_PRIVACY_IMPL_KEY = 128;
+
+function parseSupportedPrivacyImpls(
+  platformAdditions?: string | null,
+): string[] {
+  if (!platformAdditions) return [];
+  try {
+    const parsed = JSON.parse(platformAdditions) as Record<string, unknown>;
+    const raw = parsed?.supported_privacy_mode_impl;
+    if (!Array.isArray(raw)) return [];
+    const keys: string[] = [];
+    for (const entry of raw) {
+      const candidate = Array.isArray(entry) ? entry[0] : entry;
+      if (typeof candidate !== 'string') continue;
+      const key = candidate.trim();
+      if (key && key.length <= MAX_PRIVACY_IMPL_KEY && !keys.includes(key)) {
+        keys.push(key);
+      }
+    }
+    return keys;
+  } catch {
+    return [];
+  }
+}
+
 export class RemoteSession {
   private generation = 0;
   private state: SessionState = 'idle';
@@ -353,12 +381,15 @@ export class RemoteSession {
   private twoFactorAttempts = 0;
   private authenticationRequest = 0;
   private authTimer?: ReturnType<typeof setTimeout>;
-  private permissions = {
+  private permissions: SessionPermissions = {
     keyboard: true,
     clipboard: true,
     audio: true,
     file: true,
     recording: true,
+    restart: true,
+    blockInput: true,
+    privacyMode: true,
   };
   private displays: hbb.IDisplayInfo[] = [];
   private displayCatalog = new DisplayCatalog();
@@ -366,6 +397,8 @@ export class RemoteSession {
   private heldKeys = new Map<string, hbb.IKeyEvent>();
   private heldButtons = new Set<number>();
   private mode: 'desktop' | 'camera' = 'desktop';
+  private supportedPrivacyImpls: string[] = [];
+  private activePrivacyImplKey = '';
 
   constructor(
     private readonly events: SessionEvents,
@@ -405,6 +438,9 @@ export class RemoteSession {
       audio: true,
       file: true,
       recording: true,
+      restart: true,
+      blockInput: true,
+      privacyMode: true,
     };
     this.attempts = 0;
     this.twoFactorAttempts = 0;
@@ -888,6 +924,9 @@ export class RemoteSession {
             this.displayCatalog.updatePeer(response.peerInfo);
             this.videoDisplay = selected;
             this.sasEnabled = !!response.peerInfo.sasEnabled;
+            this.supportedPrivacyImpls = parseSupportedPrivacyImpls(
+              response.peerInfo.platformAdditions,
+            );
             if (!this.updateEncoding(response.peerInfo.encoding)) return;
             this.challenge = undefined;
             this.clearReuse();
@@ -960,6 +999,12 @@ export class RemoteSession {
             this.permissions.audio = !!info.enabled;
           if (info.permission === hbb.PermissionInfo.Permission.Recording)
             this.permissions.recording = !!info.enabled;
+          if (info.permission === hbb.PermissionInfo.Permission.Restart)
+            this.permissions.restart = !!info.enabled;
+          if (info.permission === hbb.PermissionInfo.Permission.BlockInput)
+            this.permissions.blockInput = !!info.enabled;
+          if (info.permission === hbb.PermissionInfo.Permission.PrivacyMode)
+            this.permissions.privacyMode = !!info.enabled;
           if (!this.permissions.audio) this.closeVoiceCall();
           if (info.permission === hbb.PermissionInfo.Permission.File) {
             this.permissions.file = !!info.enabled;
@@ -987,6 +1032,11 @@ export class RemoteSession {
             if (!this.updateEncoding(peer.encoding)) return;
             if (Object.hasOwn(peer, 'sasEnabled'))
               this.sasEnabled = !!peer.sasEnabled;
+            if (peer.platformAdditions) {
+              this.supportedPrivacyImpls = parseSupportedPrivacyImpls(
+                peer.platformAdditions,
+              );
+            }
           }
           if (
             message.misc?.supportedEncoding &&
@@ -1036,6 +1086,34 @@ export class RemoteSession {
           if (message.voiceCallRequest && !message.voiceCallRequest.isConnect) {
             this.callTimestamp = 0;
             this.voiceActive = false;
+          }
+          const backNotification = message.misc?.backNotification;
+          if (
+            backNotification &&
+            backNotification.privacyModeState !== undefined &&
+            backNotification.privacyModeState !== null &&
+            (backNotification.union === undefined ||
+              backNotification.union === 'privacyModeState')
+          ) {
+            const privacyState = backNotification.privacyModeState;
+            if (
+              privacyState ===
+              hbb.BackNotification.PrivacyModeState.PrvOnSucceeded
+            ) {
+              const confirmedKey = backNotification.implKey?.trim();
+              if (confirmedKey) this.activePrivacyImplKey = confirmedKey;
+            } else if (
+              privacyState ===
+                hbb.BackNotification.PrivacyModeState.PrvOffSucceeded ||
+              privacyState ===
+                hbb.BackNotification.PrivacyModeState.PrvOffByPeer ||
+              privacyState ===
+                hbb.BackNotification.PrivacyModeState.PrvOffUnknown ||
+              privacyState ===
+                hbb.BackNotification.PrivacyModeState.PrvNotSupported
+            ) {
+              this.activePrivacyImplKey = '';
+            }
           }
           await this.events.message(message);
           if (
@@ -1618,6 +1696,96 @@ export class RemoteSession {
     return true;
   }
 
+  setPrivacyMode(enabled: boolean, implKey?: string) {
+    if (
+      this.kind !== 'desktop' ||
+      this.mode === 'camera' ||
+      this.state !== 'connected' ||
+      typeof enabled !== 'boolean' ||
+      (implKey !== undefined && typeof implKey !== 'string') ||
+      (enabled && (this.readOnly || this.permissions.privacyMode === false))
+    )
+      return false;
+    const requestedImpl = implKey?.trim() ?? '';
+    if (requestedImpl.length > MAX_PRIVACY_IMPL_KEY) return false;
+    if (
+      enabled &&
+      requestedImpl &&
+      this.supportedPrivacyImpls.length > 0 &&
+      !this.supportedPrivacyImpls.includes(requestedImpl)
+    )
+      return false;
+    const resolvedImpl = enabled
+      ? requestedImpl || this.supportedPrivacyImpls[0] || ''
+      : requestedImpl ||
+        this.activePrivacyImplKey ||
+        this.supportedPrivacyImpls[0] ||
+        '';
+    return this.sendConnected({
+      misc: {
+        togglePrivacyMode: {
+          on: enabled,
+          implKey: resolvedImpl,
+        },
+      },
+    });
+  }
+
+  setBlockInput(enabled: boolean) {
+    if (
+      this.kind !== 'desktop' ||
+      this.mode === 'camera' ||
+      this.state !== 'connected' ||
+      typeof enabled !== 'boolean' ||
+      (enabled &&
+        (this.readOnly ||
+          !this.permissions.keyboard ||
+          this.permissions.blockInput === false))
+    )
+      return false;
+    return this.sendConnected({
+      misc: {
+        option: {
+          blockInput: enabled
+            ? hbb.OptionMessage.BoolOption.Yes
+            : hbb.OptionMessage.BoolOption.No,
+        },
+      },
+    });
+  }
+
+  setLockAfterSessionEnd(enabled: boolean) {
+    if (
+      this.kind !== 'desktop' ||
+      this.mode === 'camera' ||
+      this.state !== 'connected' ||
+      typeof enabled !== 'boolean' ||
+      (enabled && (this.readOnly || !this.permissions.keyboard))
+    )
+      return false;
+    return this.sendConnected({
+      misc: {
+        option: {
+          lockAfterSessionEnd: enabled
+            ? hbb.OptionMessage.BoolOption.Yes
+            : hbb.OptionMessage.BoolOption.No,
+        },
+      },
+    });
+  }
+
+  restartRemoteDevice() {
+    if (
+      this.kind !== 'desktop' ||
+      this.mode === 'camera' ||
+      this.state !== 'connected' ||
+      this.readOnly ||
+      this.permissions.restart === false
+    )
+      return false;
+    return this.sendConnected({ misc: { restartRemoteDevice: true } });
+  }
+
   setViewOptions(options: ViewOptions) {
     if (
       this.kind !== 'desktop' ||
@@ -1741,6 +1909,8 @@ export class RemoteSession {
     this.sessionId = undefined;
     this.readOnly = false;
     this.sasEnabled = false;
+    this.supportedPrivacyImpls = [];
+    this.activePrivacyImplKey = '';
     this.targetId = '';
     this.displays = [];
     this.displayCatalog = new DisplayCatalog();
