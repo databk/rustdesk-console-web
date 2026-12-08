@@ -25,6 +25,7 @@ const dictionaries: Record<string, Record<string, string>> = {
 const english: Record<string, string> = en;
 const keys = Object.keys(english).sort();
 const sharedTerms = new Set([
+  'Actions',
   'Chat',
   'Codec',
   'Cursor',
@@ -198,9 +199,23 @@ test('会话、权限、粘贴和文件的动态状态也都有翻译', () => {
 test('实际会话组件的静态及条件文案键均有六语翻译，不依赖英文回退', () => {
   const pageDirectory = join(__dirname, '../pages/web-client');
   const referenced = new Set<string>();
-  for (const file of readdirSync(pageDirectory)) {
-    if (!file.endsWith('.tsx') || file.endsWith('.test.tsx')) continue;
-    const source = readFileSync(join(pageDirectory, file), 'utf8');
+  const collectTsxFiles = (dir: string): string[] => {
+    const out: string[] = [];
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        out.push(...collectTsxFiles(full));
+      } else if (
+        entry.name.endsWith('.tsx') &&
+        !entry.name.endsWith('.test.tsx')
+      ) {
+        out.push(full);
+      }
+    }
+    return out;
+  };
+  for (const file of collectTsxFiles(pageDirectory)) {
+    const source = readFileSync(file, 'utf8');
     for (const match of source.matchAll(
       /(?:\btext|\btextRef\.current)\(\s*(['"])([A-Za-z][A-Za-z0-9_.-]*)\1\s*[,)]/g,
     )) {

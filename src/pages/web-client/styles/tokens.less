@@ -1,0 +1,61 @@
+/* ============================================================================
+ * Web Client Dual-Mode Design Tokens (Light Ceramic + Dark Studio Obsidian)
+ * Single source of truth for Lobby & Device Picker surfaces and semantics.
+ * ============================================================================ */
+
+.themeScope {
+  color-scheme: light;
+  --wc-bg: #ffffff;
+  --wc-surface: #ffffff;
+  --wc-surface-subtle: #f8fafc;
+  --wc-surface-hover: #f1f5f9;
+  --wc-text: #0f172a;
+  --wc-text-secondary: #475569;
+  --wc-muted: #64748b;
+  --wc-border: rgba(15, 23, 42, 0.1);
+  --wc-soft: #f6f8fc;
+  --wc-accent: #1677ff;
+  --wc-accent-bg: rgba(22, 119, 255, 0.085);
+  --wc-accent-border: rgba(22, 119, 255, 0.28);
+
+  --wc-success: #059669;
+  --wc-success-bg: rgba(5, 150, 105, 0.095);
+  --wc-warning: #d97706;
+  --wc-warning-text: #b45309;
+  --wc-warning-bg: rgba(217, 119, 6, 0.1);
+  --wc-warning-border: rgba(217, 119, 6, 0.28);
+  --wc-danger: #dc2626;
+  --wc-danger-bg: rgba(220, 38, 38, 0.085);
+
+  --wc-radius-md: 10px;
+  --wc-radius-lg: 16px;
+  --wc-radius-pill: 999px;
+  --wc-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --wc-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    "Liberation Mono", monospace;
+
+  &[data-wc-theme="dark"] {
+    color-scheme: dark;
+    --wc-bg: #12161f;
+    --wc-surface: #171c27;
+    --wc-surface-subtle: #1e2534;
+    --wc-surface-hover: #263042;
+    --wc-text: #f1f5f9;
+    --wc-text-secondary: #cbd5e1;
+    --wc-muted: #94a3b8;
+    --wc-border: rgba(255, 255, 255, 0.1);
+    --wc-soft: rgba(255, 255, 255, 0.055);
+    --wc-accent: #3b82f6;
+    --wc-accent-bg: rgba(59, 130, 246, 0.18);
+    --wc-accent-border: rgba(96, 165, 250, 0.42);
+
+    --wc-success: #34d399;
+    --wc-success-bg: rgba(16, 185, 129, 0.16);
+    --wc-warning: #fbbf24;
+    --wc-warning-text: #fde68a;
+    --wc-warning-bg: rgba(245, 158, 11, 0.16);
+    --wc-warning-border: rgba(251, 191, 36, 0.34);
+    --wc-danger: #f87171;
+    --wc-danger-bg: rgba(239, 68, 68, 0.16);
+  }
+}

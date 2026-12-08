@@ -1,0 +1,33 @@
+export default {
+  'webClient.allDeviceGroups': 'Todos los grupos',
+  'webClient.allSystems': 'Todos los sistemas',
+  'webClient.clearFilters': 'Limpiar filtros',
+  'webClient.copiedId': 'Copiado',
+  'webClient.copyDeviceId': 'Copiar ID',
+  'webClient.deviceColumnActions': 'Acciones',
+  'webClient.deviceColumnName': 'Dispositivo',
+  'webClient.deviceGroupFilter': 'Grupo de dispositivos',
+  'webClient.deviceSearchIdPlaceholder': 'Buscar por ID de dispositivo',
+  'webClient.deviceSearchPlaceholder': 'Buscar ID, nombre o nota',
+  'webClient.devicesFilterEmpty':
+    'Ningún dispositivo coincide con los filtros actuales.',
+  'webClient.engineReady': 'Listo',
+  'webClient.favoriteDevice': 'Fijar en favoritos',
+  'webClient.gridView': 'Vista de cuadrícula',
+  'webClient.groupsLoadFailed':
+    'No se pudieron cargar los grupos de dispositivos. Reintenta para actualizar el filtro.',
+  'webClient.listView': 'Vista de lista',
+  'webClient.lobbySubtitle':
+    'Control remoto y transferencia de archivos cifrados de extremo a extremo.',
+  'webClient.osFilter': 'Sistema operativo',
+  'webClient.recentDevicesTitle': 'Recientes y fijados',
+  'webClient.removeRecent': 'Quitar',
+  'webClient.selectedDeviceGroup': 'Grupo seleccionado',
+  'webClient.sortById': 'ID del dispositivo',
+  'webClient.sortByName': 'Nombre del dispositivo',
+  'webClient.sortDefault': 'Orden predeterminado',
+  'webClient.sortDevices': 'Ordenar dispositivos',
+  'webClient.sortRecentOnline': 'En línea recientemente',
+  'webClient.unfavoriteDevice': 'Quitar de favoritos',
+  'webClient.viewLayout': 'Diseño de vista',
+};
