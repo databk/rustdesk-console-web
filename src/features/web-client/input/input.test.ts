@@ -283,3 +283,27 @@ test('moving into the canvas with an externally held mouse button does not start
   canvas.dispatchEvent(new MouseEvent('pointermove', { buttons: 1 }));
   expect(sent.map((v) => v.mouseEvent?.mask)).toEqual([0]);
 });
+
+test('maps extended system control keys PrintScreen, Pause, ScrollLock, NumLock, and ContextMenu', () => {
+  const { canvas, sent } = setup();
+  for (const [code, expected] of [
+    ['PrintScreen', hbb.ControlKey.Snapshot],
+    ['Pause', hbb.ControlKey.Pause],
+    ['ScrollLock', hbb.ControlKey.Scroll],
+    ['NumLock', hbb.ControlKey.NumLock],
+    ['ContextMenu', hbb.ControlKey.Apps],
+  ] as const) {
+    canvas.dispatchEvent(new KeyboardEvent('keydown', { code, key: code }));
+    expect(sent.at(-1)?.keyEvent).toMatchObject({
+      controlKey: expected,
+      down: true,
+      mode: hbb.KeyboardMode.Legacy,
+    });
+    canvas.dispatchEvent(new KeyboardEvent('keyup', { code, key: code }));
+    expect(sent.at(-1)?.keyEvent).toMatchObject({
+      controlKey: expected,
+      down: false,
+      mode: hbb.KeyboardMode.Legacy,
+    });
+  }
+});

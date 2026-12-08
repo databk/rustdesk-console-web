@@ -1,5 +1,6 @@
 /** @jest-environment node */
 import { afterEach, beforeEach, expect, jest, test } from '@jest/globals';
+import { hbb } from '../protocol';
 
 type SessionEvents = import('../core/session').SessionEvents;
 type VideoDiagnostic = import('../media/vp9-decoder').VideoDiagnostic;
@@ -58,6 +59,11 @@ const mockDispose = jest.fn();
 const mockConfigs = jest.fn<(config?: VideoDecoderConfig) => void>();
 const mockSetCodec = jest.fn();
 const mockChangeResolution = jest.fn<(...args: number[]) => boolean>();
+const mockSetPrivacyMode =
+  jest.fn<(enabled: boolean, implKey?: string) => boolean>();
+const mockSetBlockInput = jest.fn<(enabled: boolean) => boolean>();
+const mockSetLockAfterSessionEnd = jest.fn<(enabled: boolean) => boolean>();
+const mockRestartRemoteDevice = jest.fn<() => boolean>();
 const mockAck = jest.fn();
 const mockRefresh = jest.fn();
 const mockVoiceEncode = jest.fn();
@@ -153,6 +159,10 @@ jest.mock('../core/session', () => ({
     setReadOnly() {
       return true;
     }
+    setPrivacyMode = mockSetPrivacyMode;
+    setBlockInput = mockSetBlockInput;
+    setLockAfterSessionEnd = mockSetLockAfterSessionEnd;
+    restartRemoteDevice = mockRestartRemoteDevice;
     setViewOptions() {
       return true;
     }
@@ -231,6 +241,10 @@ beforeEach(() => {
   mockVoiceSupported.mockResolvedValue(true);
   mockSetClipboardEnabled.mockReturnValue(true);
   mockChangeResolution.mockReturnValue(true);
+  mockSetPrivacyMode.mockReturnValue(true);
+  mockSetBlockInput.mockReturnValue(true);
+  mockSetLockAfterSessionEnd.mockReturnValue(true);
+  mockRestartRemoteDevice.mockReturnValue(true);
   mockFlushClipboard.mockResolvedValue(undefined);
   Object.assign(globalThis, { postMessage: mockPost, isSecureContext: true });
 });
@@ -2659,5 +2673,277 @@ test('通话中切换桌面声音保留接收解码器，挂断后重配既有�
       AudioDecoder: previousDecoder,
       EncodedAudioChunk: previousChunk,
     });
+  }
+});
+
+test('worker forwards privacy, block-input, lock-after-end, restart, and clipboard-push with readOnly and paste-cancel guards', async () => {
+  await boot();
+  jest.useFakeTimers();
+  try {
+    connect(1);
+    mockEvents.state('connected');
+    mockClipboard.mockReturnValue(true);
+    mockInput.mockReturnValue(true);
+    mockEvents.message({
+      loginResponse: {
+        peerInfo: {
+          platform: 'Windows',
+          currentDisplay: 0,
+          displays: [{ width: 800, height: 600 }],
+        },
+      },
+    });
+    mockEvents.message({
+      videoFrame: {
+        display: 0,
+        vp9s: { frames: [{ key: true, pts: 0, data: new Uint8Array([1]) }] },
+      },
+    });
+    mockOutput(frame());
+
+    send({
+      type: 'privacy-mode',
+      generation: 1,
+      enabled: true,
+      implKey: 'privacy_mode_impl_exclude_from_capture',
+    });
+    send({ type: 'block-input', generation: 1, enabled: true });
+    send({ type: 'lock-after-session-end', generation: 1, enabled: true });
+    send({ type: 'restart-remote', generation: 1 });
+    expect(mockSetPrivacyMode).toHaveBeenCalledWith(
+      true,
+      'privacy_mode_impl_exclude_from_capture',
+    );
+    expect(mockSetBlockInput).toHaveBeenCalledWith(true);
+    expect(mockSetLockAfterSessionEnd).toHaveBeenCalledWith(true);
+    expect(mockRestartRemoteDevice).toHaveBeenCalledTimes(1);
+    expect(mockPost).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'privacy-mode-state',
+        status: 'requested',
+        requested: true,
+        implKey: 'privacy_mode_impl_exclude_from_capture',
+      }),
+    );
+    expect(mockPost).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'block-input-state',
+        status: 'requested',
+        requested: true,
+      }),
+    );
+
+    // Local rejection reports status: 'rejected' distinctly from remote receipts
+    mockSetPrivacyMode.mockReturnValueOnce(false);
+    mockSetBlockInput.mockReturnValueOnce(false);
+    send({ type: 'privacy-mode', generation: 1, enabled: true });
+    send({ type: 'block-input', generation: 1, enabled: true });
+    expect(mockPost).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'privacy-mode-state',
+        status: 'rejected',
+        requested: true,
+      }),
+    );
+    expect(mockPost).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'block-input-state',
+        status: 'rejected',
+        requested: true,
+      }),
+    );
+
+    // Incoming native BackNotification events are forwarded with typed status & details
+    mockPost.mockClear();
+    await mockEvents.message({
+      misc: {
+        backNotification: {
+          blockInputState: hbb.BackNotification.BlockInputState.BlkOnFailed,
+          details: 'No permission',
+        },
+      },
+    });
+    await mockEvents.message({
+      misc: {
+        backNotification: {
+          blockInputState: hbb.BackNotification.BlockInputState.BlkOffFailed,
+          details: 'Restore failed',
+        },
+      },
+    });
+    await mockEvents.message({
+      misc: {
+        backNotification: {
+          privacyModeState:
+            hbb.BackNotification.PrivacyModeState.PrvOnSucceeded,
+          implKey: 'privacy_mode_impl_exclude_from_capture',
+        },
+      },
+    });
+    await mockEvents.message({
+      misc: {
+        backNotification: {
+          privacyModeState: hbb.BackNotification.PrivacyModeState.PrvOffByPeer,
+        },
+      },
+    });
+    await mockEvents.message({
+      misc: {
+        backNotification: {
+          privacyModeState: hbb.BackNotification.PrivacyModeState.PrvOnFailed,
+          details: 'native implementation failed',
+        },
+      },
+    });
+    await mockEvents.message({
+      misc: {
+        backNotification: {
+          privacyModeState:
+            hbb.BackNotification.PrivacyModeState.PrvOnFailedDenied,
+        },
+      },
+    });
+    await mockEvents.message({
+      misc: {
+        backNotification: {
+          privacyModeState:
+            hbb.BackNotification.PrivacyModeState.PrvNotSupported,
+          details: 'Unsupported',
+        },
+      },
+    });
+    await mockEvents.message({
+      misc: {
+        backNotification: {
+          privacyModeState: hbb.BackNotification.PrivacyModeState.PrvOnByOther,
+        },
+      },
+    });
+    expect(mockPost.mock.calls.map(([event]) => event)).toEqual([
+      expect.objectContaining({
+        type: 'block-input-state',
+        status: 'on-failed',
+        details: 'No permission',
+      }),
+      expect.objectContaining({
+        type: 'block-input-state',
+        status: 'off-failed',
+        details: 'Restore failed',
+      }),
+      expect.objectContaining({
+        type: 'privacy-mode-state',
+        status: 'on',
+        implKey: 'privacy_mode_impl_exclude_from_capture',
+      }),
+      expect.objectContaining({
+        type: 'privacy-mode-state',
+        status: 'off-by-peer',
+      }),
+      expect.objectContaining({
+        type: 'privacy-mode-state',
+        status: 'on-failed',
+        details: 'native implementation failed',
+      }),
+      expect.objectContaining({
+        type: 'privacy-mode-state',
+        status: 'denied',
+      }),
+      expect.objectContaining({
+        type: 'privacy-mode-state',
+        status: 'not-supported',
+        details: 'Unsupported',
+      }),
+      expect.objectContaining({
+        type: 'privacy-mode-state',
+        status: 'on-by-other',
+      }),
+    ]);
+
+    // raw-input forwards to sendInput under same displayGeneration/readOnly guards
+    mockInput.mockClear();
+    send({
+      type: 'raw-input',
+      generation: 1,
+      displayGeneration: 0,
+      input: {
+        keyEvent: {
+          controlKey: hbb.ControlKey.Escape,
+          down: true,
+          mode: hbb.KeyboardMode.Legacy,
+          modifiers: [hbb.ControlKey.Control, hbb.ControlKey.Shift],
+        },
+      },
+    });
+    expect(mockInput).toHaveBeenCalledTimes(1);
+    mockInput.mockClear();
+
+    // Empty clipboard-push does not wipe remote clipboard
+    send({ type: 'clipboard-push', generation: 1, text: '' });
+    expect(mockClipboard).not.toHaveBeenCalled();
+
+    // Start a paste, await flush() resolution so the 300ms settle timer is armed,
+    // then issue clipboard-push; it must cancel the pending paste so Ctrl+V is never sent.
+    mockPost.mockClear();
+    send({
+      type: 'paste',
+      generation: 1,
+      displayGeneration: 0,
+      content: { text: 'old paste' },
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(jest.getTimerCount()).toBeGreaterThan(0);
+    expect(mockClipboard).toHaveBeenCalledTimes(1);
+    send({ type: 'clipboard-push', generation: 1, text: 'pushed text' });
+    jest.advanceTimersByTime(500);
+    expect(mockInput).not.toHaveBeenCalled();
+    expect(mockClipboard).toHaveBeenCalledTimes(2);
+    expect(mockPost).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'paste-status', status: 'cancelled' }),
+    );
+
+    // Oversized UTF-8 text ALSO cancels any already scheduled paste and emits clipboard warning
+    mockPost.mockClear();
+    send({
+      type: 'paste',
+      generation: 1,
+      displayGeneration: 0,
+      content: { text: 'pending before oversized' },
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(jest.getTimerCount()).toBeGreaterThan(0);
+    send({
+      type: 'clipboard-push',
+      generation: 1,
+      text: '中'.repeat(600_000),
+    });
+    jest.advanceTimersByTime(500);
+    expect(mockInput).not.toHaveBeenCalled();
+    expect(mockPost).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'paste-status', status: 'cancelled' }),
+    );
+    expect(mockPost).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'warning', code: 'clipboard' }),
+    );
+
+    // readOnly blocks restart-remote, raw-input, and clipboard-push
+    mockRestartRemoteDevice.mockClear();
+    mockClipboard.mockClear();
+    mockInput.mockClear();
+    send({ type: 'read-only', generation: 1, enabled: true });
+    send({ type: 'restart-remote', generation: 1 });
+    send({
+      type: 'raw-input',
+      generation: 1,
+      displayGeneration: 0,
+      input: { keyEvent: { controlKey: hbb.ControlKey.Snapshot, down: true } },
+    });
+    send({ type: 'clipboard-push', generation: 1, text: 'blocked' });
+    expect(mockRestartRemoteDevice).not.toHaveBeenCalled();
+    expect(mockInput).not.toHaveBeenCalled();
+    expect(mockClipboard).not.toHaveBeenCalled();
+  } finally {
+    jest.useRealTimers();
   }
 });

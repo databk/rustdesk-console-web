@@ -93,6 +93,9 @@ function fixture(
     clipboard: boolean;
     audio?: boolean;
     recording?: boolean;
+    restart?: boolean;
+    blockInput?: boolean;
+    privacyMode?: boolean;
   }[] = [];
   const permissionMessageCounts: number[] = [];
   const messages: hbb.Message[] = [];
@@ -1829,6 +1832,110 @@ test('多编码登录能力、聊天、通话归属和录制权限走真实加�
   await until(() => f.permissions.at(-1)?.recording === false);
   expect(f.session.setRecording(true)).toBe(false);
   expect(f.session.setRecording(false)).toBe(true);
+  for (const [permission, field] of [
+    [hbb.PermissionInfo.Permission.Restart, 'restart'],
+    [hbb.PermissionInfo.Permission.BlockInput, 'blockInput'],
+    [hbb.PermissionInfo.Permission.PrivacyMode, 'privacyMode'],
+  ] as const) {
+    f.send({ misc: { permissionInfo: { permission, enabled: false } } });
+    await until(() => f.permissions.at(-1)?.[field] === false);
+  }
+  expect(f.session.restartRemoteDevice()).toBe(false);
+  expect(f.session.setBlockInput(true)).toBe(false);
+  expect(f.session.setPrivacyMode(true)).toBe(false);
+  expect(f.session.setPrivacyMode(false)).toBe(true);
+
+  // Restoring privacyMode + receiving PeerInfo platformAdditions + BackNotification tracks active implKey over the wire
+  f.send({
+    misc: {
+      permissionInfo: {
+        permission: hbb.PermissionInfo.Permission.PrivacyMode,
+        enabled: true,
+      },
+    },
+  });
+  await until(() => f.permissions.at(-1)?.privacyMode === true);
+  f.send({
+    peerInfo: {
+      displays: [{ width: 1280, height: 720 }],
+      currentDisplay: 0,
+      platformAdditions: JSON.stringify({
+        supported_privacy_mode_impl: [
+          ['privacy_mode_impl_exclude_from_capture', 'tip'],
+          ['privacy_mode_impl_virtual_display', 'tip'],
+        ],
+      }),
+    },
+  });
+  await until(() => f.messages.some((m) => !!m.peerInfo?.platformAdditions));
+  expect(f.session.setPrivacyMode(true)).toBe(true);
+  expect(f.clientMessages.at(-1)?.misc?.togglePrivacyMode).toEqual(
+    expect.objectContaining({
+      on: true,
+      implKey: 'privacy_mode_impl_exclude_from_capture',
+    }),
+  );
+  f.send({
+    misc: {
+      backNotification: {
+        privacyModeState: hbb.BackNotification.PrivacyModeState.PrvOnSucceeded,
+        implKey: 'privacy_mode_impl_virtual_display',
+      },
+    },
+  });
+  await until(() =>
+    f.messages.some(
+      (m) =>
+        m.misc?.backNotification?.privacyModeState ===
+        hbb.BackNotification.PrivacyModeState.PrvOnSucceeded,
+    ),
+  );
+  // A failed follow-up enable must not erase the previously confirmed active implKey
+  f.send({
+    misc: {
+      backNotification: {
+        privacyModeState:
+          hbb.BackNotification.PrivacyModeState.PrvOnFailedDenied,
+        implKey: 'privacy_mode_impl_exclude_from_capture',
+      },
+    },
+  });
+  await until(() =>
+    f.messages.some(
+      (m) =>
+        m.misc?.backNotification?.privacyModeState ===
+        hbb.BackNotification.PrivacyModeState.PrvOnFailedDenied,
+    ),
+  );
+  expect(f.session.setPrivacyMode(false)).toBe(true);
+  expect(f.clientMessages.at(-1)?.misc?.togglePrivacyMode).toEqual(
+    expect.objectContaining({
+      on: false,
+      implKey: 'privacy_mode_impl_virtual_display',
+    }),
+  );
+  // Confirmed remote exit clears activePrivacyImplKey back to default advertised fallback
+  f.send({
+    misc: {
+      backNotification: {
+        privacyModeState: hbb.BackNotification.PrivacyModeState.PrvOffByPeer,
+      },
+    },
+  });
+  await until(() =>
+    f.messages.some(
+      (m) =>
+        m.misc?.backNotification?.privacyModeState ===
+        hbb.BackNotification.PrivacyModeState.PrvOffByPeer,
+    ),
+  );
+  expect(f.session.setPrivacyMode(false)).toBe(true);
+  expect(f.clientMessages.at(-1)?.misc?.togglePrivacyMode).toEqual(
+    expect.objectContaining({
+      on: false,
+      implKey: 'privacy_mode_impl_exclude_from_capture',
+    }),
+  );
   f.session.disconnect();
   await run;
 });

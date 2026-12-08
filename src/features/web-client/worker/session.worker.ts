@@ -35,12 +35,74 @@ import {
   videoFailureDiagnostic,
 } from '../media/vp9-decoder';
 import { hbb } from '../protocol';
-import type { Command, SessionEvent } from './contract';
+import type {
+  BlockInputStatus,
+  Command,
+  PrivacyModeStatus,
+  SessionEvent,
+} from './contract';
 import {
   createWorkerRtcBridge,
   isRtcBridgeMessage,
   type RtcToMainMessage,
 } from './webrtc-bridge';
+
+const MAX_NOTIFICATION_TEXT = 512;
+
+function sanitizeNotificationText(value?: string | null): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  return trimmed.length > MAX_NOTIFICATION_TEXT
+    ? trimmed.slice(0, MAX_NOTIFICATION_TEXT)
+    : trimmed;
+}
+
+function mapPrivacyModeState(
+  state?: hbb.BackNotification.PrivacyModeState | null,
+): PrivacyModeStatus {
+  switch (state) {
+    case hbb.BackNotification.PrivacyModeState.PrvOnSucceeded:
+      return 'on';
+    case hbb.BackNotification.PrivacyModeState.PrvOffSucceeded:
+      return 'off';
+    case hbb.BackNotification.PrivacyModeState.PrvOffByPeer:
+      return 'off-by-peer';
+    case hbb.BackNotification.PrivacyModeState.PrvOffUnknown:
+      return 'off-unknown';
+    case hbb.BackNotification.PrivacyModeState.PrvOnByOther:
+      return 'on-by-other';
+    case hbb.BackNotification.PrivacyModeState.PrvNotSupported:
+      return 'not-supported';
+    case hbb.BackNotification.PrivacyModeState.PrvOnFailedDenied:
+      return 'denied';
+    case hbb.BackNotification.PrivacyModeState.PrvOnFailedPlugin:
+      return 'plugin-missing';
+    case hbb.BackNotification.PrivacyModeState.PrvOnFailed:
+      return 'on-failed';
+    case hbb.BackNotification.PrivacyModeState.PrvOffFailed:
+      return 'off-failed';
+    default:
+      return 'unknown';
+  }
+}
+
+function mapBlockInputState(
+  state?: hbb.BackNotification.BlockInputState | null,
+): BlockInputStatus {
+  switch (state) {
+    case hbb.BackNotification.BlockInputState.BlkOnSucceeded:
+      return 'on';
+    case hbb.BackNotification.BlockInputState.BlkOffSucceeded:
+      return 'off';
+    case hbb.BackNotification.BlockInputState.BlkOnFailed:
+      return 'on-failed';
+    case hbb.BackNotification.BlockInputState.BlkOffFailed:
+      return 'off-failed';
+    default:
+      return 'unknown';
+  }
+}
 
 // Console token不进入Worker；派生设备凭据只在Worker本地加密保存。
 const post = (data: SessionEvent) =>
@@ -585,6 +647,30 @@ const session = new RemoteSession(
         }
       } else if (message.misc?.supportedEncoding) {
         post({ type: 'encoding', encoding: message.misc.supportedEncoding });
+      } else if (message.misc?.backNotification) {
+        const note = message.misc.backNotification;
+        const details = sanitizeNotificationText(note.details);
+        const implKey = sanitizeNotificationText(note.implKey);
+        if (
+          note.union === 'privacyModeState' ||
+          (!note.union && note.privacyModeState != null)
+        ) {
+          post({
+            type: 'privacy-mode-state',
+            status: mapPrivacyModeState(note.privacyModeState),
+            ...(implKey ? { implKey } : {}),
+            ...(details ? { details } : {}),
+          });
+        } else if (
+          note.union === 'blockInputState' ||
+          (!note.union && note.blockInputState != null)
+        ) {
+          post({
+            type: 'block-input-state',
+            status: mapBlockInputState(note.blockInputState),
+            ...(details ? { details } : {}),
+          });
+        }
       } else if (
         message.voiceCallRequest &&
         !message.voiceCallRequest.isConnect
@@ -1324,7 +1410,7 @@ globalThis.onmessage = (event: MessageEvent<Command>) => {
     });
     updateDisplayOptions();
   } else if (
-    command.type === 'input' &&
+    (command.type === 'input' || command.type === 'raw-input') &&
     !readOnly &&
     !awaitingDisplay &&
     inputReady &&
@@ -1345,6 +1431,50 @@ globalThis.onmessage = (event: MessageEvent<Command>) => {
     if (session.setReadOnly(command.enabled)) {
       readOnly = command.enabled;
       if (readOnly) finishResolution('cancelled');
+    }
+  } else if (command.type === 'privacy-mode') {
+    if (
+      typeof command.enabled !== 'boolean' ||
+      (command.implKey !== undefined && typeof command.implKey !== 'string')
+    )
+      return;
+    const implKey = sanitizeNotificationText(command.implKey);
+    const sent = session.setPrivacyMode(command.enabled, implKey);
+    post({
+      type: 'privacy-mode-state',
+      status: sent ? 'requested' : 'rejected',
+      requested: command.enabled,
+      ...(implKey ? { implKey } : {}),
+    });
+  } else if (command.type === 'block-input') {
+    if (typeof command.enabled !== 'boolean') return;
+    const sent = session.setBlockInput(command.enabled);
+    post({
+      type: 'block-input-state',
+      status: sent ? 'requested' : 'rejected',
+      requested: command.enabled,
+    });
+  } else if (command.type === 'lock-after-session-end') {
+    if (typeof command.enabled === 'boolean')
+      session.setLockAfterSessionEnd(command.enabled);
+  } else if (command.type === 'restart-remote') {
+    if (!readOnly && desktopConnected) session.restartRemoteDevice();
+  } else if (command.type === 'clipboard-push') {
+    if (
+      readOnly ||
+      !clipboardEnabled ||
+      !clipboardAllowed ||
+      !desktopConnected ||
+      typeof command.text !== 'string' ||
+      !command.text
+    )
+      return;
+    paste.cancel();
+    try {
+      const encoded = encodeText(command.text);
+      if (!session.sendClipboard(encoded)) throw new Error();
+    } catch {
+      post({ type: 'warning', code: 'clipboard' });
     }
   } else if (command.type === 'view-options')
     session.setViewOptions(command.options);

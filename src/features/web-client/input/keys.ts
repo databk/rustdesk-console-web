@@ -26,6 +26,11 @@ const control: Record<string, hbb.ControlKey> = {
   ArrowRight: hbb.ControlKey.RightArrow,
   CapsLock: hbb.ControlKey.CapsLock,
   Space: hbb.ControlKey.Space,
+  PrintScreen: hbb.ControlKey.Snapshot,
+  Pause: hbb.ControlKey.Pause,
+  ScrollLock: hbb.ControlKey.Scroll,
+  NumLock: hbb.ControlKey.NumLock,
+  ContextMenu: hbb.ControlKey.Apps,
   ...Object.fromEntries(
     Array.from({ length: 12 }, (_, i) => [
       `F${i + 1}`,
