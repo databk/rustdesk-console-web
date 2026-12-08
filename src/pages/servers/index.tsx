@@ -1092,10 +1092,7 @@ const Servers: React.FC = () => {
     <PageContainer
       title={t('服务器管理', 'Server management')}
       extra={[
-        <Button
-          key="export"
-          onClick={() => setExportOpen(true)}
-        >
+        <Button key="export" onClick={() => setExportOpen(true)}>
           {t('导出配置', 'Export Config')}
         </Button>,
         <Button

@@ -2,7 +2,10 @@ import { useIntl } from '@umijs/max';
 import { Input, Modal, Space, Typography, Alert } from 'antd';
 import { QRCodeSVG } from 'qrcode.react';
 import React, { useEffect, useMemo, useState } from 'react';
-import { encodeServerConfig, type ServerConfigValues } from '@/utils/serverConfig';
+import {
+  encodeServerConfig,
+  type ServerConfigValues,
+} from '@/utils/serverConfig';
 
 const { Text, Paragraph } = Typography;
 
@@ -71,7 +74,10 @@ const ExportConfigModal: React.FC<ExportConfigModalProps> = ({
         <div>
           <Text strong>{t('ID 服务器', 'ID Server')}</Text>
           <Input
-            placeholder={t('例如：myrustdesk.example.com', 'e.g. myrustdesk.example.com')}
+            placeholder={t(
+              '例如：myrustdesk.example.com',
+              'e.g. myrustdesk.example.com',
+            )}
             value={config.host}
             onChange={(e) => setConfig({ ...config, host: e.target.value })}
           />
@@ -80,7 +86,10 @@ const ExportConfigModal: React.FC<ExportConfigModalProps> = ({
         <div>
           <Text strong>{t('中继服务器', 'Relay Server')}</Text>
           <Input
-            placeholder={t('例如：myrustdesk.example.com', 'e.g. myrustdesk.example.com')}
+            placeholder={t(
+              '例如：myrustdesk.example.com',
+              'e.g. myrustdesk.example.com',
+            )}
             value={config.relay}
             onChange={(e) => setConfig({ ...config, relay: e.target.value })}
           />
@@ -89,7 +98,10 @@ const ExportConfigModal: React.FC<ExportConfigModalProps> = ({
         <div>
           <Text strong>{t('API 服务器', 'API Server')}</Text>
           <Input
-            placeholder={t('例如：https://myrustdesk.example.com', 'e.g. https://myrustdesk.example.com')}
+            placeholder={t(
+              '例如：https://myrustdesk.example.com',
+              'e.g. https://myrustdesk.example.com',
+            )}
             value={config.api}
             onChange={(e) => setConfig({ ...config, api: e.target.value })}
           />

@@ -13,6 +13,9 @@ export function encodeServerConfig(config: ServerConfigValues): string {
     key: config.key.trim(),
   });
   const base64 = btoa(json);
-  const base64url = base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const base64url = base64
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
   return base64url.split('').reverse().join('');
 }
