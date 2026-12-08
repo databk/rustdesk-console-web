@@ -1,0 +1,617 @@
+/* ============================================================================
+ * Windows 11 File Explorer Dual-Pane Styles (Fluent Command Bar, Unified
+ * Breadcrumb/Editable Address Bar, 3-Column Details List, Status Footer)
+ * Scoped under `.filePicker` so button and AntD control rules outrank
+ * `.toolDialog button` (0,1,1) and `.workbench :global(.ant-btn/.ant-input)` (0,2,0).
+ * ============================================================================ */
+
+.filePicker {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--wc-chrome-text);
+  font-size: 13px;
+  container-type: inline-size;
+  container-name: file-picker;
+
+  .filePanes {
+    display: grid;
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr);
+    gap: 8px;
+    min-height: 0;
+  }
+
+  .filePane {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--wc-surface);
+    border: 1px solid var(--wc-chrome-border);
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.045);
+    container-type: inline-size;
+    container-name: file-pane;
+    transition: border-color 160ms var(--wc-ease),
+      background-color 160ms var(--wc-ease), box-shadow 160ms var(--wc-ease);
+
+    &[data-drop-active="true"] {
+      border-color: var(--wc-accent);
+      border-style: dashed;
+      background: var(--wc-accent-bg);
+      box-shadow: 0 0 0 3px var(--wc-accent-bg);
+    }
+  }
+
+  .dropOverlay {
+    position: absolute;
+    inset: 0;
+    z-index: 6;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: var(--wc-accent);
+    font-weight: 600;
+    font-size: 14px;
+    background: var(--wc-chrome-elevated);
+    pointer-events: none;
+  }
+
+  /* Windows 11 Explorer Command Bar */
+  .filePaneHeading {
+    box-sizing: border-box;
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 7px;
+    height: 42px;
+    padding: 0 10px;
+    background: var(--wc-surface-subtle);
+    border-bottom: 1px solid var(--wc-chrome-divider);
+
+    strong {
+      min-width: 0;
+      overflow: hidden;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      color: var(--wc-chrome-text);
+    }
+
+    :global(.ant-btn) {
+      box-sizing: border-box;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      height: 28px;
+      min-height: 28px;
+      padding: 0 10px;
+      font-size: 12px;
+      border-radius: 6px;
+    }
+  }
+
+  .explorerRootBadge {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--wc-chrome-muted);
+    font-size: 11.5px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .filePaneTools {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+  }
+
+  .explorerCmdBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 28px;
+    min-height: 28px;
+    padding: 0 10px;
+    font-size: 12px;
+    font-weight: 500;
+    border-radius: 6px;
+  }
+
+  .fileChooseButton,
+  .fileChooseLabel,
+  .explorerCmdLabel {
+    min-width: 0;
+  }
+
+  /* Windows 11 Explorer Navigation + Unified Address Bar + Search Box */
+  .fileNavigation {
+    box-sizing: border-box;
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 5px;
+    min-height: 44px;
+    padding: 6px 8px;
+    background: var(--wc-surface);
+    border-bottom: 1px solid var(--wc-chrome-divider);
+
+    :global(.ant-btn.ant-btn-text) {
+      box-sizing: border-box;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      width: 28px;
+      height: 28px;
+      min-height: 28px;
+      padding: 0;
+      color: var(--wc-chrome-muted);
+      background: transparent;
+      border: 0;
+      border-radius: 6px;
+
+      &:hover:not(:disabled) {
+        color: var(--wc-chrome-text);
+        background: var(--wc-chrome-hover);
+        border: 0;
+      }
+    }
+  }
+
+  .explorerNavBtn {
+    font-size: 13px;
+  }
+
+  @import "./file-explorer-address.less";
+
+  /* Windows 11 Explorer 3-Column Details List */
+  .fileColumns,
+  .fileRow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 92px 76px;
+    align-items: center;
+    justify-content: normal;
+    gap: 8px;
+  }
+
+  .fileColumns {
+    flex-shrink: 0;
+    height: 28px;
+    padding: 0 14px;
+    color: var(--wc-chrome-muted);
+    font-size: 11.5px;
+    font-weight: 500;
+    background: var(--wc-surface);
+    border-bottom: 1px solid var(--wc-chrome-divider);
+
+    > span {
+      position: relative;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    > span:not(:first-child) {
+      padding-left: 8px;
+      border-left: 1px solid var(--wc-chrome-divider);
+    }
+
+    > :last-child {
+      text-align: right;
+    }
+  }
+
+  .fileTypeCol {
+    min-width: 0;
+  }
+
+  .fileList {
+    flex: 1;
+    min-height: 0;
+    padding: 4px 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    background: var(--wc-surface);
+    scrollbar-width: thin;
+    scrollbar-color: var(--wc-scrollbar-thumb) transparent;
+
+    &::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    &::-webkit-scrollbar-thumb {
+      background: var(--wc-scrollbar-thumb);
+      border-radius: 999px;
+    }
+
+    ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+  }
+
+  .fileRow {
+    box-sizing: border-box;
+    width: calc(100% - 12px);
+    min-height: 32px;
+    margin: 1px 6px;
+    padding: 0 8px;
+    color: var(--wc-chrome-text);
+    font-size: 12.5px;
+    font-weight: 400;
+    text-align: left;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background-color 110ms var(--wc-ease),
+      border-color 110ms var(--wc-ease);
+
+    &:hover:not(:disabled) {
+      background: var(--wc-chrome-hover);
+      border-color: transparent;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--wc-accent);
+      outline-offset: -2px;
+    }
+
+    &[aria-pressed="true"] {
+      background: var(--wc-accent-bg);
+      border-color: var(--wc-accent-border);
+      box-shadow: inset 3px 0 0 var(--wc-accent);
+    }
+
+    &:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+  }
+
+  .fileName {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+
+    > svg {
+      flex-shrink: 0;
+    }
+
+    > span:last-child {
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+  }
+
+  .fileType {
+    min-width: 0;
+    padding-left: 8px;
+    overflow: hidden;
+    color: var(--wc-chrome-muted);
+    font-size: 11.5px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .fileSize {
+    color: var(--wc-chrome-muted);
+    font-size: 11.5px;
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .explorerPaneFooter {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 8px;
+    height: 26px;
+    padding: 0 12px;
+    color: var(--wc-chrome-muted);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    background: var(--wc-surface-subtle);
+    border-top: 1px solid var(--wc-chrome-divider);
+  }
+
+  .explorerFooterDivider {
+    width: 1px;
+    height: 11px;
+    background: var(--wc-chrome-divider);
+  }
+
+  .emptyFiles {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 100%;
+    padding: 20px;
+    color: var(--wc-chrome-muted);
+    font-size: 13px;
+    text-align: center;
+
+    button {
+      min-height: 32px;
+      padding: 6px 14px;
+      color: var(--wc-accent);
+      font-size: 13px;
+      font-weight: 500;
+      background: var(--wc-accent-bg);
+      border: 1px solid var(--wc-accent-border);
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background-color 140ms var(--wc-ease),
+        transform 110ms var(--wc-ease);
+
+      &:hover:not(:disabled) {
+        background: var(--wc-chrome-active);
+        border-color: var(--wc-accent);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--wc-accent);
+        outline-offset: -2px;
+      }
+
+      &:active:not(:disabled) {
+        transform: scale(0.97);
+      }
+
+      &:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+    }
+  }
+
+  .fileDirections {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+
+    :global(.ant-btn) {
+      width: 34px;
+      height: 34px;
+      min-height: 34px;
+      padding: 0;
+      border-radius: 50%;
+      box-shadow: var(--wc-card-shadow);
+      transition: transform 120ms var(--wc-ease),
+        box-shadow 150ms var(--wc-ease), border-color 150ms var(--wc-ease);
+
+      &:hover:not(:disabled) {
+        transform: scale(1.08);
+        border-color: var(--wc-accent);
+        color: var(--wc-accent);
+      }
+    }
+  }
+
+  .fileStatusBar {
+    display: flex;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    color: var(--wc-chrome-text);
+    font-size: 12px;
+    background: var(--wc-chrome-hover);
+    border: 1px solid var(--wc-chrome-border);
+    border-radius: 9px;
+
+    progress {
+      flex: 1;
+      min-width: 90px;
+      max-width: 180px;
+      height: 6px;
+      accent-color: var(--wc-accent);
+    }
+
+    small {
+      color: var(--wc-chrome-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    :global(.ant-btn) {
+      height: 28px;
+      min-height: 28px;
+      padding: 0 10px;
+      font-size: 12px;
+      border-radius: 6px;
+    }
+  }
+
+  .fileProgressName {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-weight: 500;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .fileError {
+    flex-shrink: 0;
+    margin: 0;
+    padding: 6px 10px;
+    color: var(--wc-danger);
+    font-size: 12px;
+    background: var(--wc-danger-bg);
+    border: 1px solid var(--wc-danger-border);
+    border-radius: 8px;
+  }
+
+  .fileAuthentication {
+    display: flex;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    max-height: ~"min(100%, max(55%, 160px))";
+    padding: 10px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--wc-chrome-hover);
+    border: 1px solid var(--wc-chrome-border);
+    border-radius: 10px;
+  }
+
+  .fileAuth {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+
+    :global(.ant-input-affix-wrapper) {
+      box-sizing: border-box;
+      display: inline-flex;
+      align-items: center;
+      height: 36px;
+      padding: 0 11px;
+    }
+
+    :global(.ant-input-affix-wrapper .ant-input) {
+      height: 100%;
+      padding: 0;
+      border-radius: 0;
+    }
+  }
+
+  .fileAuthActions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .fileConflict {
+    display: flex;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    background: var(--wc-warning-bg);
+    border: 1px solid var(--wc-warning-border);
+    border-radius: 9px;
+    font-size: 12px;
+
+    :global(.ant-btn) {
+      height: 28px;
+      min-height: 28px;
+      padding: 0 10px;
+      font-size: 12px;
+      border-radius: 6px;
+    }
+  }
+}
+
+.stackFilePanes() {
+  .filePanes {
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+  }
+  .filePane {
+    flex: 1 0 200px;
+    min-height: 200px;
+  }
+  .fileDirections {
+    flex-shrink: 0;
+    flex-direction: row;
+
+    :global(.anticon) {
+      transform: rotate(90deg);
+    }
+  }
+}
+
+/* Less 4.1 does not bubble `.filePicker` into `@container`, so wrap inside each block */
+@container file-pane (max-width: 520px) {
+  .filePicker {
+    .filePaneHeading .fileChooseButton:global(.ant-btn),
+    .filePaneHeading .explorerCmdBtn:global(.ant-btn) {
+      width: 28px;
+      padding: 0;
+    }
+    .fileChooseLabel,
+    .explorerCmdLabel {
+      display: none;
+    }
+  }
+}
+
+@container file-pane (max-width: 410px) {
+  .filePicker {
+    .fileColumns,
+    .fileRow {
+      grid-template-columns: minmax(0, 1fr) 76px;
+    }
+    .fileTypeCol,
+    .fileType {
+      display: none;
+    }
+  }
+}
+
+@container file-pane (max-width: 380px) {
+  .filePicker {
+    .fileNavigation {
+      flex-wrap: wrap;
+    }
+    .fileNavigation .fileFilterInput,
+    .fileNavigation .fileFilterInput:focus-within {
+      flex: 1 1 100%;
+    }
+  }
+}
+
+@container file-picker (max-width: 599px) {
+  .filePicker {
+    .stackFilePanes();
+  }
+}
+
+@media (max-width: 599px) {
+  .filePicker {
+    .stackFilePanes();
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .filePicker * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
