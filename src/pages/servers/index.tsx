@@ -37,6 +37,7 @@ import {
   saveServerConfig,
 } from '@/services/rustdesk-console/server';
 import NetworkSettings from './network';
+import ExportConfigModal from './ExportConfigModal';
 import { useUnsavedChanges } from './useUnsavedChanges';
 
 interface Instance {
@@ -96,6 +97,7 @@ const Servers: React.FC = () => {
   const [bans, setBans] = useState<ServerBans>();
   const [bansOwner, setBansOwner] = useState<{ id: string; name: string }>();
   const [bansDirty, setBansDirty] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const [configForm] = Form.useForm<{ values: Record<string, string> }>();
   const [bansForm] = Form.useForm<{ deviceIds: string; ips: string }>();
   const nodesRef = useRef(nodes);
@@ -109,6 +111,9 @@ const Servers: React.FC = () => {
   nodesRef.current = nodes;
   targetRef.current = target;
   const primary = primaryOf(nodes);
+  const hbbsPublicKey = primary?.services.find(
+    (item) => item.service === 'hbbs',
+  )?.runtime?.public_key;
   const bansTargetChanged = !!bansOwner && bansOwner.id !== primary?.id;
   const instances = instancesOf(nodes);
   const selected = nodes.find((item) => item.id === target?.nodeId);
@@ -1087,6 +1092,9 @@ const Servers: React.FC = () => {
     <PageContainer
       title={t('服务器管理', 'Server management')}
       extra={[
+        <Button key="export" onClick={() => setExportOpen(true)}>
+          {t('导出配置', 'Export Config')}
+        </Button>,
         <Button
           key="refresh"
           disabled={busy}
@@ -1178,6 +1186,11 @@ const Servers: React.FC = () => {
           ]}
         />
       </Spin>
+      <ExportConfigModal
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        defaultKey={hbbsPublicKey || ''}
+      />
     </PageContainer>
   );
 };
