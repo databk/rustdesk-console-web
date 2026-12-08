@@ -1,0 +1,56 @@
+import type { SessionState } from '@/features/web-client/core/session';
+import type { WebRtcRouteInfo } from '@/features/web-client/worker/webrtc-bridge';
+
+export { formatBytes, formatDuration } from './components/explorer-format';
+export { detectOsKind, type OsKind } from './components/OsBadge';
+export type { IslandDockEdge } from './use-island-dock';
+export type { RecentDeviceEntry } from './use-recent-devices';
+
+export type TextFn = (
+  key: string,
+  fallback: string,
+  values?: Record<string, string | number>,
+) => string;
+
+export type ToolName =
+  | 'session'
+  | 'display'
+  | 'input'
+  | 'clipboard'
+  | 'audio'
+  | 'notices';
+
+export interface SessionTab {
+  key: string;
+  targetId: string;
+  deviceName?: string;
+  os?: string;
+  createdAt: number;
+  forceRelay?: boolean;
+  mode?: 'desktop' | 'camera';
+  /** Primary tab slot reuses the pre-warmed worker created on page mount. */
+  isPrimary?: boolean;
+  /** Incrementing nonce to force reconnect in place when retrying. */
+  attempt?: number;
+}
+
+export interface SessionTabSummary {
+  state: SessionState;
+  connected: boolean;
+  displayReady: boolean;
+  deviceName?: string;
+  platform?: string;
+  transport?: 'webrtc' | 'relay';
+  webrtcRoute?: WebRtcRouteInfo;
+  rttMs?: number;
+  fps?: number;
+  unread: number;
+  recording: boolean;
+  recordSeconds: number;
+  callActive: boolean;
+  readOnly: boolean;
+  privacyMode: boolean;
+  hasError: boolean;
+}
+
+export const MAX_CONCURRENT_TABS = 8;

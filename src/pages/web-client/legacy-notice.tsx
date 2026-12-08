@@ -1,6 +1,6 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
 import { SafetyCertificateOutlined } from '@ant-design/icons';
-import styles from './index.less';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import styles from './styles/workspace.less';
 
 type Text = (key: string, fallback: string) => string;
 export function LegacyEncryptionNotice({
@@ -65,12 +65,14 @@ export function LegacyEncryptionNotice({
         }}
       >
         <SafetyCertificateOutlined />
-        {text(
-          context === 'files' ? 'legacyFileBadge' : 'legacyBadge',
-          context === 'files'
-            ? 'File connection: legacy encryption'
-            : 'Legacy encryption',
-        )}
+        <span>
+          {text(
+            context === 'files' ? 'legacyFileBadge' : 'legacyBadge',
+            context === 'files'
+              ? 'File connection: legacy encryption'
+              : 'Legacy encryption',
+          )}
+        </span>
       </button>
       <div id={id} hidden={!open} className={styles.legacyPopover} role="note">
         <strong>{text('legacyTitle', 'Legacy encryption')}</strong>

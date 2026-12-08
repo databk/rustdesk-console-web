@@ -1,0 +1,610 @@
+/* ============================================================================
+ * Remote Workspace Styles — Shell, Multi-Tab Strip, Overlays & Partials
+ * Dual Light + Dark theme aware via tokens.less
+ * ============================================================================ */
+
+@keyframes wcFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes wcBarTopIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes wcBarLeftIn {
+  from {
+    opacity: 0;
+    transform: translateX(-6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes wcBarRightIn {
+  from {
+    opacity: 0;
+    transform: translateX(6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes wcPopoverTopIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -8px) scale(0.965);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+@keyframes wcPopoverLeftIn {
+  from {
+    opacity: 0;
+    transform: translate(-8px, -50%) scale(0.965);
+  }
+  to {
+    opacity: 1;
+    transform: translate(0, -50%) scale(1);
+  }
+}
+
+@keyframes wcPopoverRightIn {
+  from {
+    opacity: 0;
+    transform: translate(8px, -50%) scale(0.965);
+  }
+  to {
+    opacity: 1;
+    transform: translate(0, -50%) scale(1);
+  }
+}
+
+@keyframes wcPaneSwap {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes wcPulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.82);
+  }
+}
+
+.workbench {
+  position: relative;
+  min-width: 0;
+  color: var(--wc-text);
+  font-size: 14px;
+  line-height: 1.5;
+
+  [hidden] {
+    display: none !important;
+  }
+
+  :where(button, input, select, textarea) {
+    font: inherit;
+  }
+
+  button {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :where(button, select, canvas):focus-visible {
+    outline: 2px solid var(--wc-accent);
+    outline-offset: 2px;
+  }
+
+  &[data-active-session="true"],
+  &:fullscreen[data-active-session="true"] {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    margin: 0;
+    overflow: hidden;
+    background: var(--wc-canvas-bg);
+  }
+
+  &:fullscreen:not([data-active-session="true"]) {
+    max-width: none;
+    padding: 20px;
+    overflow: auto;
+    background: var(--wc-bg-layout);
+  }
+}
+
+.loading {
+  padding: 80px;
+  text-align: center;
+}
+
+.exitFullscreen {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 40;
+}
+
+/* Multi-Tab Workspace Strip (shown when >= 2 sessions are open) */
+.tabStrip {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 10px;
+  color: var(--wc-chrome-text);
+  background: var(--wc-chrome-bg);
+  border-bottom: 1px solid var(--wc-chrome-border);
+  backdrop-filter: blur(14px) saturate(150%);
+  z-index: 50;
+}
+
+.tabStripScroll {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.tabItem {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  max-width: 220px;
+  padding: 0 6px 0 10px;
+  color: var(--wc-chrome-muted);
+  font-size: 12px;
+  font-weight: 500;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  transition: background-color 140ms var(--wc-ease),
+    border-color 140ms var(--wc-ease), color 140ms var(--wc-ease);
+
+  &:hover {
+    color: var(--wc-chrome-text);
+    background: var(--wc-chrome-hover);
+  }
+
+  &[data-active="true"] {
+    color: var(--wc-chrome-text);
+    background: var(--wc-chrome-solid);
+    border-color: var(--wc-chrome-border);
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+  }
+}
+
+.tabSelectBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+
+  > span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
+
+.tabDot {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #94a3b8;
+
+  &[data-state="connected"] {
+    background: var(--wc-success);
+  }
+
+  &[data-state="connecting"] {
+    background: var(--wc-warning);
+    animation: wcPulse 1.4s infinite;
+  }
+
+  &[data-state="failed"] {
+    background: var(--wc-danger);
+  }
+}
+
+.tabRecDot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--wc-danger);
+  animation: wcPulse 1.1s infinite;
+}
+
+.tabUnread {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  color: var(--wc-danger-fg, #fff);
+  font-size: 10px;
+  font-weight: 600;
+  background: var(--wc-danger);
+  border-radius: var(--wc-radius-pill);
+}
+
+.tabCloseBtn {
+  display: inline-grid;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  color: var(--wc-chrome-muted);
+  font-size: 10px;
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  cursor: pointer;
+  place-items: center;
+
+  &:hover {
+    color: var(--wc-danger);
+    background: var(--wc-danger-bg);
+  }
+}
+
+.tabNewBtn {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  color: var(--wc-chrome-text);
+  font-size: 12px;
+  font-weight: 500;
+  background: var(--wc-chrome-hover);
+  border: 1px solid var(--wc-chrome-border);
+  border-radius: 8px;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    color: var(--wc-accent);
+    border-color: var(--wc-accent-border);
+    background: var(--wc-accent-bg);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+.sessionStack {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.workspace {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.screen {
+  position: relative;
+  display: flex;
+  grid-row: 1;
+  grid-column: 1;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--wc-canvas-bg);
+  isolation: isolate;
+
+  canvas {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  &[data-view-style="original"] {
+    display: block;
+    overflow: auto;
+
+    canvas {
+      display: block;
+      margin: auto;
+    }
+  }
+}
+
+.pointer {
+  position: absolute;
+  display: none;
+  width: 8px;
+  height: 8px;
+  background: #fa541c;
+  border: 1px solid #fff;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+@import "./workspace-stage.less";
+@import "./workspace-island.less";
+@import "./workspace-panels.less";
+@import "./workspace-controls.less";
+
+/* Notices Popover & Unified Toast Stack */
+.noticesPanel {
+  position: absolute;
+  top: 56px;
+  right: 16px;
+  z-index: 42;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 380px;
+  max-width: calc(100% - 32px);
+  max-height: calc(100% - 96px);
+  padding: 14px;
+  overflow: auto;
+  background: var(--wc-chrome-elevated);
+  border: 1px solid var(--wc-chrome-border);
+  border-radius: 16px;
+  box-shadow: var(--wc-chrome-shadow);
+  backdrop-filter: blur(26px) saturate(185%);
+  animation: wcPaneSwap 180ms var(--wc-spring);
+}
+
+.toastStack {
+  position: absolute;
+  top: 56px;
+  right: 16px;
+  z-index: 44;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: ~"min(368px, calc(100% - 32px))";
+  pointer-events: none;
+
+  > * {
+    pointer-events: auto;
+  }
+}
+
+.toastCard {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  color: var(--wc-chrome-text);
+  font-size: 13px;
+  background: var(--wc-chrome-elevated);
+  border: 1px solid var(--wc-chrome-border);
+  border-radius: 13px;
+  box-shadow: var(--wc-chrome-shadow);
+  backdrop-filter: blur(22px) saturate(180%);
+  animation: wcPaneSwap 180ms var(--wc-spring);
+
+  img {
+    width: 58px;
+    height: 38px;
+    object-fit: cover;
+    border-radius: 7px;
+    border: 1px solid var(--wc-chrome-border);
+  }
+}
+
+.toastMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+
+  strong {
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+
+  span {
+    color: var(--wc-chrome-muted);
+    font-size: 11px;
+  }
+}
+
+.toastActions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+
+  button {
+    height: 27px;
+    padding: 0 9px;
+    color: var(--wc-accent);
+    font-size: 12px;
+    font-weight: 550;
+    background: var(--wc-accent-bg);
+    border: 1px solid var(--wc-accent-border);
+    border-radius: 7px;
+    cursor: pointer;
+    transition: transform 110ms var(--wc-ease), filter 120ms;
+
+    &:hover {
+      filter: brightness(0.95);
+    }
+
+    &:active {
+      transform: scale(0.95);
+    }
+  }
+}
+
+/* Legacy encryption pill */
+.legacyNotice {
+  position: relative;
+  display: inline-flex;
+}
+
+.legacyTrigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  color: var(--wc-warning-text);
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--wc-warning-bg);
+  border: 1px solid var(--wc-warning-border);
+  border-radius: var(--wc-radius-pill);
+  cursor: pointer;
+  transition: transform 110ms var(--wc-ease), filter 130ms;
+
+  &:active {
+    transform: scale(0.95);
+  }
+}
+
+.legacyPopover {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  z-index: 48;
+  width: 348px;
+  max-width: calc(100vw - 24px);
+  padding: 15px;
+  color: var(--wc-chrome-text);
+  font-size: 13px;
+  line-height: 1.6;
+  background: var(--wc-chrome-elevated);
+  border: 1px solid var(--wc-warning-border);
+  border-radius: 14px;
+  box-shadow: var(--wc-chrome-shadow);
+  backdrop-filter: blur(24px) saturate(185%);
+  animation: wcPaneSwap 170ms var(--wc-spring);
+
+  p {
+    margin: 8px 0 0;
+  }
+}
+
+.legacyVersion,
+.legacyCompatibility {
+  margin-top: 6px;
+  color: var(--wc-chrome-muted);
+  font-size: 12px;
+}
+
+/* Fullscreen shortcut guide modal */
+.shortcutGuideRoot {
+  position: absolute;
+  inset: 0;
+  z-index: 1000;
+  pointer-events: none;
+
+  :global(.ant-modal-mask),
+  :global(.ant-modal-wrap) {
+    position: absolute;
+    pointer-events: auto;
+  }
+}
+
+.shortcutGuideBody {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.shortcutGuideHint {
+  margin: 10px 0 0;
+  color: var(--wc-muted);
+  font-size: 12px;
+}
+
+@media (max-width: 680px) {
+  .controlIsland[data-dock-edge="left"],
+  .controlIsland[data-dock-edge="right"] {
+    padding: 4px;
+  }
+
+  .toolbarPopover {
+    width: calc(100vw - 24px);
+  }
+
+  .macroGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workbench *,
+  .workbench *::before,
+  .workbench *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -154,6 +154,7 @@ test('旧图片异步完成不会污染新会话，也不会清除新会话忙�
 test('大小或权限不符合要求、图片失败、发送失败均不会粘贴旧内容', async () => {
   const { transport, paste } = setup();
   await paste.send({ text: 'blocked' }, () => false, false);
+  expect(transport.status).toHaveBeenLastCalledWith('cancelled');
   await paste.send(
     { text: '大'.repeat(MAX_TEXT_BYTES / 2) },
     () => true,

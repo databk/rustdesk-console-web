@@ -86,6 +86,7 @@ const mockRemoteInputRelease = jest.fn<() => void>();
 let mockDelayModalClose = false;
 let mockFinishModalClose: (() => void) | undefined;
 let mockTranslations: Record<string, string> = {};
+let mockNavTheme: 'light' | 'realDark' = 'light';
 jest.mock('@umijs/max', () => ({
   useIntl: () => ({
     formatMessage: ({
@@ -102,6 +103,7 @@ jest.mock('@umijs/max', () => ({
       ? {
           initialState: {
             currentUser: mockCurrentUser(),
+            settings: { navTheme: mockNavTheme },
             permissions: { permissions: mockPermissions, scopes: {} },
           },
         }
@@ -122,8 +124,13 @@ jest.mock('antd', () => {
   const Field = ({
     onPressEnter,
     allowClear: _allowClear,
+    prefix: _prefix,
     ...props
-  }: InputProps & { onPressEnter?: () => void; allowClear?: unknown }) =>
+  }: InputProps & {
+    onPressEnter?: () => void;
+    allowClear?: unknown;
+    prefix?: ReactNode;
+  }) =>
     React.createElement('input', {
       ...props,
       onKeyDown: (e: KeyboardEvent) => {
@@ -197,11 +204,13 @@ jest.mock('antd', () => {
       checked,
       onChange,
       size: _size,
+      loading: _loading,
       ...props
     }: {
       checked: boolean;
       onChange: (checked: boolean) => void;
       size?: string;
+      loading?: boolean;
     }) =>
       React.createElement('button', {
         ...props,
@@ -374,6 +383,7 @@ test('服务端拒绝目标时显示授权错误，不打开原生连接', async
 });
 beforeEach(() => {
   window.localStorage.clear();
+  mockNavTheme = 'light';
   mockSearch = '?id=123456789';
   mockConfiguration = profile;
   mockAccount = 'fixture-account';
@@ -1164,9 +1174,7 @@ test('无需打开面板即可从远程画面粘贴文字；不会截获文本�
 test('自定义画质拖动只更新草稿，提交一次；光标缩放不发送输入或协议选项', async () => {
   await readyDesktop();
   openTool('Display');
-  fireEvent.change(screen.getByLabelText('Image quality'), {
-    target: { value: 'custom' },
-  });
+  fireEvent.click(screen.getByRole('button', { name: 'Custom' }));
   const slider = screen.getByRole('slider', { name: 'Bitrate ratio' });
   const count = worker.postMessage.mock.calls.filter(
     ([m]) => m.type === 'view-options',
@@ -1193,9 +1201,7 @@ test('自定义画质拖动只更新草稿，提交一次；光标缩放不发�
   const sent = worker.postMessage.mock.calls.length;
   fireEvent.click(screen.getByRole('switch', { name: 'Zoom cursor' }));
   expect(worker.postMessage.mock.calls).toHaveLength(sent);
-  fireEvent.change(screen.getByLabelText('Image quality'), {
-    target: { value: 'balanced' },
-  });
+  fireEvent.click(screen.getByRole('button', { name: 'Balanced' }));
   expect(screen.queryByRole('slider', { name: 'Bitrate ratio' })).toBeNull();
 });
 
@@ -2803,19 +2809,20 @@ test('全屏中的会话断开后仍可通过按钮退出全屏', async () => {
   }
 });
 
-test('菜单切换与固定不重建canvas，不包含侧栏或剪贴板入口', async () => {
+test('菜单切换与固定不重建canvas，提供剪贴板工作台且不含旧侧栏', async () => {
   const desktop = await readyDesktop();
   const count = worker.postMessage.mock.calls.length;
   openTool('Display');
   fireEvent.click(screen.getByRole('button', { name: 'Pin menu' }));
   expect(screen.getByRole('button', { name: 'Unpin menu' })).toBeTruthy();
+  openTool('Clipboard');
+  expect(screen.getByRole('button', { name: 'Clipboard' })).toBeTruthy();
   openTool('Audio');
   expect(
     screen.getByLabelText(
       'Remote desktop. Focus to send keyboard and mouse input.',
     ),
   ).toBe(desktop);
-  expect(screen.queryByRole('button', { name: 'Clipboard' })).toBeNull();
   expect(document.querySelector('[data-sidebar-mode]')).toBeNull();
   expect(
     worker.postMessage.mock.calls
@@ -3151,9 +3158,7 @@ test.each([
 test('显示菜单实际发送选项；缩放不重建画布，只读禁用输入与粘贴', async () => {
   const desktop = await readyDesktop();
   openTool('Display');
-  fireEvent.change(screen.getByLabelText('Image quality'), {
-    target: { value: 'best' },
-  });
+  fireEvent.click(screen.getByRole('button', { name: 'Best quality' }));
   const fps = screen.getByRole('slider', { name: 'Frame rate limit' });
   const beforeFps = worker.postMessage.mock.calls.length;
   fireEvent.change(fps, {
@@ -3182,7 +3187,7 @@ test('显示菜单实际发送选项；缩放不重建画布，只读禁用输�
   fireEvent.click(screen.getByRole('button', { name: 'Original size' }));
   expect(desktop.style.width).toBe('800px');
   expect(desktop.style.maxWidth).toBe('none');
-  fireEvent.change(screen.getByLabelText('Zoom'), { target: { value: '1.5' } });
+  fireEvent.click(screen.getByRole('button', { name: '150%' }));
   expect(desktop.style.width).toBe('1200px');
   fireEvent.click(screen.getByRole('button', { name: 'Fit window' }));
   expect(desktop.style.maxWidth).toBe('100%');
@@ -3554,7 +3559,7 @@ test('关闭剪贴板同步废弃读取中的PNG、远端重试和旧内容，�
       .filter(([m]) => m.type === 'clipboard-context')
       .at(-1)?.[0].clipboardGeneration,
   );
-  openTool('Session');
+  openTool('Clipboard');
   fireEvent.click(screen.getByRole('switch', { name: 'Clipboard sync' }));
   expect(worker.postMessage).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -3655,12 +3660,15 @@ test('键鼠映射切换先按原身份释放软修饰键，新按键映射且�
   ).toBe(true);
 });
 
-test('监测只在可见且连接时按秒请求，绘制数独立于解码数，关闭停止轮询', async () => {
+test('顶部常驻延迟与帧率在可见且连接时按秒请求，关闭质量监测浮窗不中断顶部指标，断开停止轮询', async () => {
   jest.useFakeTimers();
   try {
     await readyDesktop();
-    openTool('Display');
-    fireEvent.click(screen.getByRole('button', { name: 'Quality monitor' }));
+    worker.emit({
+      type: 'transport-selected',
+      generation: worker.generation,
+      transport: 'relay',
+    });
     const request = () =>
       worker.postMessage.mock.calls
         .filter(([m]) => m.type === 'metrics')
@@ -3676,6 +3684,13 @@ test('监测只在可见且连接时按秒请求，绘制数独立于解码数�
         delay: 42,
       });
     metrics();
+    expect(
+      screen.queryByRole('complementary', { name: 'Quality monitor' }),
+    ).toBeNull();
+    expect(screen.getByText(/42ms/)).toBeDefined();
+
+    openTool('Display');
+    fireEvent.click(screen.getByRole('button', { name: 'Quality monitor' }));
     expect(
       screen.getByRole('complementary', { name: 'Quality monitor' }),
     ).toBeDefined();
@@ -3698,6 +3713,7 @@ test('监测只在可见且连接时按秒请求，绘制数独立于解码数�
     });
     expect(screen.getByText('1.0 FPS')).toBeDefined();
     expect(screen.getByText('1.00 Mbps')).toBeDefined();
+    expect(screen.getByText(/42ms · 1fps/)).toBeDefined();
     const count = worker.postMessage.mock.calls.filter(
       ([m]) => m.type === 'metrics',
     ).length;
@@ -3720,16 +3736,27 @@ test('监测只在可见且连接时按秒请求，绘制数独立于解码数�
     fireEvent.click(
       screen.getByRole('button', { name: 'Close quality monitor' }),
     );
+    expect(
+      screen.queryByRole('complementary', { name: 'Quality monitor' }),
+    ).toBeNull();
+    expect(screen.getByText(/42ms/)).toBeDefined();
     const closed = worker.postMessage.mock.calls.filter(
+      ([m]) => m.type === 'metrics',
+    ).length;
+    act(() => jest.advanceTimersByTime(2000));
+    expect(
+      worker.postMessage.mock.calls.filter(([m]) => m.type === 'metrics')
+        .length,
+    ).toBeGreaterThan(closed);
+    fireEvent.click(screen.getByRole('button', { name: 'Show session menu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
+    const afterDisconnect = worker.postMessage.mock.calls.filter(
       ([m]) => m.type === 'metrics',
     ).length;
     act(() => jest.advanceTimersByTime(3000));
     expect(
       worker.postMessage.mock.calls.filter(([m]) => m.type === 'metrics'),
-    ).toHaveLength(closed);
-    expect(
-      screen.queryByRole('complementary', { name: 'Quality monitor' }),
-    ).toBeNull();
+    ).toHaveLength(afterDisconnect);
   } finally {
     Object.defineProperty(document, 'hidden', {
       configurable: true,
@@ -3976,4 +4003,345 @@ test('HUD displays equal-citizen transport badge when connected and toggles Qual
   } finally {
     window.localStorage.clear();
   }
+});
+
+test('亮色/暗色主题同步至远控工作区，支持顶部与左右垂直停靠切换', async () => {
+  mockNavTheme = 'realDark';
+  await readyDesktop();
+  const workbench = screen.getByLabelText('Web Client');
+  expect(workbench.getAttribute('data-wc-theme')).toBe('dark');
+
+  openTool('Session');
+  const toolbar = document.querySelector(
+    '[data-session-toolbar]',
+  ) as HTMLElement;
+  expect(toolbar.getAttribute('data-dock-edge')).toBe('top');
+  fireEvent.click(screen.getByRole('button', { name: 'Left' }));
+  expect(toolbar.getAttribute('data-dock-edge')).toBe('left');
+  fireEvent.click(screen.getByRole('button', { name: 'Right' }));
+  expect(toolbar.getAttribute('data-dock-edge')).toBe('right');
+});
+
+test('原生协议控制：隐私模式与屏蔽输入回执同步、断开锁屏、二次确认重启、宏绕过键位交换及剪贴板工作台', async () => {
+  await readyDesktop();
+  worker.emit({
+    type: 'peer',
+    peer: {
+      version: '1.4.9',
+      hostname: 'WIN-LAB',
+      platform: 'Windows',
+      sasEnabled: true,
+      features: { privacyMode: true },
+      currentDisplay: 0,
+      displays: [{ x: 0, y: 0, width: 800, height: 600 }],
+    },
+    generation: worker.generation,
+  });
+  worker.emit({
+    type: 'frame',
+    frame: { displayWidth: 800, displayHeight: 600, close: jest.fn() },
+    displayGeneration: 0,
+    generation: worker.generation,
+  });
+
+  openTool('Session');
+  const privacySwitch = screen.getByRole('switch', { name: 'Privacy mode' });
+  fireEvent.click(privacySwitch);
+  expect(worker.postMessage).toHaveBeenCalledWith(
+    expect.objectContaining({ type: 'privacy-mode', enabled: true }),
+  );
+  // Privacy mode stays unchecked until confirmed by worker receipt
+  expect(privacySwitch.getAttribute('aria-checked')).toBe('false');
+  worker.emit({
+    type: 'privacy-mode-state',
+    status: 'on',
+    generation: worker.generation,
+  });
+  expect(privacySwitch.getAttribute('aria-checked')).toBe('true');
+
+  // Peer exits privacy mode -> switch resets and notice appears
+  worker.emit({
+    type: 'privacy-mode-state',
+    status: 'off-by-peer',
+    details: 'local keyboard',
+    generation: worker.generation,
+  });
+  expect(privacySwitch.getAttribute('aria-checked')).toBe('false');
+  expect(
+    screen.getAllByText(
+      /The remote user exited privacy mode\. \(local keyboard\)/,
+    ).length,
+  ).toBeGreaterThan(0);
+
+  // Block remote input updates on requested and reverts with notice on failure
+  const blockSwitch = screen.getByRole('switch', {
+    name: 'Block remote input',
+  });
+  fireEvent.click(blockSwitch);
+  expect(worker.postMessage).toHaveBeenCalledWith(
+    expect.objectContaining({ type: 'block-input', enabled: true }),
+  );
+  worker.emit({
+    type: 'block-input-state',
+    status: 'requested',
+    requested: true,
+    generation: worker.generation,
+  });
+  expect(blockSwitch.getAttribute('aria-checked')).toBe('true');
+  worker.emit({
+    type: 'block-input-state',
+    status: 'on-failed',
+    details: 'driver busy',
+    generation: worker.generation,
+  });
+  expect(blockSwitch.getAttribute('aria-checked')).toBe('false');
+  expect(
+    screen.getAllByText(/Failed to block remote input\. \(driver busy\)/)
+      .length,
+  ).toBeGreaterThan(0);
+
+  fireEvent.click(screen.getByRole('switch', { name: 'Lock on disconnect' }));
+  expect(worker.postMessage).toHaveBeenCalledWith(
+    expect.objectContaining({
+      type: 'lock-after-session-end',
+      enabled: true,
+    }),
+  );
+
+  // Quick macro sends raw-input bypassing swapControlCommand mapping
+  openTool('Keyboard');
+  fireEvent.click(screen.getByRole('switch', { name: 'Swap Ctrl/Command' }));
+  fireEvent.click(screen.getByRole('button', { name: /Task Manager/ }));
+  expect(worker.postMessage).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      type: 'raw-input',
+      input: {
+        keyEvent: expect.objectContaining({
+          controlKey: hbb.ControlKey.Escape,
+          press: true,
+          modifiers: [hbb.ControlKey.Control, hbb.ControlKey.Shift],
+        }),
+      },
+    }),
+  );
+
+  // Restart requires 2-step confirmation + 3-second continuous hold
+  openTool('Session');
+  jest.useFakeTimers();
+  try {
+    fireEvent.click(screen.getByRole('button', { name: 'Restart device' }));
+    expect(
+      worker.postMessage.mock.calls.some(([m]) => m.type === 'restart-remote'),
+    ).toBe(false);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Continue to restart' }),
+    );
+    const holdBtn = screen.getByRole('button', {
+      name: 'Hold 3 seconds to restart',
+    });
+    fireEvent.pointerDown(holdBtn, { button: 0, pointerType: 'mouse' });
+    act(() => {
+      jest.advanceTimersByTime(1500);
+    });
+    fireEvent.pointerUp(holdBtn);
+    expect(
+      worker.postMessage.mock.calls.some(([m]) => m.type === 'restart-remote'),
+    ).toBe(false);
+    fireEvent.pointerDown(holdBtn, { button: 0, pointerType: 'mouse' });
+    act(() => {
+      jest.advanceTimersByTime(3050);
+    });
+    expect(worker.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'restart-remote' }),
+    );
+  } finally {
+    jest.useRealTimers();
+  }
+
+  // Clipboard Workbench push
+  openTool('Clipboard');
+  fireEvent.change(screen.getByLabelText('Send text to remote'), {
+    target: { value: 'hello remote' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Copy to remote' }));
+  expect(worker.postMessage).toHaveBeenCalledWith(
+    expect.objectContaining({ type: 'clipboard-push', text: 'hello remote' }),
+  );
+});
+
+test('多标签并发远控会话：可同时连接两台设备并在标签间无缝切换与独立关闭', async () => {
+  await readyDesktop();
+  const firstWorker = worker;
+
+  const secondWorker = new TestWorker();
+  mockCreateWorker.mockResolvedValueOnce(secondWorker as unknown as Worker);
+  mockAuthorize.mockResolvedValueOnce({
+    ...mockGrant(),
+    sessionGuid: 'desktop-grant-2',
+  });
+
+  openTool('New session');
+  const idInput = screen.getByLabelText('Remote ID');
+  fireEvent.change(idInput, { target: { value: '987654321' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+
+  await waitFor(() => expect(secondWorker.onmessage).toBeDefined());
+  secondWorker.emit({
+    type: 'ready',
+    secureContext: true,
+    videoDecoder: true,
+    generation: 0,
+  });
+  await waitFor(() =>
+    expect(secondWorker.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'connect', id: '987654321' }),
+    ),
+  );
+  secondWorker.emit({
+    type: 'state',
+    state: 'connected',
+    generation: secondWorker.generation,
+  });
+
+  const tablist = screen.getByRole('tablist', { name: 'Remote sessions' });
+  expect(tablist.textContent).toContain('123456789');
+  expect(tablist.textContent).toContain('987654321');
+
+  expect(
+    firstWorker.postMessage.mock.calls.some(([m]) => m.type === 'disconnect'),
+  ).toBe(false);
+
+  fireEvent.click(screen.getByRole('tab', { name: /123456789/ }));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Close session 987654321' }),
+  );
+  await waitFor(() => expect(secondWorker.terminate).toHaveBeenCalledTimes(1));
+  expect(
+    firstWorker.postMessage.mock.calls.some(([m]) => m.type === 'disconnect'),
+  ).toBe(false);
+});
+
+test('回归守护：账号切换清理多标签、主会话失败保留重连恢复、切标签中断后台重启按住计时', async () => {
+  mockConfiguration = {
+    ...profile,
+    webrtcEnabled: true,
+    iceServers: [{ urls: 'stun:stun.example.com:3478' }],
+  };
+  const view = await start();
+  const firstWorker = worker;
+
+  // 1. Primary failure stays on ConnectionStage with Retry via relay & Back to devices
+  firstWorker.emit({
+    type: 'error',
+    code: 'transport',
+    generation: firstWorker.generation,
+  });
+  firstWorker.emit({
+    type: 'state',
+    state: 'failed',
+    generation: firstWorker.generation,
+  });
+  expect(screen.getByRole('button', { name: 'Retry via relay' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Back to devices' })).toBeTruthy();
+
+  // Back to devices clears stale error and returns to Lobby with Ready status
+  fireEvent.click(screen.getByRole('button', { name: 'Back to devices' }));
+  expect(
+    document.querySelector('[data-device-selection]')?.hasAttribute('hidden'),
+  ).toBe(false);
+
+  // 2. Reconnect primary + open tab 2, verify switching tabs cancels restart hold
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+  });
+  firstWorker.emit({
+    type: 'state',
+    state: 'connected',
+    generation: firstWorker.generation,
+  });
+  firstWorker.emit({
+    type: 'peer',
+    peer: {
+      version: '1.4.9',
+      hostname: 'HOST-1',
+      platform: 'Windows',
+      currentDisplay: 0,
+      displays: [{ x: 0, y: 0, width: 800, height: 600 }],
+    },
+    generation: firstWorker.generation,
+  });
+  firstWorker.emit({
+    type: 'frame',
+    frame: { displayWidth: 800, displayHeight: 600, close: jest.fn() },
+    displayGeneration: 0,
+    generation: firstWorker.generation,
+  });
+
+  const secondWorker = new TestWorker();
+  mockCreateWorker.mockResolvedValueOnce(secondWorker as unknown as Worker);
+  mockAuthorize.mockResolvedValueOnce({
+    ...mockGrant(),
+    sessionGuid: 'desktop-grant-2',
+  });
+  openTool('New session');
+  fireEvent.change(screen.getByLabelText('Remote ID'), {
+    target: { value: '987654321' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+  await waitFor(() => expect(secondWorker.onmessage).toBeDefined());
+  secondWorker.emit({
+    type: 'ready',
+    secureContext: true,
+    videoDecoder: true,
+    generation: 0,
+  });
+  await waitFor(() =>
+    expect(secondWorker.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'connect', id: '987654321' }),
+    ),
+  );
+  secondWorker.emit({
+    type: 'state',
+    state: 'connected',
+    generation: secondWorker.generation,
+  });
+
+  // Switch to tab 1, start holding restart, then Ctrl+Alt+2 switches away before 3s
+  fireEvent.click(screen.getByRole('tab', { name: /HOST-1/ }));
+  openTool('Session');
+  jest.useFakeTimers();
+  try {
+    fireEvent.click(screen.getByRole('button', { name: 'Restart device' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Continue to restart' }),
+    );
+    const holdBtn = screen.getByRole('button', {
+      name: 'Hold 3 seconds to restart',
+    });
+    fireEvent.keyDown(holdBtn, { key: 'Enter' });
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    fireEvent.keyDown(window, { key: '2', ctrlKey: true, altKey: true });
+    act(() => {
+      jest.advanceTimersByTime(3000);
+    });
+    expect(
+      firstWorker.postMessage.mock.calls.some(
+        ([m]) => m.type === 'restart-remote',
+      ),
+    ).toBe(false);
+  } finally {
+    jest.useRealTimers();
+  }
+
+  // 3. Switching account tears down all extra tabs cleanly
+  const nextPrimaryWorker = new TestWorker();
+  mockCreateWorker.mockResolvedValueOnce(
+    nextPrimaryWorker as unknown as Worker,
+  );
+  mockAccount = 'another-account';
+  view.rerender(React.createElement(WebClientPage));
+  await waitFor(() => expect(secondWorker.terminate).toHaveBeenCalledTimes(1));
+  expect(screen.queryByRole('tablist', { name: 'Remote sessions' })).toBeNull();
 });

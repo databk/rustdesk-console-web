@@ -1,3 +1,42 @@
+/* ============================================================================
+ * Unified Frosted Floating Tool Windows — Dual Light & Dark Adaptive
+ * Covers: File Manager Dialog Shell, Chat, Voice Call, Screen Keyboard
+ * (Quality Monitor lives in styles/quality-monitor.less;
+ *  File Explorer panes live in styles/file-explorer*.less.)
+ * ============================================================================ */
+
+@keyframes wcCallPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.42);
+  }
+  50% {
+    box-shadow: 0 0 0 14px rgba(16, 185, 129, 0);
+  }
+}
+
+@keyframes wcWindowPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes wcMsgSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .toolDialog {
   position: absolute;
   display: flex;
@@ -7,185 +46,93 @@
   max-width: calc(100% - 16px);
   max-height: calc(100% - 16px);
   overflow: hidden;
-  color: var(--wc-text);
-  background: var(--wc-bg);
-  border: 1px solid var(--wc-border);
-  border-radius: 8px;
-  box-shadow: 0 12px 40px #0004;
-  font-size: 14px;
+  color: var(--wc-chrome-text);
+  font-size: 13px;
+  background: var(--wc-chrome-elevated);
+  border: 1px solid var(--wc-chrome-border);
+  border-radius: 16px;
+  box-shadow: var(--wc-chrome-shadow);
+  backdrop-filter: blur(28px) saturate(190%);
+  animation: wcWindowPopIn 200ms var(--wc-spring);
+
   &[hidden] {
     display: none;
   }
+
   > header {
     display: flex;
     flex-shrink: 0;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     min-height: 44px;
-    padding: 0 8px;
-    background: var(--wc-soft);
-    border-bottom: 1px solid var(--wc-border);
+    padding: 0 10px 0 12px;
+    background: var(--wc-chrome-hover);
+    border-bottom: 1px solid var(--wc-chrome-divider);
+
     > button {
-      min-height: 32px;
-      height: 32px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-width: 30px;
+      height: 30px;
       padding: 0 8px;
+      color: var(--wc-chrome-muted);
+      font: inherit;
       background: transparent;
-      border: 0;
-    }
-  }
-  button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 36px;
-    padding: 0 12px;
-    color: var(--wc-text);
-    font: inherit;
-    background: var(--wc-soft);
-    border: 1px solid var(--wc-border);
-    border-radius: 5px;
-    cursor: pointer;
-    &:hover:not(:disabled) {
-      border-color: var(--wc-accent);
-    }
-    &:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background-color 140ms var(--wc-ease),
+        color 140ms var(--wc-ease), transform 110ms var(--wc-ease);
+
+      &:hover:not(:disabled) {
+        color: var(--wc-chrome-text);
+        background: var(--wc-chrome-hover);
+      }
+
+      &:active:not(:disabled) {
+        transform: scale(0.93);
+      }
+
+      &:disabled {
+        opacity: 0.42;
+        cursor: not-allowed;
+      }
     }
   }
 }
+
 .toolDialog > header > .toolDrag {
   flex: 1;
   justify-content: flex-start;
   min-width: 0;
-  height: 42px;
-  touch-action: none;
-  cursor: move;
+  height: 36px;
+  padding: 0 4px;
+  color: var(--wc-chrome-text);
   text-align: left;
+  cursor: grab;
+  touch-action: none;
+
+  &:active {
+    cursor: grabbing;
+  }
+
   strong {
-    overflow-wrap: anywhere;
+    overflow: hidden;
+    font-weight: 600;
+    font-size: 13px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 }
-.chatDialog {
-  top: 96px;
-  right: 16px;
-  width: 540px;
-  height: 520px;
-}
-.callDialog {
-  top: 112px;
-  right: 24px;
-  width: 350px;
-  height: 300px;
-}
-.chatMessages {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  padding: 16px;
-  > div + div {
-    margin-top: 16px;
-  }
-  small {
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 4px;
-    color: var(--wc-muted);
-    font-size: 12px;
-  }
-  p {
-    margin: 0;
-    padding: 8px 12px;
-    border-radius: 5px;
-    line-height: 1.6;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
-}
-.chatIncoming p {
-  background: var(--wc-soft);
-}
-.chatOutgoing p {
-  background: var(--wc-accent-bg);
-  border: 1px solid var(--wc-border);
-}
-.chatEditor {
-  display: flex;
-  flex-shrink: 0;
-  align-items: flex-end;
-  gap: 8px;
-  padding: 12px 16px;
-  border-top: 1px solid var(--wc-border);
-  textarea {
-    flex: 1;
-    width: 0;
-    min-width: 0;
-    min-height: 60px;
-    resize: none;
-    padding: 8px 12px;
-    color: var(--wc-text);
-    font: inherit;
-    line-height: 1.5;
-    background: var(--wc-bg);
-    border: 1px solid var(--wc-border);
-    border-radius: 5px;
-  }
-  button {
-    max-width: 40%;
-    min-height: 36px;
-    height: auto;
-    padding: 8px;
-    overflow-wrap: anywhere;
-  }
-}
-.chatNewMessages {
-  flex-shrink: 0;
-  align-self: center;
-  margin: 4px 8px;
-}
-.toolHelp {
-  flex-shrink: 0;
-  margin: 0;
-  padding: 0 16px 12px;
-  color: var(--wc-muted);
-  font-size: 12px;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
-.callContent {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 16px;
-  padding: 20px;
-  overflow: auto;
-  > p {
-    margin: 0;
-    line-height: 1.6;
-  }
-  .toolHelp {
-    padding: 0;
-  }
-}
-.callActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  .dangerAction {
-    color: #ff4d4f;
-    border-color: #ff4d4f66;
-  }
-}
+
 .toolDialog button:focus-visible,
 .toolDialog textarea:focus-visible {
   outline: 2px solid var(--wc-accent);
   outline-offset: -2px;
 }
+
 .toolDialog button.toolResize {
   position: absolute;
   z-index: 2;
@@ -195,6 +142,7 @@
   border: 0;
   border-radius: 0;
   touch-action: none;
+
   &[data-tool-resize="n"],
   &[data-tool-resize="s"] {
     right: 10px;
@@ -225,8 +173,8 @@
   &[data-tool-resize="nw"],
   &[data-tool-resize="se"],
   &[data-tool-resize="sw"] {
-    width: 10px;
-    height: 10px;
+    width: 12px;
+    height: 12px;
   }
   &[data-tool-resize="ne"],
   &[data-tool-resize="nw"] {
@@ -255,33 +203,505 @@
   &[data-tool-resize="se"]::after {
     content: "";
     position: absolute;
-    right: 3px;
-    bottom: 3px;
+    right: 4px;
+    bottom: 4px;
     width: 6px;
     height: 6px;
-    border-right: 2px solid var(--wc-muted);
-    border-bottom: 2px solid var(--wc-muted);
+    border-right: 2px solid var(--wc-chrome-muted);
+    border-bottom: 2px solid var(--wc-chrome-muted);
+    opacity: 0.65;
   }
 }
-.chatMessages,
-.callContent {
-  scrollbar-width: thin;
-  scrollbar-color: var(--wc-border) var(--wc-bg);
-  &::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+
+/* File Manager Dialog Shell */
+.fileDialog {
+  top: 64px;
+  right: 16px;
+  width: 1080px;
+  height: 640px;
+}
+
+.fileDialogHeader {
+  small {
+    min-width: 0;
+    max-width: 160px;
+    padding: 1px 7px;
+    overflow: hidden;
+    color: var(--wc-chrome-muted);
+    font-size: 11.5px;
+    font-family: var(--wc-mono);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    background: var(--wc-chrome-hover);
+    border-radius: var(--wc-radius-pill);
   }
-  &::-webkit-scrollbar-track {
-    background: var(--wc-bg);
+}
+
+.fileState {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  color: var(--wc-success);
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--wc-success-bg);
+  border: 1px solid var(--wc-success-border);
+  border-radius: var(--wc-radius-pill);
+  white-space: nowrap;
+}
+
+.fileDialogBody {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  padding: 8px 10px 10px;
+  overflow: hidden;
+  background: var(--wc-bg-layout);
+}
+
+/* Chat & Voice Call Windows */
+.chatDialog {
+  top: 72px;
+  right: 16px;
+  width: 440px;
+  height: 500px;
+}
+
+.callDialog {
+  top: 90px;
+  right: 24px;
+  width: 330px;
+  height: 290px;
+}
+
+.chatMessages {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  &::-webkit-scrollbar {
+    width: 6px;
   }
   &::-webkit-scrollbar-thumb {
-    background: var(--wc-border);
-    border: 2px solid var(--wc-bg);
-    border-radius: 5px;
+    background: var(--wc-scrollbar-thumb);
+    border-radius: 999px;
+  }
+
+  small {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+    color: var(--wc-chrome-muted);
+    font-size: 11px;
+  }
+
+  p {
+    margin: 0;
+    padding: 9px 13px;
+    border-radius: 13px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
 }
+
+.chatIncoming {
+  align-self: flex-start;
+  max-width: 86%;
+  animation: wcMsgSlideIn 160ms var(--wc-spring);
+
+  p {
+    background: var(--wc-card-bg);
+    border: 1px solid var(--wc-card-border);
+    box-shadow: var(--wc-card-shadow);
+    border-bottom-left-radius: 4px;
+  }
+}
+
+.chatOutgoing {
+  align-self: flex-end;
+  max-width: 86%;
+  animation: wcMsgSlideIn 160ms var(--wc-spring);
+
+  p {
+    color: #ffffff;
+    background: linear-gradient(
+      180deg,
+      var(--wc-accent) 0%,
+      var(--wc-accent-hover) 100%
+    );
+    border: 1px solid transparent;
+    box-shadow: 0 3px 10px -2px var(--wc-accent-glow);
+    border-bottom-right-radius: 4px;
+  }
+}
+
+.chatEditor {
+  display: flex;
+  flex-shrink: 0;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--wc-chrome-hover);
+  border-top: 1px solid var(--wc-chrome-divider);
+
+  textarea {
+    box-sizing: border-box;
+    flex: 1;
+    width: 0;
+    min-width: 0;
+    min-height: 38px;
+    max-height: 120px;
+    padding: 8px 12px;
+    color: var(--wc-chrome-text);
+    font: inherit;
+    line-height: 1.45;
+    resize: none;
+    background: var(--wc-control-bg);
+    border: 1px solid var(--wc-control-border);
+    border-radius: 10px;
+    transition: border-color 150ms var(--wc-ease),
+      box-shadow 150ms var(--wc-ease);
+
+    &:focus {
+      outline: none;
+      border-color: var(--wc-accent);
+      box-shadow: 0 0 0 3px var(--wc-accent-bg);
+    }
+  }
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 38px;
+    padding: 0 14px;
+    color: #fff;
+    font-weight: 550;
+    background: linear-gradient(
+      180deg,
+      var(--wc-accent) 0%,
+      var(--wc-accent-hover) 100%
+    );
+    border: 0;
+    border-radius: 10px;
+    box-shadow: 0 3px 10px -2px var(--wc-accent-glow);
+    cursor: pointer;
+    transition: transform 110ms var(--wc-ease), filter 130ms;
+
+    &:hover:not(:disabled) {
+      filter: brightness(1.06);
+    }
+
+    &:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    &:disabled {
+      opacity: 0.42;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+  }
+}
+
+.chatNewMessages {
+  flex-shrink: 0;
+  align-self: center;
+  margin: 4px 8px;
+  padding: 3px 10px;
+  color: var(--wc-accent);
+  font-size: 12px;
+  background: var(--wc-accent-bg);
+  border: 1px solid var(--wc-accent-border);
+  border-radius: var(--wc-radius-pill);
+  cursor: pointer;
+}
+
+.toolHelp {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0 14px 10px;
+  color: var(--wc-chrome-muted);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.callContent {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 0;
+  padding: 20px;
+  text-align: center;
+  overflow: auto;
+
+  > p {
+    margin: 0;
+    font-weight: 600;
+  }
+
+  .toolHelp {
+    padding: 0;
+  }
+}
+
+.callAvatarRing {
+  display: grid;
+  width: 56px;
+  height: 56px;
+  color: var(--wc-chrome-muted);
+  font-size: 24px;
+  background: var(--wc-chrome-hover);
+  border: 1px solid var(--wc-chrome-border);
+  border-radius: 50%;
+  place-items: center;
+
+  &[data-active="true"] {
+    color: var(--wc-success);
+    background: var(--wc-success-bg);
+    border-color: var(--wc-success-border);
+    animation: wcCallPulse 1.8s infinite;
+  }
+}
+
+.callActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 14px;
+    color: var(--wc-chrome-text);
+    font-weight: 500;
+    background: var(--wc-chrome-solid);
+    border: 1px solid var(--wc-chrome-border);
+    border-radius: 9px;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      border-color: var(--wc-accent);
+    }
+
+    &:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+  }
+
+  .dangerAction {
+    color: var(--wc-danger);
+    background: var(--wc-danger-bg);
+    border-color: var(--wc-danger-border);
+  }
+}
+
+/* Tactile Virtual Keyboard Window */
+.screenKeyboard {
+  top: 140px;
+  right: 16px;
+  width: 880px;
+  height: 378px;
+}
+
+.keyboardTabs {
+  display: inline-flex;
+  align-self: flex-start;
+  flex-shrink: 0;
+  gap: 3px;
+  margin: 10px 14px 0;
+  padding: 3px;
+  background: var(--wc-track-bg);
+  border-radius: 10px;
+
+  button {
+    height: 28px;
+    padding: 0 14px;
+    color: var(--wc-chrome-muted);
+    font-size: 12px;
+    font-weight: 550;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 7.5px;
+    cursor: pointer;
+    transition: background-color 150ms var(--wc-ease),
+      color 150ms var(--wc-ease), box-shadow 150ms var(--wc-ease);
+
+    &[aria-selected="true"] {
+      color: var(--wc-accent);
+      background: var(--wc-chrome-solid);
+      border-color: var(--wc-card-border);
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1);
+    }
+  }
+}
+
+.keyboardPage {
+  flex: 1;
+  min-height: 0;
+  padding: 12px 14px;
+  overflow: auto;
+  overscroll-behavior: contain;
+
+  .toolHelp {
+    padding: 10px 0 0;
+  }
+}
+
+.keyboardLayout {
+  display: flex;
+  gap: 14px;
+  min-width: 680px;
+}
+
+.keyboardMain {
+  flex: 1;
+  min-width: 0;
+}
+
+.keyboardRow {
+  display: flex;
+  gap: 5px;
+
+  + .keyboardRow {
+    margin-top: 6px;
+  }
+
+  > span {
+    flex: 1;
+  }
+}
+
+.keyboardKey {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 34px;
+  padding: 0 4px;
+  color: var(--wc-chrome-text);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  background: var(--wc-key-bg);
+  border: 1px solid var(--wc-key-border);
+  border-radius: 7px;
+  box-shadow: var(--wc-key-shadow);
+  cursor: pointer;
+  transition: transform 60ms, background-color 100ms, border-color 100ms;
+
+  &:hover:not(:disabled) {
+    background: var(--wc-key-hover);
+    border-color: var(--wc-accent-border);
+  }
+
+  &[aria-pressed="true"] {
+    color: #fff;
+    background: var(--wc-accent);
+    border-color: var(--wc-accent);
+    box-shadow: none;
+    transform: translateY(1px);
+  }
+
+  &:active:not(:disabled) {
+    box-shadow: none;
+    transform: translateY(1px);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+.keyboardNavigation {
+  width: 144px;
+  flex-shrink: 0;
+  padding-top: 40px;
+
+  .keyboardRow {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .keyboardRow:nth-child(3) {
+    margin-top: 40px;
+
+    > button {
+      grid-column: 2;
+    }
+  }
+}
+
+.keyboardTextPage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 14px;
+  overflow: auto;
+
+  textarea {
+    width: 100%;
+    flex: 1;
+    min-height: 84px;
+    padding: 10px 12px;
+    color: var(--wc-chrome-text);
+    font: inherit;
+    line-height: 1.5;
+    resize: none;
+    background: var(--wc-chrome-solid);
+    border: 1px solid var(--wc-chrome-border);
+    border-radius: 9px;
+  }
+
+  > button {
+    align-self: flex-end;
+    height: 34px;
+    padding: 0 16px;
+    color: #fff;
+    font-weight: 500;
+    background: var(--wc-accent);
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+  }
+
+  .toolHelp {
+    padding: 0;
+  }
+}
+
+.keyboardPage[hidden],
+.keyboardTextPage[hidden] {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .toolDialog,
   .toolDialog * {
     transition: none !important;
+    animation: none !important;
   }
 }

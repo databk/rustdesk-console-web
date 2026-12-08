@@ -5,12 +5,18 @@ import {
   SafetyCertificateOutlined,
   StarFilled,
   StarOutlined,
+  SwapOutlined,
   ThunderboltOutlined,
 } from '@ant-design/icons';
-import { Button, Input, Switch } from 'antd';
+import { Alert, Button, Input, Switch } from 'antd';
 import React from 'react';
 import { DevicePicker } from '../devices';
 import styles from '../styles/lobby.less';
+import {
+  MAX_CONCURRENT_TABS,
+  type SessionTab,
+  type SessionTabSummary,
+} from '../types';
 import type { RecentDeviceEntry } from '../use-recent-devices';
 import { OsIcon } from './OsBadge';
 
@@ -18,6 +24,7 @@ export function LobbyView({
   hidden,
   ready,
   activeSession,
+  connectDisabled = false,
   state,
   connected,
   targetId,
@@ -31,11 +38,18 @@ export function LobbyView({
   isFavorite,
   onConnect,
   onConnectWithMeta,
+  activeTabs,
+  tabSummaries,
+  onSelectTab,
+  onCloseTab,
+  errorCode,
+  onDismissError,
   text,
 }: {
   hidden: boolean;
   ready: boolean;
   activeSession: boolean;
+  connectDisabled?: boolean;
   state: string;
   connected: boolean;
   targetId: string;
@@ -59,8 +73,15 @@ export function LobbyView({
     os?: string;
     group?: string;
   }) => void;
+  activeTabs?: SessionTab[];
+  tabSummaries?: Record<string, SessionTabSummary | undefined>;
+  onSelectTab?: (key: string) => void;
+  onCloseTab?: (key: string) => void;
+  errorCode?: string;
+  onDismissError?: () => void;
   text: (key: string, fallback: string) => string;
 }) {
+  const blocked = !ready || activeSession || connectDisabled;
   return (
     <section
       className={styles.lobbyShell}
@@ -68,6 +89,67 @@ export function LobbyView({
       hidden={hidden}
       aria-label={text('selectDevice', 'Choose a device')}
     >
+      {activeTabs && activeTabs.length > 0 && onSelectTab && onCloseTab && (
+        <section
+          className={styles.activeSessionsBanner}
+          aria-label={text('activeSessionsTitle', 'Active sessions')}
+        >
+          <span className={styles.activeSessionsLabel}>
+            <DesktopOutlined />
+            {text('activeSessionsTitle', 'Active sessions')} (
+            {activeTabs.length}/{MAX_CONCURRENT_TABS})
+          </span>
+          <div className={styles.activeSessionsList}>
+            {activeTabs.map((tab) => {
+              const sum = tabSummaries?.[tab.key];
+              const failed = sum?.state === 'failed';
+              const label = sum?.deviceName || tab.deviceName || tab.targetId;
+              return (
+                <span
+                  key={tab.key}
+                  className={styles.activeSessionChip}
+                  data-failed={failed}
+                >
+                  <button
+                    type="button"
+                    className={styles.activeSessionJump}
+                    onClick={() => onSelectTab(tab.key)}
+                  >
+                    <span
+                      className={styles.statusDot}
+                      data-connected={!!sum?.connected}
+                      data-failed={failed}
+                    />
+                    <span>{label}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.activeSessionClose}
+                    aria-label={`${text('closeTab', 'Close session')} ${label}`}
+                    onClick={() => onCloseTab(tab.key)}
+                  >
+                    <CloseOutlined />
+                  </button>
+                </span>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {!hidden && errorCode && (
+        <Alert
+          type={errorCode === 'password' ? 'warning' : 'error'}
+          showIcon
+          closable={!!onDismissError}
+          onClose={onDismissError}
+          message={text(
+            `error.${errorCode}`,
+            'The operation failed. Disconnect and try again.',
+          )}
+        />
+      )}
+
       <div className={styles.commandCard}>
         <div className={styles.commandTopRow}>
           <div className={styles.lobbyTitleGroup}>
@@ -93,10 +175,13 @@ export function LobbyView({
             >
               <span
                 className={styles.statusDot}
-                data-connected={connected || (ready && state === 'idle')}
+                data-connected={
+                  connected ||
+                  (ready && (state === 'idle' || state === 'closed'))
+                }
                 data-failed={state === 'failed'}
               />
-              {ready && state === 'idle'
+              {ready && (state === 'idle' || state === 'closed')
                 ? text('engineReady', 'Ready')
                 : text(`state.${state}`, state)}
             </span>
@@ -113,7 +198,7 @@ export function LobbyView({
               value={targetId}
               onChange={(event) => onTargetIdChange(event.target.value)}
               onPressEnter={() => {
-                if (ready && !activeSession && targetId.trim()) onConnect();
+                if (!blocked && targetId.trim()) onConnect();
               }}
               disabled={activeSession}
               maxLength={256}
@@ -123,7 +208,7 @@ export function LobbyView({
           {webrtcEnabled && (
             <div className={styles.webrtcTogglePill}>
               <label htmlFor="web-client-prefer-webrtc">
-                <ThunderboltOutlined />
+                {preferWebRtc ? <ThunderboltOutlined /> : <SwapOutlined />}
                 <span>{text('preferWebRtc', 'Prefer WebRTC P2P direct')}</span>
               </label>
               <Switch
@@ -142,7 +227,7 @@ export function LobbyView({
             className={styles.connectButton}
             icon={<ArrowRightOutlined />}
             onClick={() => onConnect()}
-            disabled={!ready || activeSession || !targetId.trim()}
+            disabled={blocked || !targetId.trim()}
           >
             {text('connect', 'Connect')}
           </Button>
@@ -188,7 +273,7 @@ export function LobbyView({
                   <button
                     type="button"
                     className={styles.recentMain}
-                    disabled={!ready || activeSession}
+                    disabled={blocked}
                     onClick={() => onConnectWithMeta(entry)}
                     aria-label={`${text('connect', 'Connect')}: ${label} (${entry.id})`}
                   >
@@ -231,7 +316,7 @@ export function LobbyView({
 
       {!activeSession && (
         <DevicePicker
-          disabled={!ready}
+          disabled={!ready || connectDisabled}
           onConnect={(id) => onConnect(id)}
           onConnectWithMeta={onConnectWithMeta}
           onToggleFavorite={onToggleFavorite}

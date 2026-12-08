@@ -1,0 +1,438 @@
+/* Connection & Authentication Stage Overlay + Restart Hold Modal */
+.stageOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  overflow: auto;
+  background: var(--wc-stage-bg);
+}
+
+.stageCard {
+  width: 430px;
+  max-width: 100%;
+  padding: 28px 26px;
+  color: var(--wc-chrome-text);
+  background: var(--wc-stage-card-bg);
+  border: 1px solid var(--wc-stage-card-border);
+  border-radius: 16px;
+  box-shadow: var(--wc-chrome-shadow);
+  backdrop-filter: blur(16px);
+  animation: wcFadeIn 180ms var(--wc-ease);
+}
+
+.stageHeader {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.stageIcon {
+  display: grid;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  color: var(--wc-accent);
+  font-size: 20px;
+  background: var(--wc-accent-bg);
+  border: 1px solid var(--wc-accent-border);
+  border-radius: 12px;
+  place-items: center;
+}
+
+.stageHeading {
+  min-width: 0;
+  flex: 1;
+
+  h2 {
+    margin: 0;
+    color: var(--wc-chrome-text);
+    font-weight: 650;
+    font-size: 18px;
+    line-height: 1.3;
+  }
+}
+
+.stageTargetLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  color: var(--wc-chrome-muted);
+  font-size: 12px;
+  font-family: var(--wc-mono);
+}
+
+.stageSteps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.stageStep {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--wc-chrome-muted);
+
+  i {
+    display: block;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--wc-chrome-border);
+    transition: background-color 180ms;
+  }
+
+  &[data-step-state="done"] {
+    color: var(--wc-success);
+
+    i {
+      background: var(--wc-success);
+    }
+  }
+
+  &[data-step-state="active"] {
+    color: var(--wc-accent);
+    font-weight: 600;
+
+    i {
+      background: var(--wc-accent);
+      animation: wcPulse 1.4s infinite;
+    }
+  }
+
+  &[data-step-state="error"] {
+    color: var(--wc-danger);
+
+    i {
+      background: var(--wc-danger);
+    }
+  }
+}
+
+.stageDescription {
+  margin: 0;
+  color: var(--wc-chrome-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.stageTransport {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  margin-top: 12px;
+  padding: 4px 10px;
+  color: var(--wc-chrome-muted);
+  font-size: 12px;
+  background: var(--wc-chrome-hover);
+  border: 1px solid var(--wc-chrome-border);
+  border-radius: var(--wc-radius-pill);
+
+  &[data-transport="webrtc"] {
+    color: var(--wc-success);
+    background: var(--wc-success-bg);
+    border-color: var(--wc-success-border);
+  }
+}
+
+.authForm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 18px;
+
+  :global(.ant-input-affix-wrapper) {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    height: 40px;
+    padding: 0 12px;
+    border-radius: var(--wc-radius-md);
+  }
+
+  :global(.ant-input-affix-wrapper .ant-input) {
+    height: 100%;
+    padding: 0;
+    line-height: 1.4;
+    border-radius: 0;
+  }
+
+  :global(.ant-input-prefix),
+  :global(.ant-input-suffix) {
+    display: inline-flex;
+    align-items: center;
+    line-height: 1;
+  }
+
+  > :global(.ant-input) {
+    box-sizing: border-box;
+    height: 40px;
+    padding: 0 12px;
+    border-radius: var(--wc-radius-md);
+  }
+}
+
+.authActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.stageActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.authForm .stageActions {
+  margin-top: 0;
+  margin-left: auto;
+}
+
+.credentialHint {
+  margin: 0;
+  color: var(--wc-danger);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.rememberPassword {
+  color: var(--wc-chrome-muted);
+  font-size: 13px;
+}
+
+.restartModalRoot {
+  position: absolute;
+  inset: 0;
+  z-index: 1000;
+  pointer-events: none;
+
+  :global(.ant-modal-mask),
+  :global(.ant-modal-wrap) {
+    position: absolute;
+    pointer-events: auto;
+  }
+
+  :global(.ant-modal-content) {
+    color: var(--wc-chrome-text);
+    background: var(--wc-chrome-elevated);
+    border: 1px solid var(--wc-chrome-border);
+    border-radius: 16px;
+    box-shadow: var(--wc-chrome-shadow);
+    backdrop-filter: blur(28px) saturate(185%);
+  }
+
+  :global(.ant-modal-header) {
+    background: transparent;
+    border-bottom: 1px solid var(--wc-chrome-divider);
+    padding-bottom: 12px;
+  }
+
+  :global(.ant-modal-title) {
+    color: var(--wc-chrome-text);
+    font-weight: 650;
+  }
+
+  :global(.ant-modal-close) {
+    color: var(--wc-chrome-muted);
+  }
+}
+
+.restartModalStep {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 6px 0 4px;
+}
+
+.restartModalHero {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.restartModalBadge {
+  display: inline-grid;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  color: var(--wc-danger);
+  font-size: 20px;
+  background: var(--wc-danger-bg);
+  border: 1px solid var(--wc-danger-border);
+  border-radius: 12px;
+  place-items: center;
+}
+
+.restartModalMeta {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.restartDeviceTag {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  max-width: 100%;
+  padding: 2px 9px;
+  overflow: hidden;
+  color: var(--wc-chrome-text);
+  font-size: 12px;
+  font-weight: 600;
+  font-family: var(--wc-mono);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  background: var(--wc-card-bg);
+  border: 1px solid var(--wc-card-border);
+  border-radius: var(--wc-radius-pill);
+}
+
+.restartModalLead {
+  margin: 0;
+  color: var(--wc-chrome-text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.restartModalWarn {
+  margin: 0;
+  padding: 10px 12px;
+  color: var(--wc-danger);
+  font-size: 12.5px;
+  line-height: 1.55;
+  background: var(--wc-danger-bg);
+  border: 1px solid var(--wc-danger-border);
+  border-radius: 10px;
+}
+
+.restartHoldStep {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0 4px;
+  text-align: center;
+
+  .restartDeviceTag {
+    align-self: center;
+  }
+}
+
+.restartHoldHint {
+  margin: 0;
+  color: var(--wc-chrome-muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.restartHoldWrap {
+  display: flex;
+  justify-content: center;
+  padding: 6px 0 2px;
+}
+
+.restartHoldBtn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 132px;
+  height: 132px;
+  padding: 0;
+  color: var(--wc-danger);
+  background: var(--wc-danger-bg);
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+  transition: transform 150ms var(--wc-spring), box-shadow 180ms var(--wc-ease),
+    background-color 180ms var(--wc-ease);
+
+  &:hover {
+    box-shadow: 0 0 0 6px var(--wc-danger-bg);
+  }
+
+  &[data-holding="true"] {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 10px rgba(220, 38, 38, 0.16),
+      0 10px 26px -6px rgba(220, 38, 38, 0.35);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--wc-danger);
+    outline-offset: 4px;
+  }
+}
+
+.restartHoldRing {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+
+.restartHoldTrack {
+  fill: none;
+  stroke: var(--wc-danger-border);
+  stroke-width: 6;
+}
+
+.restartHoldProgress {
+  fill: none;
+  stroke: var(--wc-danger);
+  stroke-width: 6;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 40ms linear;
+}
+
+.restartHoldCore {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.restartHoldIcon {
+  font-size: 24px;
+  color: var(--wc-danger);
+}
+
+.restartHoldTimer {
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  color: var(--wc-chrome-text);
+}
+
+.restartHoldLabel {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--wc-danger);
+}
