@@ -1,16 +1,24 @@
-import { Button, Input } from 'antd';
 import {
-  FolderOutlined,
-  FileOutlined,
-  DownloadOutlined,
-  UploadOutlined,
-  FolderOpenOutlined,
-  ArrowUpOutlined,
-  ReloadOutlined,
-  ArrowRightOutlined,
   ArrowLeftOutlined,
+  ArrowRightOutlined,
+  ArrowUpOutlined,
+  DownloadOutlined,
+  FolderOpenOutlined,
+  ReloadOutlined,
+  SearchOutlined,
+  UploadOutlined,
 } from '@ant-design/icons';
-import styles from './session-tools.less';
+import { Button, Input } from 'antd';
+import { ExplorerAddressBar } from './components/ExplorerAddressBar';
+import { ExplorerEntryList } from './components/ExplorerEntryList';
+import { FileAuthBanner } from './components/FileAuthBanner';
+import { FileTransferStatus } from './components/FileTransferStatus';
+import {
+  buildPathSegments,
+  filterExplorerEntries,
+} from './components/explorer-format';
+import { Win11FolderIcon, Win11PcIcon } from './explorer-icons';
+import styles from './styles/file-explorer.less';
 import { safePath } from '@/features/web-client/files/transfer';
 import {
   LocalDirectory,
@@ -112,6 +120,17 @@ export const FilePanel = forwardRef<
   const [entries, setEntries] = useState<RemoteEntry[]>([]);
   const [progress, setProgress] = useState<FileProgress>();
   const [choosing, setChoosing] = useState(false);
+  const [localFilter, setLocalFilter] = useState('');
+  const [remoteFilter, setRemoteFilter] = useState('');
+  const [remoteDropActive, setRemoteDropActive] = useState(false);
+  const remotePathRef = useRef('');
+  const localPathRef = useRef('');
+  const pendingBrowse = useRef<((ok: boolean) => void) | undefined>(undefined);
+  const settleBrowse = (ok: boolean) => {
+    const resolve = pendingBrowse.current;
+    pendingBrowse.current = undefined;
+    resolve?.(ok);
+  };
   const uploadInput = useRef<HTMLInputElement>(null);
   const uploadTarget = useRef<
     { path: string; generation: number; operation: number } | undefined
@@ -189,7 +208,9 @@ export const FilePanel = forwardRef<
     setChoosing(false);
   };
   const resetRemote = () => {
+    settleBrowse(false);
     abortSink();
+    remotePathRef.current = '';
     setState('closed');
     setPassword('');
     setTwoFactorCode('');
@@ -199,6 +220,8 @@ export const FilePanel = forwardRef<
     setProgress(undefined);
     setPath('');
     setDraftPath('');
+    setRemoteFilter('');
+    setRemoteDropActive(false);
     setSelectedPath(undefined);
     setBrowsing(false);
   };
@@ -213,9 +236,11 @@ export const FilePanel = forwardRef<
     auditJobs.current.clear();
     resetRemote();
     local.current.dispose();
+    localPathRef.current = '';
     ++localEpoch.current;
     setLocalView(undefined);
     setLocalDraft('/');
+    setLocalFilter('');
     setLocalSelected(undefined);
     setLocalError(false);
     setLocalLoading(false);
@@ -256,19 +281,24 @@ export const FilePanel = forwardRef<
         setBrowsing(false);
         setError(event.code);
         if (event.code === 'password') setPasswordEntry(true);
+        settleBrowse(false);
         abortSink();
       } else if (event.type === 'files-event') {
         const data = event.event;
         if (data.type === 'directory') {
+          if (remotePathRef.current !== data.path) setRemoteFilter('');
+          remotePathRef.current = data.path;
           setPath(data.path);
           setDraftPath(data.path);
           setSelectedPath(undefined);
           setBrowsing(false);
           setError('');
           setEntries(data.entries);
+          settleBrowse(true);
         } else if (data.type === 'error') {
           setBrowsing(false);
           setError('files');
+          settleBrowse(false);
           abortSink();
         } else if (data.type === 'progress') {
           const item = data.progress;
@@ -312,9 +342,8 @@ export const FilePanel = forwardRef<
             }).catch(() => {});
           }
           setChoosing(false);
-          if (data.progress.phase === 'waiting') {
+          if (data.progress.phase === 'waiting')
             activeJob.current = data.progress.id;
-          }
           setProgress(data.progress);
           if (data.progress.phase === 'done') {
             clearOperationError();
@@ -451,9 +480,11 @@ export const FilePanel = forwardRef<
     try {
       const view = await local.current.choose();
       if (epoch === localEpoch.current && view) {
+        localPathRef.current = view.path;
         setLocalView(view);
         setLocalDraft(view.path);
         setLocalSelected(undefined);
+        setLocalFilter('');
       }
     } catch {
       if (epoch === localEpoch.current) setLocalError(true);
@@ -461,20 +492,29 @@ export const FilePanel = forwardRef<
       if (epoch === localEpoch.current) setLocalLoading(false);
     }
   };
-  const navigateLocal = async (next: string, refreshAfterTransfer = false) => {
-    if (!enabled || (!refreshAfterTransfer && (localLoading || busy))) return;
+  const navigateLocal = async (
+    next: string,
+    refreshAfterTransfer = false,
+  ): Promise<boolean> => {
+    if (!enabled || (!refreshAfterTransfer && (localLoading || busy)))
+      return false;
     const epoch = ++localEpoch.current;
     setLocalLoading(true);
     setLocalError(false);
     try {
       const view = await local.current.navigate(next);
       if (epoch === localEpoch.current && view) {
+        if (localPathRef.current !== view.path) setLocalFilter('');
+        localPathRef.current = view.path;
         setLocalView(view);
         setLocalDraft(view.path);
         setLocalSelected(undefined);
+        return true;
       }
+      return false;
     } catch {
       if (epoch === localEpoch.current) setLocalError(true);
+      return false;
     } finally {
       if (epoch === localEpoch.current) setLocalLoading(false);
     }
@@ -542,8 +582,13 @@ export const FilePanel = forwardRef<
     if (connected && !busy && !browsing && !localLoading && target)
       void prepareDownload(entry, target);
   };
+  const visibleLocalEntries = filterExplorerEntries(
+    localView?.entries || [],
+    localFilter,
+  );
+  const visibleRemoteEntries = filterExplorerEntries(entries, remoteFilter);
   const uploadLocal = async () => {
-    const entry = localView?.entries.find(
+    const entry = visibleLocalEntries.find(
       (item) => item.name === localSelected,
     );
     if (
@@ -573,18 +618,27 @@ export const FilePanel = forwardRef<
       }
     }
   };
-  const selected = entries.find((entry) => entry.path === selectedPath);
+  const selected = visibleRemoteEntries.find(
+    (entry) => entry.path === selectedPath,
+  );
   const canNavigate =
     enabled && connected && !busy && !browsing && !localLoading;
-  const browse = (next: string) => {
-    if (!canNavigate) return;
+  const canDropRemote = canNavigate && !!path && path !== '/';
+  const browse = (next: string): Promise<boolean> => {
+    if (!canNavigate) return Promise.resolve(false);
     try {
       const normalized = safePath(next);
+      settleBrowse(false);
       setError('');
       setBrowsing(true);
+      const pending = new Promise<boolean>((resolve) => {
+        pendingBrowse.current = resolve;
+      });
       command({ type: 'list', path: normalized });
+      return pending;
     } catch {
       setError('filePath');
+      return Promise.resolve(false);
     }
   };
   const parent =
@@ -592,127 +646,61 @@ export const FilePanel = forwardRef<
       ? '/'
       : path.slice(0, path.lastIndexOf('/')) || '/';
   const renderEntries = (localPane: boolean) => {
-    const rows = localPane
-      ? (localView?.entries || []).map((item) => ({
+    const entriesList = localPane
+      ? visibleLocalEntries.map((item) => ({
           name: item.name,
           directory: item.directory,
           path: item.name,
           size: undefined as number | undefined,
         }))
-      : entries;
-    const selected = localPane ? localSelected : selectedPath;
+      : visibleRemoteEntries;
     const allowed = localPane
       ? enabled && !!localView && !localLoading && !busy
       : canNavigate;
     return (
-      <>
-        <div
-          className={styles.fileColumns}
-          aria-hidden="true"
-          data-file-header={localPane ? 'local' : 'remote'}
-        >
-          <span>{text('fileName', 'Name')}</span>
-          <span>{text('fileSize', 'Size')}</span>
-        </div>
-        <div
-          className={styles.fileList}
-          aria-busy={localPane ? localLoading : browsing}
-          data-file-list={localPane ? 'local' : 'remote'}
-        >
-          {!rows.length && (
-            <div className={styles.emptyFiles}>
-              <FolderOpenOutlined />
-              {localPane && !localView && localDirectorySupported() ? (
-                <button
-                  type="button"
-                  disabled={!enabled || busy || localLoading}
-                  onClick={() => void chooseLocal()}
-                >
-                  {text('fileChooseLocal', 'Choose a local folder')}
-                </button>
-              ) : (
-                <span>
-                  {text(
-                    localPane && !localDirectorySupported()
-                      ? 'localDirectoryUnavailable'
-                      : !localPane && !connected
-                        ? 'fileNotConnected'
-                        : 'fileEmpty',
-                    localPane && !localDirectorySupported()
-                      ? 'Folder access is unavailable. Use file upload and browser download.'
-                      : !localPane && !connected
-                        ? 'The file connection is not ready.'
-                        : 'This directory is empty',
-                  )}
-                </span>
-              )}
-            </div>
-          )}
-          <ul
-            aria-label={text(
-              localPane ? 'localEntries' : 'fileEntries',
-              localPane ? 'Local folder contents' : 'Remote directory contents',
-            )}
-          >
-            {rows.map((entry) => (
-              <li key={entry.path}>
-                <button
-                  type="button"
-                  className={styles.fileRow}
-                  aria-label={entry.name}
-                  aria-pressed={entry.path === selected}
-                  disabled={!allowed}
-                  title={entry.name}
-                  onClick={() =>
-                    localPane
-                      ? setLocalSelected(entry.path)
-                      : setSelectedPath(entry.path)
-                  }
-                  onDoubleClick={() => {
-                    if (entry.directory)
-                      localPane
-                        ? void navigateLocal(
-                            `${localView?.path === '/' ? '' : localView?.path}/${
-                              entry.name
-                            }`,
-                          )
-                        : browse(entry.path);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' && entry.directory) {
-                      event.preventDefault();
-                      localPane
-                        ? void navigateLocal(
-                            `${localView?.path === '/' ? '' : localView?.path}/${
-                              entry.name
-                            }`,
-                          )
-                        : browse(entry.path);
-                    }
-                  }}
-                >
-                  <span className={styles.fileName}>
-                    {entry.directory ? <FolderOutlined /> : <FileOutlined />}
-                    <span>{entry.name}</span>
-                  </span>
-                  <span className={styles.fileSize}>
-                    {entry.directory || entry.size === undefined
-                      ? '—'
-                      : entry.size < 1024
-                        ? entry.size + ' B'
-                        : entry.size < 1048576
-                          ? (entry.size / 1024).toFixed(1) + ' KiB'
-                          : (entry.size / 1048576).toFixed(1) + ' MiB'}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </>
+      <ExplorerEntryList
+        pane={localPane ? 'local' : 'remote'}
+        entries={entriesList}
+        hasFilter={(localPane ? localFilter : remoteFilter).trim().length > 0}
+        selectedPath={localPane ? localSelected : selectedPath}
+        allowed={allowed}
+        loading={localPane ? localLoading : browsing}
+        showChooseLocal={localPane && !localView && localDirectorySupported()}
+        chooseLocalDisabled={!enabled || busy || localLoading}
+        emptyMessage={text(
+          localPane && !localDirectorySupported()
+            ? 'localDirectoryUnavailable'
+            : !localPane && !connected
+              ? 'fileNotConnected'
+              : 'fileEmpty',
+          localPane && !localDirectorySupported()
+            ? 'Folder access is unavailable. Use file upload and browser download.'
+            : !localPane && !connected
+              ? 'The file connection is not ready.'
+              : 'This directory is empty',
+        )}
+        listAriaLabel={text(
+          localPane ? 'localEntries' : 'fileEntries',
+          localPane ? 'Local folder contents' : 'Remote directory contents',
+        )}
+        onSelect={(entryPath) =>
+          localPane ? setLocalSelected(entryPath) : setSelectedPath(entryPath)
+        }
+        onOpenDirectory={(entry) => {
+          if (localPane) {
+            void navigateLocal(
+              `${localView?.path === '/' ? '' : localView?.path}/${entry.name}`,
+            );
+          } else {
+            void browse(entry.path);
+          }
+        }}
+        onChooseLocal={() => void chooseLocal()}
+        text={text}
+      />
     );
   };
-  const localFile = localView?.entries.find(
+  const localFile = visibleLocalEntries.find(
     (entry) => entry.name === localSelected && !entry.directory,
   );
   const disconnectFiles = () => {
@@ -734,141 +722,54 @@ export const FilePanel = forwardRef<
     input?.addEventListener('cancel', cancel);
     return () => input?.removeEventListener('cancel', cancel);
   }, []);
-  const pendingProgress =
-    progress && !['done', 'skipped', 'cancelled'].includes(progress.phase);
   return (
-    <div className={styles.filePicker}>
-      {(state === 'twoFactor' ||
-        ['authenticating', 'awaitingApproval'].includes(state)) && (
-        <div className={styles.fileAuthentication}>
-          {state === 'twoFactor' ? (
-            <>
-              <span>
-                {text(
-                  'fileTwoFactorHint',
-                  'Enter the 2FA verification code to continue the file session.',
-                )}
-              </span>
-              <div className={styles.fileAuth}>
-                <Input
-                  autoComplete="one-time-code"
-                  inputMode="numeric"
-                  aria-label={text('twoFactorCode', 'Verification code')}
-                  aria-invalid={error === 'twoFactor'}
-                  aria-describedby={
-                    error === 'twoFactor'
-                      ? 'web-client-file-2fa-error'
-                      : undefined
-                  }
-                  value={twoFactorCode}
-                  maxLength={64}
-                  onChange={(event) => {
-                    setTwoFactorCode(event.target.value);
-                    if (error === 'twoFactor') setError('');
-                  }}
-                  onPressEnter={() => {
-                    if (twoFactorCode.trim()) {
-                      if (error === 'twoFactor') setError('');
-                      post({
-                        type: 'files-2fa',
-                        code: twoFactorCode,
-                        fileGeneration: generation.current,
-                      });
-                      setTwoFactorCode('');
-                    }
-                  }}
-                />
-                {error === 'twoFactor' && (
-                  <p
-                    id="web-client-file-2fa-error"
-                    className={styles.fileError}
-                    role="alert"
-                  >
-                    {text(
-                      'error.twoFactor',
-                      'The remote device rejected this verification code. Try again.',
-                    )}
-                  </p>
-                )}
-                <div className={styles.fileAuthActions}>
-                  <Button onClick={disconnectFiles}>
-                    {text('cancelConnection', 'Cancel connection')}
-                  </Button>
-                  <Button
-                    type="primary"
-                    disabled={!twoFactorCode.trim()}
-                    onClick={() => {
-                      if (error === 'twoFactor') setError('');
-                      post({
-                        type: 'files-2fa',
-                        code: twoFactorCode,
-                        fileGeneration: generation.current,
-                      });
-                      setTwoFactorCode('');
-                    }}
-                  >
-                    {text('twoFactorSubmit', 'Verify')}
-                  </Button>
-                </div>
-              </div>
-            </>
-          ) : (
-            <>
-              <span>
-                {text(
-                  'fileApprovalHint',
-                  'Waiting for the remote device. You can enter its password if needed.',
-                )}
-              </span>
-              {!passwordEntry && (
-                <Button size="small" onClick={() => setPasswordEntry(true)}>
-                  {text('fileUsePassword', 'Use password')}
-                </Button>
-              )}
-              {passwordEntry && (
-                <div className={styles.fileAuth}>
-                  <Input.Password
-                    autoComplete="off"
-                    aria-label={text('filePassword', 'File session password')}
-                    value={password}
-                    maxLength={4096}
-                    onChange={(event) => setPassword(event.target.value)}
-                    onPressEnter={() => {
-                      if (password) {
-                        post({
-                          type: 'files-password',
-                          password,
-                          fileGeneration: generation.current,
-                        });
-                        setPassword('');
-                      }
-                    }}
-                  />
-                  <div className={styles.fileAuthActions}>
-                    <Button onClick={disconnectFiles}>
-                      {text('cancelConnection', 'Cancel connection')}
-                    </Button>
-                    <Button
-                      type="primary"
-                      disabled={!password}
-                      onClick={() => {
-                        post({
-                          type: 'files-password',
-                          password,
-                          fileGeneration: generation.current,
-                        });
-                        setPassword('');
-                      }}
-                    >
-                      {text('authenticate', 'Connect')}
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      )}
+    <div
+      className={styles.filePicker}
+      onDragOver={(event) => {
+        if (Array.from(event.dataTransfer?.types || []).includes('Files')) {
+          event.preventDefault();
+          event.dataTransfer.dropEffect = 'none';
+        }
+      }}
+      onDrop={(event) => {
+        const hasFiles =
+          Array.from(event.dataTransfer?.types || []).includes('Files') ||
+          (event.dataTransfer?.files?.length ?? 0) > 0;
+        if (hasFiles) event.preventDefault();
+      }}
+    >
+      <FileAuthBanner
+        state={state}
+        error={error}
+        twoFactorCode={twoFactorCode}
+        onTwoFactorCodeChange={(value) => {
+          setTwoFactorCode(value);
+          if (error === 'twoFactor') setError('');
+        }}
+        onSubmitTwoFactor={() => {
+          if (error === 'twoFactor') setError('');
+          post({
+            type: 'files-2fa',
+            code: twoFactorCode,
+            fileGeneration: generation.current,
+          });
+          setTwoFactorCode('');
+        }}
+        passwordEntry={passwordEntry}
+        onShowPasswordEntry={() => setPasswordEntry(true)}
+        password={password}
+        onPasswordChange={setPassword}
+        onSubmitPassword={() => {
+          post({
+            type: 'files-password',
+            password,
+            fileGeneration: generation.current,
+          });
+          setPassword('');
+        }}
+        onCancel={disconnectFiles}
+        text={text}
+      />
       <div className={styles.filePanes}>
         <section
           className={styles.filePane}
@@ -876,8 +777,12 @@ export const FilePanel = forwardRef<
           aria-label={text('localFiles', 'Local files')}
         >
           <div className={styles.filePaneHeading}>
+            <Win11PcIcon size={16} />
             <strong>{text('localFiles', 'Local files')}</strong>
-            <span title={localView?.rootName}>
+            <span
+              className={styles.explorerRootBadge}
+              title={localView?.rootName}
+            >
               {localView?.rootName ||
                 text('localFolderNotChosen', 'No folder selected')}
             </span>
@@ -908,8 +813,11 @@ export const FilePanel = forwardRef<
           </div>
           <div className={styles.fileNavigation}>
             <Button
+              type="text"
+              className={styles.explorerNavBtn}
               icon={<ArrowUpOutlined />}
               aria-label={text('localUp', 'Parent local folder')}
+              title={text('localUp', 'Parent local folder')}
               disabled={
                 !enabled ||
                 !localView ||
@@ -918,36 +826,55 @@ export const FilePanel = forwardRef<
                 busy
               }
               onClick={() => {
-                if (localView)
+                if (localView) {
                   void navigateLocal(
                     localView.path.slice(0, localView.path.lastIndexOf('/')) ||
                       '/',
                   );
+                }
               }}
             />
             <Button
+              type="text"
+              className={styles.explorerNavBtn}
               icon={<ReloadOutlined />}
               aria-label={text('localRefresh', 'Refresh local folder')}
+              title={text('localRefresh', 'Refresh local folder')}
               disabled={!enabled || !localView || localLoading || busy}
               onClick={() => refreshLocal()}
             />
-            <Input
-              aria-label={text(
+            <ExplorerAddressBar
+              ariaLabel={text(
                 'localPath',
                 'Path within the selected local folder',
               )}
-              value={localDraft}
+              breadcrumbsLabel={text(
+                'localBreadcrumbs',
+                'Local path breadcrumbs',
+              )}
+              path={localView?.path || ''}
+              draft={localDraft}
               disabled={!enabled || !localView || localLoading || busy}
-              maxLength={2048}
-              onChange={(event) => setLocalDraft(event.target.value)}
-              onPressEnter={() => void navigateLocal(localDraft)}
+              segments={localView ? buildPathSegments(localView.path) : []}
+              onDraftChange={setLocalDraft}
+              onSubmit={() => navigateLocal(localDraft)}
+              onNavigateSegment={(nextPath) => {
+                void navigateLocal(nextPath);
+              }}
+              openLabel={text('fileOpenPath', 'Open')}
+              editLabel={text('fileEditPath', 'Edit path')}
+              isRoot={!localView || localView.path === '/'}
             />
-            <Button
-              disabled={!enabled || !localView || localLoading || busy}
-              onClick={() => void navigateLocal(localDraft)}
-            >
-              {text('fileOpenPath', 'Open')}
-            </Button>
+            <Input
+              className={styles.fileFilterInput}
+              prefix={<SearchOutlined className={styles.explorerSearchIcon} />}
+              allowClear
+              aria-label={text('fileFilterLocal', 'Filter local files')}
+              placeholder={text('fileSearchPlaceholder', 'Search…')}
+              value={localFilter}
+              disabled={!enabled || !localView}
+              onChange={(event) => setLocalFilter(event.target.value)}
+            />
           </div>
           {renderEntries(true)}
         </section>
@@ -984,13 +911,73 @@ export const FilePanel = forwardRef<
         <section
           className={styles.filePane}
           data-file-pane="remote"
+          data-drop-active={remoteDropActive && canDropRemote}
           aria-label={text('remoteFiles', 'Remote files')}
+          onDragOver={(event) => {
+            const hasFiles = Array.from(
+              event.dataTransfer?.types || [],
+            ).includes('Files');
+            if (!hasFiles) return;
+            event.preventDefault();
+            event.stopPropagation();
+            if (!canDropRemote) {
+              event.dataTransfer.dropEffect = 'none';
+              if (remoteDropActive) setRemoteDropActive(false);
+              return;
+            }
+            event.dataTransfer.dropEffect = 'copy';
+            if (!remoteDropActive) setRemoteDropActive(true);
+          }}
+          onDragLeave={(event) => {
+            if (
+              !event.currentTarget.contains(event.relatedTarget as Node | null)
+            ) {
+              setRemoteDropActive(false);
+            }
+          }}
+          onDrop={(event) => {
+            setRemoteDropActive(false);
+            const hasFiles =
+              Array.from(event.dataTransfer?.types || []).includes('Files') ||
+              (event.dataTransfer?.files?.length ?? 0) > 0;
+            if (hasFiles) {
+              event.preventDefault();
+              event.stopPropagation();
+            }
+            if (!canDropRemote) return;
+            const items = Array.from(event.dataTransfer?.items || []);
+            const dropped = items.length
+              ? items.flatMap((item) => {
+                  if (item.kind !== 'file') return [];
+                  const entry = (
+                    item as DataTransferItem & {
+                      webkitGetAsEntry?: () => { isDirectory?: boolean } | null;
+                    }
+                  ).webkitGetAsEntry?.();
+                  if (entry?.isDirectory) return [];
+                  const file = item.getAsFile();
+                  return file ? [file] : [];
+                })
+              : Array.from(event.dataTransfer?.files || []);
+            if (!dropped.length) return;
+            clearOperationError();
+            setChoosing(true);
+            command({ type: 'upload', path, files: dropped });
+          }}
         >
+          {remoteDropActive && canDropRemote && (
+            <div className={styles.dropOverlay} aria-hidden="true">
+              <UploadOutlined style={{ fontSize: 28 }} />
+              <span>{text('fileDropUpload', 'Drop files to upload here')}</span>
+            </div>
+          )}
           <div className={styles.filePaneHeading}>
+            <Win11FolderIcon size={16} />
             <strong>{text('remoteFiles', 'Remote files')}</strong>
             <div className={styles.filePaneTools}>
               <Button
                 size="small"
+                className={styles.explorerCmdBtn}
                 icon={<UploadOutlined />}
                 aria-label={text('fileUploadFile', 'Upload files')}
                 title={text(
@@ -1008,7 +995,11 @@ export const FilePanel = forwardRef<
                   setChoosing(true);
                   uploadInput.current?.click();
                 }}
-              />
+              >
+                <span className={styles.explorerCmdLabel}>
+                  {text('fileUploadFile', 'Upload files')}
+                </span>
+              </Button>
               <input
                 ref={uploadInput}
                 hidden
@@ -1038,6 +1029,7 @@ export const FilePanel = forwardRef<
               />
               <Button
                 size="small"
+                className={styles.explorerCmdBtn}
                 icon={<DownloadOutlined />}
                 aria-label={text('fileSaveLocal', 'Save to this computer')}
                 title={text(
@@ -1049,33 +1041,59 @@ export const FilePanel = forwardRef<
                   if (selected && !selected.directory && canNavigate)
                     void prepareDownload(selected);
                 }}
-              />
+              >
+                <span className={styles.explorerCmdLabel}>
+                  {text('fileSaveLocal', 'Save to this computer')}
+                </span>
+              </Button>
             </div>
           </div>
           <div className={styles.fileNavigation}>
             <Button
+              type="text"
+              className={styles.explorerNavBtn}
               icon={<ArrowUpOutlined />}
               aria-label={text('fileUp', 'Parent directory')}
+              title={text('fileUp', 'Parent directory')}
               disabled={!canNavigate}
-              onClick={() => browse(parent)}
+              onClick={() => void browse(parent)}
             />
             <Button
+              type="text"
+              className={styles.explorerNavBtn}
               icon={<ReloadOutlined />}
               aria-label={text('fileRefresh', 'Refresh directory')}
+              title={text('fileRefresh', 'Refresh directory')}
               disabled={!canNavigate}
-              onClick={() => browse(path)}
+              onClick={() => void browse(path)}
+            />
+            <ExplorerAddressBar
+              ariaLabel={text('filePath', 'Remote directory')}
+              breadcrumbsLabel={text(
+                'remoteBreadcrumbs',
+                'Remote path breadcrumbs',
+              )}
+              path={path}
+              draft={draftPath}
+              disabled={!canNavigate}
+              segments={path ? buildPathSegments(path) : []}
+              onDraftChange={setDraftPath}
+              onSubmit={() => browse(draftPath)}
+              onNavigateSegment={(nextPath) => void browse(nextPath)}
+              openLabel={text('fileOpenPath', 'Open')}
+              editLabel={text('fileEditPath', 'Edit path')}
+              isRoot={!path || path === '/'}
             />
             <Input
-              aria-label={text('filePath', 'Remote directory')}
-              value={draftPath}
-              disabled={!canNavigate}
-              maxLength={2048}
-              onChange={(event) => setDraftPath(event.target.value)}
-              onPressEnter={() => browse(draftPath)}
+              className={styles.fileFilterInput}
+              prefix={<SearchOutlined className={styles.explorerSearchIcon} />}
+              allowClear
+              aria-label={text('fileFilterRemote', 'Filter remote files')}
+              placeholder={text('fileSearchPlaceholder', 'Search…')}
+              value={remoteFilter}
+              disabled={!connected}
+              onChange={(event) => setRemoteFilter(event.target.value)}
             />
-            <Button disabled={!canNavigate} onClick={() => browse(draftPath)}>
-              {text('fileOpenPath', 'Open')}
-            </Button>
           </div>
           {renderEntries(false)}
         </section>
@@ -1093,95 +1111,39 @@ export const FilePanel = forwardRef<
           )}
         </p>
       )}
-      {(pendingProgress || busy) && (
-        <div className={styles.fileStatusBar} role="status" data-file-status>
-          {pendingProgress && progress ? (
-            <>
-              <span className={styles.fileProgressName} title={progress.name}>
-                {progress.name} ·{' '}
-                {text(`filePhase.${progress.phase}`, progress.phase)}
-              </span>
-              <progress
-                max={Math.max(1, progress.total)}
-                value={progress.transferred}
-              />
-              <small>
-                {progress.transferred} / {progress.total} B
-              </small>
-            </>
-          ) : (
-            <span>{text('filePhase.waiting', 'Waiting')}</span>
-          )}
-          {(busy || choosing) && (
-            <Button
-              size="small"
-              onClick={() => {
-                abortSink();
-                setProgress(undefined);
-                command({ type: 'cancel' });
-              }}
-            >
-              {text('fileCancel', 'Cancel transfer')}
-            </Button>
-          )}
-        </div>
-      )}
-      {progress?.phase === 'conflict' && (
-        <div className={styles.fileConflict}>
-          <span>
-            {text('fileConflict', 'A remote file with this name exists.')}
-          </span>
-          <Button
-            onClick={() =>
-              command({ type: 'conflict', id: progress.id, overwrite: false })
-            }
-          >
-            {text('fileSkip', 'Keep remote file')}
-          </Button>
-          <Button
-            danger
-            onClick={() =>
-              command({ type: 'conflict', id: progress.id, overwrite: true })
-            }
-          >
-            {text('fileOverwrite', 'Overwrite remote file')}
-          </Button>
-        </div>
-      )}
-      {localConflict && (
-        <div className={styles.fileConflict}>
-          <span>
-            {text('localFileConflict', 'A local file with this name exists.')}:{' '}
-            {localConflict.entry.name}
-          </span>
-          <Button
-            onClick={() => {
-              setLocalConflict(undefined);
-              ++operation.current;
-            }}
-          >
-            {text('localKeepFile', 'Keep local file')}
-          </Button>
-          <Button
-            danger
-            onClick={() => {
-              const pending = localConflict;
-              if (
-                pending.epoch === operation.current &&
-                pending.fileGeneration === generation.current
-              )
-                void prepareDownload(
-                  pending.entry,
-                  pending.target,
-                  true,
-                  pending.epoch,
-                );
-            }}
-          >
-            {text('localOverwriteFile', 'Overwrite local file')}
-          </Button>
-        </div>
-      )}
+      <FileTransferStatus
+        progress={progress}
+        busy={busy}
+        choosing={choosing}
+        localConflictName={localConflict?.entry.name}
+        onCancelTransfer={() => {
+          abortSink();
+          setProgress(undefined);
+          command({ type: 'cancel' });
+        }}
+        onResolveRemoteConflict={(id, overwrite) =>
+          command({ type: 'conflict', id, overwrite })
+        }
+        onKeepLocalConflict={() => {
+          setLocalConflict(undefined);
+          ++operation.current;
+        }}
+        onOverwriteLocalConflict={() => {
+          const pending = localConflict;
+          if (
+            pending &&
+            pending.epoch === operation.current &&
+            pending.fileGeneration === generation.current
+          )
+            void prepareDownload(
+              pending.entry,
+              pending.target,
+              true,
+              pending.epoch,
+            );
+        }}
+        text={text}
+      />
     </div>
   );
 });

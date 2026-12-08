@@ -25,6 +25,7 @@ const dictionaries: Record<string, Record<string, string>> = {
 const english: Record<string, string> = en;
 const keys = Object.keys(english).sort();
 const sharedTerms = new Set([
+  '1 item',
   'Actions',
   'Chat',
   'Codec',

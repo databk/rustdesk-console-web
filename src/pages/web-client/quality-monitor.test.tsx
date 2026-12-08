@@ -270,22 +270,22 @@ function setup(
 }
 test('键盘移动与右下缩放，窗口改变后收回边界，背景滑块不降低文字透明度', () => {
   const { panel, resize, onClose } = setup();
-  expect(panel.style.backgroundColor).toBe('rgba(24, 36, 51, 0.8)');
+  expect(panel.style.getPropertyValue('--wc-hud-alpha')).toBe('0.88');
   expect(panel.style.opacity).toBe('');
   const title = screen.getByRole('button', { name: 'Move quality monitor' });
   fireEvent.keyDown(title, { key: 'ArrowLeft' });
-  expect(panel.style.left).toBe('654px');
+  expect(panel.style.left).toBe('626px');
   const handle = panel.querySelector('[data-quality-resize="se"]');
   if (!handle) throw new Error('Missing resize handle');
   fireEvent.keyDown(handle, { key: 'ArrowLeft' });
-  expect(panel.style.width).toBe('310px');
+  expect(panel.style.width).toBe('338px');
   fireEvent.click(screen.getByRole('button', { name: 'Monitor settings' }));
   const slider = screen.getByRole('slider', { name: 'Background opacity' });
   expect(slider.getAttribute('min')).toBe('35');
   expect(slider.getAttribute('max')).toBe('100');
   fireEvent.change(slider, { target: { value: '35' } });
   expect(screen.getByText('35%')).toBeTruthy();
-  expect(panel.style.backgroundColor).toBe('rgba(24, 36, 51, 0.35)');
+  expect(panel.style.getPropertyValue('--wc-hud-alpha')).toBe('0.35');
   expect(panel.style.opacity).toBe('');
   resize({ width: 230, height: 180 });
   expect(panel.style.left).toBe('8px');
@@ -313,22 +313,22 @@ test('拖动和缩放只处理浮窗，不把操作冒泡给远控；取消捕�
     );
     fireEvent.pointerDown(title, { button: 0, clientX: 700, clientY: 400 });
     fireEvent.pointerMove(title, { clientX: 600, clientY: 350 });
-    expect(panel.style.left).toBe('564px');
-    expect(panel.style.top).toBe('334px');
+    expect(panel.style.left).toBe('536px');
+    expect(panel.style.top).toBe('274px');
     expect(bubbled).not.toHaveBeenCalled();
     fireEvent.pointerCancel(title);
     fireEvent.pointerMove(title, { clientX: 500, clientY: 300 });
-    expect(panel.style.left).toBe('564px');
+    expect(panel.style.left).toBe('536px');
     const northwest = panel.querySelector('[data-quality-resize="nw"]');
     if (!northwest) throw new Error('Missing northwest handle');
     fireEvent.pointerDown(northwest, {
       button: 0,
-      clientX: 564,
-      clientY: 334,
+      clientX: 536,
+      clientY: 274,
     });
-    fireEvent.pointerMove(panel, { clientX: 554, clientY: 324 });
-    expect(panel.style.width).toBe('330px');
-    expect(panel.style.height).toBe('310px');
+    fireEvent.pointerMove(panel, { clientX: 526, clientY: 264 });
+    expect(panel.style.width).toBe('358px');
+    expect(panel.style.height).toBe('370px');
   } finally {
     Object.defineProperty(window, 'PointerEvent', {
       configurable: true,
@@ -373,8 +373,8 @@ test.each(['blur', 'hidden', 'fullscreen', 'resize', 'unmount'])(
       expect(title.releasePointerCapture).toHaveBeenCalledTimes(1);
       expect(captured).toBe(false);
       fireEvent.pointerMove(title, { clientX: 600, clientY: 350 });
-      expect(panel.style.left).toBe('664px');
-      expect(panel.style.top).toBe('384px');
+      expect(panel.style.left).toBe('636px');
+      expect(panel.style.top).toBe('324px');
     } finally {
       Object.defineProperty(window, 'PointerEvent', {
         configurable: true,
@@ -419,4 +419,129 @@ test('中继模式下质量监测主视图保持简洁，仅在展开帧诊断�
   ).toBe(true);
   toggleDiagnostics(panel, true);
   await screen.findByText('BBR');
+});
+
+test('实时 KPI 卡片与 SVG Sparkline 支持在 FPS、延迟、码率之间切换并在切换会话时清空历史', () => {
+  const host = document.createElement('div');
+  host.getBoundingClientRect = () =>
+    ({ width: 1000, height: 700, x: 0, y: 0, left: 0, top: 0 }) as DOMRect;
+  document.body.append(host);
+  const baseProps = {
+    ready: true,
+    sessionGuid: guid,
+    display: { x: 0, y: 0, width: 1920, height: 1080 },
+    format: { codec: 'vp9', chroma: '4:2:0' },
+    text: (_: string, fallback: string) => fallback,
+    onClose: jest.fn(),
+  };
+  const view = render(
+    React.createElement(QualityMonitor, {
+      ...baseProps,
+      reading: { fps: 30, delay: 22, videoBitrate: 2_500_000 },
+    }),
+    { container: host },
+  );
+  expect(screen.queryByRole('img', { name: /FPS|ms|Mbps/ })).toBeNull();
+  view.rerender(
+    React.createElement(QualityMonitor, {
+      ...baseProps,
+      reading: { fps: 58.4, delay: 18, videoBitrate: 4_200_000 },
+    }),
+  );
+  expect(screen.getByRole('img', { name: '58.4 FPS' })).toBeTruthy();
+  const delayCard = screen.getByRole('button', { name: /Network round trip/ });
+  fireEvent.click(delayCard);
+  expect(delayCard.getAttribute('aria-pressed')).toBe('true');
+  expect(screen.getByRole('img', { name: '18.0 ms' })).toBeTruthy();
+  const bitrateCard = screen.getByRole('button', { name: /Video bitrate/ });
+  fireEvent.click(bitrateCard);
+  expect(bitrateCard.getAttribute('aria-pressed')).toBe('true');
+  expect(screen.getByRole('img', { name: '4.2 Mbps' })).toBeTruthy();
+
+  // Switching to a new session resets rolling history so prior samples do not leak
+  view.rerender(
+    React.createElement(QualityMonitor, {
+      ...baseProps,
+      sessionGuid: 'second-session',
+      reading: { fps: 10, delay: 40, videoBitrate: 40_000 },
+    }),
+  );
+  // Configured low FPS (e.g. 10 FPS) stays neutral instead of flagged red
+  const fpsCard = screen.getByRole('button', { name: /Frame rate/ });
+  expect(fpsCard.getAttribute('data-health')).toBeNull();
+  expect(screen.queryByRole('img', { name: /FPS|ms|Mbps|Kbps/ })).toBeNull();
+  // Non-finite samples are safely ignored without corrupting SVG points
+  view.rerender(
+    React.createElement(QualityMonitor, {
+      ...baseProps,
+      sessionGuid: 'second-session',
+      reading: {
+        fps: Number.NaN,
+        delay: Number.POSITIVE_INFINITY,
+        videoBitrate: Number.NaN,
+      },
+    }),
+  );
+  expect(screen.queryByRole('img', { name: /FPS|ms|Mbps|Kbps/ })).toBeNull();
+  expect(screen.queryByText(/NaN|Infinity/)).toBeNull();
+  // Sub-Mbps bitrates format cleanly in Kbps and use dynamic Y-axis range
+  view.rerender(
+    React.createElement(QualityMonitor, {
+      ...baseProps,
+      sessionGuid: 'second-session',
+      reading: { fps: 10, delay: 38, videoBitrate: 80_000 },
+    }),
+  );
+  const lowBitrateSvg = screen.getByRole('img', { name: '80 Kbps' });
+  expect(lowBitrateSvg).toBeTruthy();
+  expect(screen.getByText('40 – 80 Kbps')).toBeTruthy();
+  const polyline = lowBitrateSvg.querySelector('polyline');
+  const ys = (polyline?.getAttribute('points') || '')
+    .trim()
+    .split(/\s+/)
+    .map((pt) => Number(pt.split(',')[1]));
+  expect(ys).toHaveLength(2);
+  expect(Math.abs(ys[0] - ys[1])).toBeGreaterThan(20);
+
+  // Switching displays or receiving an empty resetQuality() reading clears history within the same session
+  view.rerender(
+    React.createElement(QualityMonitor, {
+      ...baseProps,
+      sessionGuid: 'second-session',
+      display: { x: 1920, y: 0, width: 2560, height: 1440 },
+      reading: {},
+    }),
+  );
+  expect(screen.queryByRole('img', { name: /FPS|ms|Mbps|Kbps/ })).toBeNull();
+
+  // Sample generation reset clears history even if reading arrives immediately
+  view.rerender(
+    React.createElement(QualityMonitor, {
+      ...baseProps,
+      sessionGuid: 'second-session',
+      display: { x: 1920, y: 0, width: 2560, height: 1440 },
+      sampleGeneration: 1,
+      reading: { fps: 30, delay: 20, videoBitrate: 1_200_000 },
+    }),
+  );
+  view.rerender(
+    React.createElement(QualityMonitor, {
+      ...baseProps,
+      sessionGuid: 'second-session',
+      display: { x: 1920, y: 0, width: 2560, height: 1440 },
+      sampleGeneration: 1,
+      reading: { fps: 30, delay: 20, videoBitrate: 1_200_000 },
+    }),
+  );
+  expect(screen.getByRole('img', { name: '1.2 Mbps' })).toBeTruthy();
+  view.rerender(
+    React.createElement(QualityMonitor, {
+      ...baseProps,
+      sessionGuid: 'second-session',
+      display: { x: 1920, y: 0, width: 2560, height: 1440 },
+      sampleGeneration: 2,
+      reading: { fps: 60, delay: 15, videoBitrate: 3_000_000 },
+    }),
+  );
+  expect(screen.queryByRole('img', { name: /FPS|ms|Mbps|Kbps/ })).toBeNull();
 });

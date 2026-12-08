@@ -1,0 +1,228 @@
+/* Windows 11 Explorer Unified Breadcrumb / Editable Address Bar & Search Box.
+ * Imported inside `.filePicker` in `file-explorer.less` to maintain specificity
+ * above `.toolDialog button` and `.workbench :global(.ant-input)`.
+ */
+
+.explorerAddressBar {
+  position: relative;
+  display: flex;
+  flex: 1 1 140px;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 30px;
+  padding: 0 4px 0 8px;
+  background: var(--wc-control-bg);
+  border: 1px solid var(--wc-control-border);
+  border-bottom-color: var(--wc-border-strong);
+  border-radius: 6px;
+  transition: border-color 140ms var(--wc-ease), box-shadow 140ms var(--wc-ease),
+    background-color 140ms var(--wc-ease);
+
+  &:hover:not([data-disabled="true"]) {
+    background: var(--wc-control-hover);
+    border-color: var(--wc-border-strong);
+  }
+
+  &[data-editing="true"]:focus-within {
+    background: var(--wc-surface);
+    border-color: var(--wc-accent-border);
+    box-shadow: inset 0 -2px 0 var(--wc-accent);
+  }
+
+  &[data-disabled="true"] {
+    opacity: 0.6;
+  }
+}
+
+.explorerAddressIcon {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.explorerAddressField {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+
+  :global(.ant-input) {
+    box-sizing: border-box;
+    width: 100%;
+    height: 26px;
+    min-height: 0;
+    padding: 0 4px;
+    color: var(--wc-chrome-text);
+    font-size: 12px;
+    font-family: var(--wc-mono);
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    outline: none;
+  }
+}
+
+.explorerAddressBar[data-editing="false"] .explorerAddressInput {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.explorerBreadcrumbOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.explorerCrumbChevron {
+  flex-shrink: 0;
+  color: var(--wc-chrome-muted);
+  font-size: 9px;
+  opacity: 0.7;
+  padding: 0 1px;
+}
+
+.explorerCrumbBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-height: 0;
+  height: 22px;
+  padding: 0 6px;
+  color: var(--wc-chrome-muted);
+  font-size: 12px;
+  line-height: 22px;
+  white-space: nowrap;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 110ms var(--wc-ease), color 110ms var(--wc-ease);
+
+  &:hover:not(:disabled) {
+    color: var(--wc-chrome-text);
+    background: var(--wc-chrome-hover);
+    border-color: transparent;
+  }
+
+  &[data-current="true"] {
+    color: var(--wc-chrome-text);
+    font-weight: 600;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+  }
+}
+
+.explorerAddressSpacer {
+  display: block;
+  flex: 1 1 24px;
+  min-width: 18px;
+  min-height: 0;
+  height: 100%;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  cursor: text;
+
+  &:hover:not(:disabled) {
+    border-color: transparent;
+  }
+}
+
+.explorerAddressAction {
+  display: inline-grid;
+  flex-shrink: 0;
+  min-height: 0;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: var(--wc-chrome-muted);
+  font-size: 11px;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+  place-items: center;
+  transition: color 120ms var(--wc-ease), background-color 120ms var(--wc-ease);
+
+  &:hover:not(:disabled) {
+    color: var(--wc-chrome-text);
+    background: var(--wc-chrome-hover);
+    border-color: transparent;
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}
+
+.fileNavigation .fileFilterInput {
+  box-sizing: border-box;
+  flex: 0 1 132px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 8px;
+  font-size: 12px;
+  font-family: inherit;
+  border-radius: 6px;
+  background: var(--wc-control-bg);
+  border-color: var(--wc-control-border);
+  transition: flex-basis 180ms var(--wc-ease), border-color 140ms var(--wc-ease);
+
+  &:focus-within {
+    flex-basis: 156px;
+    border-color: var(--wc-accent-border);
+    box-shadow: inset 0 -2px 0 var(--wc-accent);
+  }
+
+  :global(.ant-input) {
+    height: 100%;
+    min-height: 0;
+    padding: 0;
+    font-size: 12px;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+
+  :global(.ant-input-clear-icon) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+    height: auto;
+    padding: 0;
+    color: var(--wc-chrome-muted);
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+
+    &:hover:not(:disabled) {
+      color: var(--wc-chrome-text);
+      border-color: transparent;
+    }
+  }
+}
+
+.explorerSearchIcon {
+  color: var(--wc-chrome-muted);
+  font-size: 12px;
+}

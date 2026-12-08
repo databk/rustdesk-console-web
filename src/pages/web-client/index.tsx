@@ -254,6 +254,7 @@ export default function WebClientPage() {
   const qualityEnabledRef = useRef(false);
   qualityEnabledRef.current = qualityEnabled;
   const [qualityReading, setQualityReading] = useState<QualityReading>({});
+  const [qualityGeneration, setQualityGeneration] = useState(0);
   const qualitySampler = useRef(new QualitySampler());
   const qualityRequest = useRef(0);
   const drawnFrames = useRef(0);
@@ -404,6 +405,7 @@ export default function WebClientPage() {
   const resetQuality = () => {
     ++qualityRequest.current;
     qualitySampler.current.reset();
+    setQualityGeneration((n) => n + 1);
     setQualityReading({});
   };
   const clearDisplay = () => {
@@ -2990,6 +2992,7 @@ export default function WebClientPage() {
             <QualityMonitor
               reading={qualityReading}
               sessionGuid={grant.current.current()?.sessionGuid}
+              sampleGeneration={qualityGeneration}
               transport={activeTransport}
               webrtcRoute={webrtcRoute}
               transportFallback={transportFallback}

@@ -433,6 +433,18 @@ export function FileDialog({
         event.stopPropagation();
         if (event.key === 'Escape' && !event.nativeEvent.isComposing) close();
       }}
+      onDragOver={(event) => {
+        if (Array.from(event.dataTransfer?.types || []).includes('Files')) {
+          event.preventDefault();
+          event.dataTransfer.dropEffect = 'none';
+        }
+      }}
+      onDrop={(event) => {
+        const hasFiles =
+          Array.from(event.dataTransfer?.types || []).includes('Files') ||
+          (event.dataTransfer?.files?.length ?? 0) > 0;
+        if (hasFiles) event.preventDefault();
+      }}
     >
       <header className={styles.fileDialogHeader}>
         <button
