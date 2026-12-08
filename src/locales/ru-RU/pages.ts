@@ -14,6 +14,7 @@ import userGroups from './pages/userGroups';
 import settings from './pages/settings';
 import dashboard from './pages/dashboard';
 import serverSettings from './pages/serverSettings';
+import servers from './pages/servers';
 import common from './pages/common';
 
 export default {
@@ -33,5 +34,6 @@ export default {
   ...settings,
   ...dashboard,
   ...serverSettings,
+  ...servers,
   ...common,
 };
