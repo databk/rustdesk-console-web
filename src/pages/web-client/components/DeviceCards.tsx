@@ -1,4 +1,5 @@
 import {
+  CameraOutlined,
   CheckOutlined,
   CopyOutlined,
   StarFilled,
@@ -6,6 +7,7 @@ import {
 } from '@ant-design/icons';
 import React from 'react';
 import styles from '../styles/device-picker.less';
+import type { SessionMode } from '../types';
 import { OsIcon } from './OsBadge';
 
 export interface DeviceMeta {
@@ -13,6 +15,7 @@ export interface DeviceMeta {
   name?: string;
   os?: string;
   group?: string;
+  mode?: SessionMode;
 }
 
 export function toDeviceMeta(device: API.DeviceItem): DeviceMeta {
@@ -26,19 +29,25 @@ export function toDeviceMeta(device: API.DeviceItem): DeviceMeta {
 
 function DeviceQuickActions({
   device,
+  disabled,
   favorite,
   copied,
+  onLaunchCamera,
   onToggleFavorite,
   onCopyId,
   text,
 }: {
   device: API.DeviceItem;
+  disabled: boolean;
   favorite: boolean;
   copied: boolean;
+  onLaunchCamera?: (device: API.DeviceItem) => void;
   onToggleFavorite?: (meta: DeviceMeta) => void;
   onCopyId: (id: string) => void;
   text: (key: string, fallback: string) => string;
 }) {
+  const name = device.info?.device_name || device.id;
+  const cameraLabel = text('connectCamera', 'View camera');
   const favLabel = text(
     favorite ? 'unfavoriteDevice' : 'favoriteDevice',
     favorite ? 'Remove from favorites' : 'Pin to favorites',
@@ -48,6 +57,17 @@ function DeviceQuickActions({
     : text('copyDeviceId', 'Copy ID');
   return (
     <div className={styles.cardQuickActions}>
+      {onLaunchCamera && (
+        <button
+          type="button"
+          disabled={disabled}
+          aria-label={`${cameraLabel}: ${name}`}
+          title={cameraLabel}
+          onClick={() => onLaunchCamera(device)}
+        >
+          <CameraOutlined />
+        </button>
+      )}
       {onToggleFavorite && (
         <button
           type="button"
@@ -78,6 +98,7 @@ export function DeviceGridCard({
   favorite,
   copied,
   onLaunch,
+  onLaunchCamera,
   onToggleFavorite,
   onCopyId,
   text,
@@ -87,6 +108,7 @@ export function DeviceGridCard({
   favorite: boolean;
   copied: boolean;
   onLaunch: (device: API.DeviceItem) => void;
+  onLaunchCamera?: (device: API.DeviceItem) => void;
   onToggleFavorite?: (meta: DeviceMeta) => void;
   onCopyId: (id: string) => void;
   text: (key: string, fallback: string) => string;
@@ -135,8 +157,10 @@ export function DeviceGridCard({
         </div>
         <DeviceQuickActions
           device={device}
+          disabled={disabled}
           favorite={favorite}
           copied={copied}
+          onLaunchCamera={onLaunchCamera}
           onToggleFavorite={onToggleFavorite}
           onCopyId={onCopyId}
           text={text}
@@ -152,6 +176,7 @@ export function DeviceListRow({
   favorite,
   copied,
   onLaunch,
+  onLaunchCamera,
   onToggleFavorite,
   onCopyId,
   text,
@@ -161,6 +186,7 @@ export function DeviceListRow({
   favorite: boolean;
   copied: boolean;
   onLaunch: (device: API.DeviceItem) => void;
+  onLaunchCamera?: (device: API.DeviceItem) => void;
   onToggleFavorite?: (meta: DeviceMeta) => void;
   onCopyId: (id: string) => void;
   text: (key: string, fallback: string) => string;
@@ -224,8 +250,10 @@ export function DeviceListRow({
       <td className={styles.colActions}>
         <DeviceQuickActions
           device={device}
+          disabled={disabled}
           favorite={favorite}
           copied={copied}
+          onLaunchCamera={onLaunchCamera}
           onToggleFavorite={onToggleFavorite}
           onCopyId={onCopyId}
           text={text}

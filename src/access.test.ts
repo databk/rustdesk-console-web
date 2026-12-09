@@ -100,30 +100,41 @@ test('device operators cannot acquire global server controls', () => {
   expect(observer.canServersBan).toBe(false);
 });
 
-test('网页远控必须专门授权，文件权限不能独立打开网页连接', () => {
+test('网页远控必须专门授权，文件与摄像头权限不能独立打开网页连接', () => {
   const ordinary = createAccess({
     currentUser: { is_admin: false },
     permissions: { permissions: ['devices.view'], scopes: {} },
   });
   expect(ordinary.canWebClientConnect).toBe(false);
   expect(ordinary.canWebClientFileTransfer).toBe(false);
+  expect(ordinary.canWebClientViewCamera).toBe(false);
   const fileOnly = createAccess({
     currentUser: { is_admin: false },
     permissions: { permissions: ['web_client.file_transfer'], scopes: {} },
   });
   expect(fileOnly.canWebClientFileTransfer).toBe(false);
+  const cameraOnly = createAccess({
+    currentUser: { is_admin: false },
+    permissions: { permissions: ['web_client.view_camera'], scopes: {} },
+  });
+  expect(cameraOnly.canWebClientViewCamera).toBe(false);
   const granted = createAccess({
     currentUser: { is_admin: false },
     permissions: {
-      permissions: ['web_client.connect', 'web_client.file_transfer'],
+      permissions: [
+        'web_client.connect',
+        'web_client.file_transfer',
+        'web_client.view_camera',
+      ],
       scopes: {},
     },
   });
   expect(granted.canWebClientConnect).toBe(true);
   expect(granted.canWebClientFileTransfer).toBe(true);
-  expect(
-    createAccess({ currentUser: { is_admin: true } }).canWebClientConnect,
-  ).toBe(true);
+  expect(granted.canWebClientViewCamera).toBe(true);
+  const adminAccess = createAccess({ currentUser: { is_admin: true } });
+  expect(adminAccess.canWebClientConnect).toBe(true);
+  expect(adminAccess.canWebClientViewCamera).toBe(true);
   expect(routes.find((route) => route.path === '/web-client')?.access).toBe(
     'canWebClientConnect',
   );

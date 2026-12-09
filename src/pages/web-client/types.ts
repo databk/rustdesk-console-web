@@ -20,6 +20,8 @@ export type ToolName =
   | 'audio'
   | 'notices';
 
+export type SessionMode = 'desktop' | 'camera';
+
 export interface SessionTab {
   key: string;
   targetId: string;
@@ -27,7 +29,7 @@ export interface SessionTab {
   os?: string;
   createdAt: number;
   forceRelay?: boolean;
-  mode?: 'desktop' | 'camera';
+  mode?: SessionMode;
   /** Primary tab slot reuses the pre-warmed worker created on page mount. */
   isPrimary?: boolean;
   /** Incrementing nonce to force reconnect in place when retrying. */

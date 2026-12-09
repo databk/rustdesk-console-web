@@ -74,12 +74,14 @@ function buildDevicesQuery(
 
 export function DevicePicker({
   disabled,
+  canViewCamera = false,
   onConnect,
   onConnectWithMeta,
   onToggleFavorite,
   isFavorite,
 }: {
   disabled: boolean;
+  canViewCamera?: boolean;
   onConnect: (id: string) => void;
   onConnectWithMeta?: (device: DeviceMeta) => void;
   onToggleFavorite?: (device: DeviceMeta) => void;
@@ -308,9 +310,15 @@ export function DevicePicker({
   const pages = Math.max(1, Math.ceil((current?.total || 0) / PAGE_SIZE));
 
   const launch = (device: API.DeviceItem) => {
-    if (onConnectWithMeta) onConnectWithMeta(toDeviceMeta(device));
+    if (onConnectWithMeta)
+      onConnectWithMeta({ ...toDeviceMeta(device), mode: 'desktop' });
     else onConnect(device.id);
   };
+  const launchCamera =
+    canViewCamera && onConnectWithMeta
+      ? (device: API.DeviceItem) =>
+          onConnectWithMeta({ ...toDeviceMeta(device), mode: 'camera' })
+      : undefined;
 
   const copyDeviceId = (deviceId: string) => {
     const write = navigator.clipboard?.writeText?.(deviceId);
@@ -449,6 +457,11 @@ export function DevicePicker({
               favorite={isFavorite?.(device.id) ?? false}
               copied={copiedId === device.id}
               onLaunch={launch}
+              onLaunchCamera={
+                launchCamera && device.can_view_camera === true
+                  ? launchCamera
+                  : undefined
+              }
               onToggleFavorite={onToggleFavorite}
               onCopyId={copyDeviceId}
               text={text}
@@ -487,6 +500,11 @@ export function DevicePicker({
                   favorite={isFavorite?.(device.id) ?? false}
                   copied={copiedId === device.id}
                   onLaunch={launch}
+                  onLaunchCamera={
+                    launchCamera && device.can_view_camera === true
+                      ? launchCamera
+                      : undefined
+                  }
                   onToggleFavorite={onToggleFavorite}
                   onCopyId={copyDeviceId}
                   text={text}

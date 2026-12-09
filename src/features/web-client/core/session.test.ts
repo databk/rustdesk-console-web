@@ -56,6 +56,7 @@ function fixture(
     salt?: string;
     challenge?: string;
     wrongPassword?: boolean;
+    loginError?: string;
     wrongIdentity?: boolean;
     offline?: boolean;
     deny?: boolean;
@@ -71,6 +72,8 @@ function fixture(
     peerInfo?: hbb.IPeerInfo;
     advertisedRelay?: string;
     relayServerUrl?: string;
+    iceServers?: import('./profile').IceServer[];
+    rtcFactory?: ConstructorParameters<typeof RemoteSession>[5];
     videoFlow?: import('./session').VideoFlowMode;
     credentials?: Pick<
       import('./remembered-credentials').RememberedCredentials,
@@ -87,6 +90,7 @@ function fixture(
   const errors: string[] = [];
   const security: (cryptography.KxVersion | undefined)[] = [];
   const exchanges: hbb.IPublicKey[] = [];
+  const punchHoleRequests: hbb.IPunchHoleRequest[] = [];
   const relayRequests: hbb.IRequestRelay[] = [];
   const permissions: {
     keyboard: boolean;
@@ -137,7 +141,9 @@ function fixture(
       openedUrls.push(url);
       let socket: Socket;
       if (url.endsWith('/id')) {
-        socket = new Socket(() =>
+        socket = new Socket((bytes) => {
+          const punch = hbb.RendezvousMessage.decode(bytes).punchHoleRequest;
+          if (punch) punchHoleRequests.push(punch);
           socket.receive(
             hbb.RendezvousMessage.encode(
               options.offline
@@ -161,8 +167,8 @@ function fixture(
                     },
                   },
             ).finish(),
-          ),
-        );
+          );
+        });
       } else {
         stage = 0;
         cipher?.dispose();
@@ -218,7 +224,9 @@ function fixture(
           if (message.loginRequest && options.clickOnly) {
             send({ loginResponse: { error: 'No Password Access' } });
           } else if (message.loginRequest?.password?.length) {
-            if (options.wrongPassword)
+            if (options.loginError)
+              send({ loginResponse: { error: options.loginError } });
+            else if (options.wrongPassword)
               send({ loginResponse: { error: 'Wrong Password' } });
             else if (options.deny)
               send({ loginResponse: { error: 'Rejected' } });
@@ -255,6 +263,7 @@ function fixture(
     options.kind,
     options.credentials,
     options.videoFlow,
+    options.rtcFactory,
   );
   active.push(session);
   const profile = {
@@ -264,9 +273,10 @@ function fixture(
       server.publicKey,
       sodium.base64_variants.ORIGINAL,
     ),
+    ...(options.iceServers ? { iceServers: options.iceServers } : {}),
   };
-  const connect = (reuse?: FileAuthentication) =>
-    session.connect(profile, id, reuse);
+  const connect = (reuse?: FileAuthentication, mode?: 'desktop' | 'camera') =>
+    session.connect(profile, id, reuse, mode);
   return {
     session,
     serverKey: server,
@@ -277,6 +287,7 @@ function fixture(
     errors,
     security,
     exchanges,
+    punchHoleRequests,
     relayRequests,
     permissions,
     permissionMessageCounts,
@@ -3172,4 +3183,152 @@ test('WebRTC DataChannel closing during pending Console takeover aborts immediat
   expect(errors).toEqual(['transport']);
   expect(states.at(-1)).toBe('failed');
   expect(channel.sent).toHaveLength(0);
+});
+
+test('摄像头模式拒绝未声明 support_view_camera 的旧被控端桌面回复，并区分无可用摄像头', async () => {
+  // 1. Legacy RustDesk 1.3.8 returns desktop displays without platformAdditions.support_view_camera
+  const legacy = fixture({
+    peerInfo: {
+      platform: 'Windows',
+      version: '1.3.8',
+      displays: [{ x: 0, y: 0, width: 1920, height: 1080 }],
+    },
+  });
+  const legacyRun = legacy.connect(undefined, 'camera');
+  await until(() => legacy.states.includes('authenticating'));
+  await legacy.session.submitPassword('fixture secret');
+  await legacyRun;
+  expect(legacy.errors).toEqual(['cameraUnsupported']);
+  expect(legacy.states).not.toContain('connected');
+  expect(legacy.states.at(-1)).toBe('failed');
+  expect(legacy.authentication).not.toContain(true);
+  expect(legacy.messages.some((m) => !!m.peerInfo)).toBe(false);
+  expect(legacy.clientMessages.some((m) => !!m.misc?.captureDisplays)).toBe(
+    false,
+  );
+
+  // 2. Supported peer with 0 cameras fails with noCamera (distinct from cameraUnsupported)
+  const emptyCam = fixture({
+    peerInfo: {
+      platform: 'Windows',
+      version: '1.4.9',
+      platformAdditions: JSON.stringify({ support_view_camera: true }),
+      displays: [],
+    },
+  });
+  const emptyRun = emptyCam.connect(undefined, 'camera');
+  await until(() => emptyCam.states.includes('authenticating'));
+  await emptyCam.session.submitPassword('fixture secret');
+  await emptyRun;
+  expect(emptyCam.errors).toEqual(['noCamera']);
+  expect(emptyCam.states).not.toContain('connected');
+
+  // 3. Supported peer with camera displays connects cleanly over Controlled Relay (never constructs RTCPeerConnection even with working rtcFactory)
+  const makeFakeRtc = () => {
+    const createPeer = jest.fn(() => {
+      const channel = {
+        binaryType: 'arraybuffer',
+        readyState: 'connecting',
+        bufferedAmount: 0,
+        bufferedAmountLowThreshold: 0,
+        onopen: null,
+        onclose: null,
+        onerror: null,
+        onmessage: null,
+        onbufferedamountlow: null,
+        send: jest.fn(),
+        close: jest.fn(),
+      };
+      return {
+        localDescription: {
+          type: 'offer',
+          sdp: 'v=0\r\na=fingerprint:sha-256 11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00\r\na=setup:actpass\r\n',
+        },
+        iceGatheringState: 'complete',
+        iceConnectionState: 'new',
+        connectionState: 'new',
+        onicecandidate: null,
+        oniceconnectionstatechange: null,
+        onconnectionstatechange: null,
+        createDataChannel: jest.fn(() => channel),
+        createOffer: jest.fn(async () => ({
+          type: 'offer',
+          sdp: 'v=0\r\na=fingerprint:sha-256 11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00\r\na=setup:actpass\r\n',
+        })),
+        setLocalDescription: jest.fn(async () => {}),
+        setRemoteDescription: jest.fn(async () => {}),
+        addIceCandidate: jest.fn(async () => {}),
+        close: jest.fn(),
+      } as unknown as RTCPeerConnection;
+    });
+    return {
+      createPeer,
+      rtcFactory: {
+        RTCPeerConnection: function (this: unknown) {
+          return createPeer();
+        } as unknown as typeof RTCPeerConnection,
+      },
+    };
+  };
+
+  const camRtc = makeFakeRtc();
+  const supported = fixture({
+    iceServers: [{ urls: 'stun:stun.example.test:3478' }],
+    rtcFactory: camRtc.rtcFactory,
+    peerInfo: {
+      platform: 'Windows',
+      version: '1.4.9',
+      platformAdditions: JSON.stringify({ support_view_camera: true }),
+      displays: [{ x: 0, y: 0, width: 1280, height: 720, name: 'HD Cam' }],
+    },
+  });
+  const okRun = supported.connect(undefined, 'camera');
+  await until(() => supported.states.includes('authenticating'));
+  await supported.session.submitPassword('fixture secret');
+  await until(() => supported.states.includes('connected'));
+  expect(supported.errors).toEqual([]);
+  expect(supported.authentication).toContain(true);
+  expect(camRtc.createPeer).not.toHaveBeenCalled();
+  expect(supported.relayRequests[0]?.connType).toBe(hbb.ConnType.VIEW_CAMERA);
+  expect(supported.punchHoleRequests[0]?.connType).toBe(
+    hbb.ConnType.VIEW_CAMERA,
+  );
+  expect(supported.punchHoleRequests[0]?.webrtcSdpOffer || '').toBe('');
+  supported.session.disconnect();
+  await okRun;
+
+  // Positive control: desktop mode with the same iceServers + rtcFactory DOES create a WebRTC offer
+  const desktopRtc = makeFakeRtc();
+  const desktopCtrl = fixture({
+    iceServers: [{ urls: 'stun:stun.example.test:3478' }],
+    rtcFactory: desktopRtc.rtcFactory,
+  });
+  const desktopRun = desktopCtrl.connect(undefined, 'desktop');
+  await until(() => desktopCtrl.punchHoleRequests.length > 0);
+  expect(desktopRtc.createPeer).toHaveBeenCalledTimes(1);
+  expect(desktopCtrl.punchHoleRequests[0]?.connType).toBe(
+    hbb.ConnType.DEFAULT_CONN,
+  );
+  expect(desktopCtrl.punchHoleRequests[0]?.webrtcSdpOffer).toBeTruthy();
+  desktopCtrl.session.disconnect();
+  await desktopRun;
+});
+
+test('摄像头模式收到远端拒绝权限时保留同设备已记住的桌面凭据', async () => {
+  const remembered = await cryptography.derivePasswordHash(
+    'fixture secret',
+    'salt',
+  );
+  const credentials = credentialHooks();
+  credentials.load.mockResolvedValue(remembered.slice());
+  const f = fixture({
+    credentials,
+    loginError: 'No permission of viewing camera',
+  });
+  const run = f.connect(undefined, 'camera');
+  await run;
+  expect(f.errors).toEqual(['cameraDenied']);
+  expect(f.states.at(-1)).toBe('failed');
+  expect(credentials.load).toHaveBeenCalledTimes(1);
+  expect(credentials.forget).not.toHaveBeenCalled();
 });

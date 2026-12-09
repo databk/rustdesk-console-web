@@ -283,6 +283,29 @@ const ConsoleAudit: React.FC = () => {
                   })}
                   : {selectedWebClientContext.targetId || '-'}
                 </Typography.Paragraph>
+                {selectedWebClientContext.kind && (
+                  <Typography.Paragraph>
+                    {intl.formatMessage({
+                      id: 'webClient.connectionMode',
+                      defaultMessage: 'Connection mode',
+                    })}
+                    :{' '}
+                    {selectedWebClientContext.kind === 'camera'
+                      ? intl.formatMessage({
+                          id: 'webClient.modeCamera',
+                          defaultMessage: 'Camera',
+                        })
+                      : selectedWebClientContext.kind === 'file'
+                        ? intl.formatMessage({
+                            id: 'webClient.files',
+                            defaultMessage: 'Files',
+                          })
+                        : intl.formatMessage({
+                            id: 'webClient.modeDesktop',
+                            defaultMessage: 'Desktop',
+                          })}
+                  </Typography.Paragraph>
+                )}
                 <Typography.Paragraph>
                   {intl.formatMessage({
                     id: 'pages.audits.webClient.source',

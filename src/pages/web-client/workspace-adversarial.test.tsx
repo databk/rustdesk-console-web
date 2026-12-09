@@ -27,21 +27,32 @@ const profile = {
   relayServerUrl: 'wss://example.test/relay',
   serverPublicKey: 'pk',
   webrtcEnabled: true,
+  cameraSupported: true,
   iceServers: [{ urls: 'stun:stun.example.com:3478' }],
 };
 
 let mockSearch = '';
 let mockAccount: string | undefined = 'acct-1';
-let mockOwner: { guid: string } | undefined;
+let mockIsAdmin = false;
+let mockOwner: { guid: string; is_admin?: boolean } | undefined;
 function mockCurrentUser() {
   if (!mockAccount) return undefined;
-  if (mockOwner?.guid !== mockAccount) mockOwner = { guid: mockAccount };
+  if (mockOwner?.guid !== mockAccount || mockOwner?.is_admin !== mockIsAdmin) {
+    mockOwner = { guid: mockAccount, is_admin: mockIsAdmin };
+  }
   return mockOwner;
 }
-let mockConfiguration: typeof profile | { enabled: false } = profile;
-const mockPermissions = ['web_client.connect', 'web_client.file_transfer'];
+let mockConfiguration:
+  | (Omit<typeof profile, 'cameraSupported'> & { cameraSupported?: boolean })
+  | { enabled: false } = profile;
+let mockPermissions = ['web_client.connect', 'web_client.file_transfer'];
 const mockAuthorize =
-  jest.fn<(id: string) => Promise<Record<string, unknown>>>();
+  jest.fn<
+    (
+      id: string,
+      mode?: 'desktop' | 'camera',
+    ) => Promise<Record<string, unknown>>
+  >();
 const mockEnd = jest.fn<() => Promise<{ ended: boolean }>>();
 const mockCreateWorker = jest.fn<() => Promise<Worker>>();
 const mockChooseRecording = jest.fn<() => Promise<unknown>>();
@@ -174,7 +185,8 @@ jest.mock('antd', () => {
 });
 
 jest.mock('@/services/rustdesk-console/webClient', () => ({
-  createWebClientSession: (id: string) => mockAuthorize(id),
+  createWebClientSession: (id: string, mode?: 'desktop' | 'camera') =>
+    mockAuthorize(id, mode),
   createWebClientFileSession: jest.fn(),
   endWebClientSession: () => mockEnd(),
   reportWebClientEvent: jest.fn<() => Promise<void>>().mockResolvedValue(),
@@ -294,7 +306,9 @@ beforeEach(() => {
   window.localStorage.clear();
   mockSearch = '';
   mockAccount = 'acct-1';
+  mockIsAdmin = false;
   mockConfiguration = profile;
+  mockPermissions = ['web_client.connect', 'web_client.file_transfer'];
   workers = [];
   grantSeq = 0;
   mockAuthorize.mockReset().mockImplementation(async () => makeGrant());
@@ -949,7 +963,35 @@ test('[P3] Ctrl+Alt+Shift 热键在固定或打开面板时也能正常收起控
   ).toBeTruthy();
 });
 
+test('[PR2] 无 web_client.view_camera 权限时隐藏模式切换并拒绝 mode=camera 自动连接', async () => {
+  mockSearch = '?id=444444444&connect=1&mode=camera';
+  render(React.createElement(WebClientPage));
+  await waitFor(() => expect(workers[0]?.onmessage).toBeDefined());
+  workers[0].emit({
+    type: 'ready',
+    secureContext: true,
+    videoDecoder: true,
+    generation: 0,
+  });
+  expect(screen.queryByRole('group', { name: 'Connection mode' })).toBeNull();
+  expect(mockAuthorize).not.toHaveBeenCalled();
+  expect(
+    workers[0].postMessage.mock.calls.some(([m]) => m.type === 'connect'),
+  ).toBe(false);
+
+  // Manual Connect in Lobby still connects as desktop (not blocked by URL mode=camera)
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+  });
+  expect(mockAuthorize).toHaveBeenCalledWith('444444444', undefined);
+});
+
 test('[P1/P2] mode=camera 链接保留摄像头模式并屏蔽键鼠输入；非法 ID 失败不回退重试旧设备', async () => {
+  mockPermissions = [
+    'web_client.connect',
+    'web_client.file_transfer',
+    'web_client.view_camera',
+  ];
   mockSearch = '?id=444444444&connect=1&mode=camera';
   render(React.createElement(WebClientPage));
   await waitFor(() => expect(workers[0]?.onmessage).toBeDefined());
@@ -968,6 +1010,7 @@ test('[P1/P2] mode=camera 链接保留摄像头模式并屏蔽键鼠输入；非
       }),
     ),
   );
+  expect(mockAuthorize).toHaveBeenCalledWith('444444444', 'camera');
 
   // Retry after failure must still preserve mode: 'camera'
   workers[0].emit({
@@ -1017,4 +1060,191 @@ test('[P1/P2] mode=camera 链接保留摄像头模式并屏蔽键鼠输入；非
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   });
   expect(mockAuthorize).not.toHaveBeenCalled();
+});
+
+test('[P2] 摄像头申请授权期间被撤权时，回收迟到授权并退出 connecting 进入 failed/authorization', async () => {
+  mockPermissions = ['web_client.connect', 'web_client.view_camera'];
+  let resolveGrant!: (value: Record<string, unknown>) => void;
+  mockAuthorize.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        resolveGrant = resolve;
+      }),
+  );
+
+  const view = render(React.createElement(WebClientPage));
+  await waitFor(() => expect(workers[0]?.onmessage).toBeDefined());
+  workers[0].emit({
+    type: 'ready',
+    secureContext: true,
+    videoDecoder: true,
+    generation: 0,
+  });
+
+  // Switch to camera mode: WebRTC toggle is hidden for camera (controlled relay only)
+  fireEvent.click(screen.getByRole('button', { name: 'Camera' }));
+  expect(
+    screen.queryByRole('switch', { name: 'Prefer WebRTC P2P direct' }),
+  ).toBeNull();
+
+  fireEvent.change(screen.getByLabelText('Remote ID'), {
+    target: { value: '555555555' },
+  });
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+  });
+  expect(mockAuthorize).toHaveBeenCalledWith('555555555', 'camera');
+
+  // Revoke camera permission while keeping desktop connect permission before grant resolves
+  mockPermissions = ['web_client.connect'];
+  view.rerender(React.createElement(WebClientPage));
+
+  await act(async () => {
+    resolveGrant({ ...makeGrant(), kind: 'camera' });
+  });
+
+  await waitFor(() => expect(mockEnd).toHaveBeenCalledTimes(1));
+  expect(
+    workers[0].postMessage.mock.calls.some(([m]) => m.type === 'connect'),
+  ).toBe(false);
+  // Session must exit 'connecting' cleanly into 'failed' so Retry / Lobby stay usable
+  expect(
+    document
+      .querySelector('[data-session-state]')
+      ?.getAttribute('data-session-state'),
+  ).toBe('failed');
+  expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+});
+
+test('[P2/P3] 摄像头走受控中继不传 iceServers、旧后端对超管隐藏入口、同设备双会话与显示面板区分模式', async () => {
+  // 1. Old backend (cameraSupported absent): even super admin hides camera entry & blocks ?mode=camera
+  mockIsAdmin = true;
+  mockConfiguration = {
+    enabled: true,
+    idServerUrl: 'wss://example.test/id',
+    relayServerUrl: 'wss://example.test/relay',
+    serverPublicKey: 'pk',
+    webrtcEnabled: true,
+    iceServers: [{ urls: 'stun:stun.example.com:3478' }],
+  };
+  mockSearch = '?id=444444444&connect=1&mode=camera';
+  const oldView = render(React.createElement(WebClientPage));
+  await waitFor(() => expect(workers[0]?.onmessage).toBeDefined());
+  workers[0].emit({
+    type: 'ready',
+    secureContext: true,
+    videoDecoder: true,
+    generation: 0,
+  });
+  expect(screen.queryByRole('group', { name: 'Connection mode' })).toBeNull();
+  expect(mockAuthorize).not.toHaveBeenCalled();
+  oldView.unmount();
+
+  // 2. New backend: camera connects without iceServers, hides Retry via Relay & Remote cursor, and Lobby/TabBar distinguish mode
+  workers = [];
+  mockConfiguration = profile;
+  mockSearch = '';
+  mockAuthorize.mockImplementation(async (_id, mode) => ({
+    ...makeGrant(),
+    kind: mode === 'camera' ? 'camera' : 'desktop',
+  }));
+  render(React.createElement(WebClientPage));
+  await waitFor(() => expect(workers[0]?.onmessage).toBeDefined());
+  workers[0].emit({
+    type: 'ready',
+    secureContext: true,
+    videoDecoder: true,
+    generation: 0,
+  });
+
+  // Select Camera mode, then click primary action of a device without can_view_camera: must stay Desktop
+  fireEvent.click(screen.getByRole('button', { name: 'Camera' }));
+  await act(async () => {
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Connect: Office-A (111111111)',
+      }),
+    );
+  });
+  expect(mockAuthorize).toHaveBeenCalledWith('111111111', undefined);
+  makeReadyDesktop(workers[0], 'Office-A');
+  openVisibleTool('Disconnect');
+  mockAuthorize.mockClear();
+  workers[0].postMessage.mockClear();
+
+  // Open camera tab for 444444444 via manual ID with Camera mode selected
+  fireEvent.click(screen.getByRole('button', { name: 'Camera' }));
+  fireEvent.change(screen.getByLabelText('Remote ID'), {
+    target: { value: '444444444' },
+  });
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+  });
+  await waitFor(() =>
+    expect(workers[0].postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'connect', mode: 'camera' }),
+    ),
+  );
+  const cameraConnectCall = workers[0].postMessage.mock.calls.find(
+    ([m]) => m.type === 'connect',
+  )?.[0] as { profile?: { iceServers?: unknown } };
+  expect(cameraConnectCall?.profile?.iceServers).toBeUndefined();
+
+  // Failure stage on camera mode must not offer "Retry via Relay" (already on relay)
+  workers[0].emit({
+    type: 'state',
+    state: 'failed',
+    generation: workers[0].generation,
+  });
+  expect(screen.queryByRole('button', { name: 'Retry via Relay' })).toBeNull();
+
+  // Connect camera cleanly and verify Display panel hides dead Remote cursor toggle
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  });
+  makeReadyDesktop(workers[0], 'DUAL-HOST');
+  openVisibleTool('Display');
+  expect(screen.queryByRole('switch', { name: 'Remote cursor' })).toBeNull();
+  expect(screen.getByRole('switch', { name: 'Zoom cursor' })).toBeTruthy();
+
+  // Open desktop session for the SAME device -> Lobby shows distinct chips & close buttons
+  openVisibleTool('New session');
+  fireEvent.click(screen.getByRole('button', { name: 'Desktop' }));
+  fireEvent.change(screen.getByLabelText('Remote ID'), {
+    target: { value: '444444444' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+  await waitFor(() => expect(workers[1]?.onmessage).toBeDefined());
+  workers[1].emit({
+    type: 'ready',
+    secureContext: true,
+    videoDecoder: true,
+    generation: 0,
+  });
+  await waitFor(() =>
+    expect(workers[1].postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'connect', id: '444444444' }),
+    ),
+  );
+  makeReadyDesktop(workers[1], 'DUAL-HOST');
+
+  // WorkspaceTabBar close buttons must distinguish camera vs desktop for the same device
+  expect(
+    screen.getAllByRole('button', {
+      name: 'Close session DUAL-HOST · Camera',
+    }).length,
+  ).toBeGreaterThanOrEqual(1);
+  expect(
+    screen.getAllByRole('button', { name: 'Close session DUAL-HOST' }).length,
+  ).toBeGreaterThanOrEqual(1);
+
+  openVisibleTool('New session');
+  expect(
+    screen.getAllByRole('button', {
+      name: 'Close session DUAL-HOST · Camera',
+    }).length,
+  ).toBeGreaterThanOrEqual(1);
+  expect(
+    screen.getAllByRole('button', { name: 'Close session DUAL-HOST' }).length,
+  ).toBeGreaterThanOrEqual(1);
 });

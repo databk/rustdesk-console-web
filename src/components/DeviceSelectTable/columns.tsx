@@ -271,7 +271,12 @@ export const getDeviceColumns = (options?: {
               </Button>
             </Dropdown>
             <WebClientDeviceLink id={record.id} />
-            <WebClientDeviceLink id={record.id} mode="camera" autoConnect />
+            <WebClientDeviceLink
+              id={record.id}
+              mode="camera"
+              autoConnect
+              allowed={record.can_view_camera === true}
+            />
           </span>
         );
       },

@@ -14,6 +14,8 @@ export default {
     'Usa "Teclear texto" en pantallas de inicio de sesión que bloquean pegar.',
   'webClient.clipboardWorkbench': 'Enviar texto al remoto',
   'webClient.closeTab': 'Cerrar sesión',
+  'webClient.connectCamera': 'Ver cámara',
+  'webClient.connectionMode': 'Modo de conexión',
   'webClient.dockDragHandle': 'Arrastra para mover o acoplar la barra',
   'webClient.dockLeft': 'Izquierda',
   'webClient.dockPosition': 'Posición de acoplamiento',
@@ -27,6 +29,8 @@ export default {
   'webClient.macroRunDialog': 'Ejecutar',
   'webClient.macroShowDesktop': 'Mostrar escritorio',
   'webClient.macroTaskManager': 'Administrador de tareas',
+  'webClient.modeCamera': 'Cámara',
+  'webClient.modeDesktop': 'Escritorio',
   'webClient.newSessionTab': 'Nueva sesión',
   'webClient.privacyMode': 'Modo privacidad',
   'webClient.privacyModeExitedByPeer':

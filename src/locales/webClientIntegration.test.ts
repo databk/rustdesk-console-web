@@ -19,7 +19,7 @@ test.each([
   ['俄语', ru],
   ['西班牙语', es],
 ] as const)('%s 网页角色和审计文案完整', (_, dictionary) => {
-  expect(keys.length).toBe(22);
+  expect(keys.length).toBe(23);
   for (const key of keys)
     expect((dictionary as Record<string, string>)[key]?.trim()).toBeTruthy();
 });

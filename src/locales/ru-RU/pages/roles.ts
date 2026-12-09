@@ -4,6 +4,8 @@ export default {
     'Подключение к удалённым устройствам',
   'pages.roles.permission.web_client.file_transfer':
     'Использовать веб-канал передачи файлов',
+  'pages.roles.permission.web_client.view_camera':
+    'Просматривать удалённые камеры',
   'pages.roles.list': 'Список ролей',
   'pages.roles.name': 'Название роли',
   'pages.roles.note': 'Примечание',

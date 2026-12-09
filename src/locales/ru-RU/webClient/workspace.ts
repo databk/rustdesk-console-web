@@ -14,6 +14,8 @@ export default {
     'Используйте «Ввести как нажатия» на экранах входа, где вставка запрещена.',
   'webClient.clipboardWorkbench': 'Отправка текста на хост',
   'webClient.closeTab': 'Закрыть сеанс',
+  'webClient.connectCamera': 'Просмотр камеры',
+  'webClient.connectionMode': 'Режим подключения',
   'webClient.dockDragHandle':
     'Перетащите для перемещения или закрепления панели',
   'webClient.dockLeft': 'Слева',
@@ -28,6 +30,8 @@ export default {
   'webClient.macroRunDialog': 'Окно «Выполнить»',
   'webClient.macroShowDesktop': 'Свернуть окна',
   'webClient.macroTaskManager': 'Диспетчер задач',
+  'webClient.modeCamera': 'Камера',
+  'webClient.modeDesktop': 'Рабочий стол',
   'webClient.newSessionTab': 'Новый сеанс',
   'webClient.privacyMode': 'Режим приватности',
   'webClient.privacyModeExitedByPeer':

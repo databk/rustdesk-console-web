@@ -9,6 +9,7 @@ import type { SocketFactory, TransportSocket } from './transport';
 
 export interface WebClientGrant {
   sessionGuid: string;
+  kind?: 'desktop' | 'camera' | 'file';
   gatewayPath: '/api/web-client/socket';
   tickets: { rendezvous: string; relay: string };
   expiresAt: string;

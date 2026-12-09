@@ -30,6 +30,7 @@ export type WebClientConfiguration =
       enabled: true;
       gatewayPath?: '/api/web-client/socket';
       webrtcEnabled?: boolean;
+      cameraSupported?: boolean;
     } & ServerProfile);
 
 export interface WebClientSessionNetwork {
@@ -103,10 +104,13 @@ export function getWebClientDeviceGroups(
     { method: 'GET', ...options },
   );
 }
-export function createWebClientSession(targetId: string) {
+export function createWebClientSession(
+  targetId: string,
+  mode?: 'desktop' | 'camera',
+) {
   return webClientRequest<WebClientGrant>('/api/web-client/sessions', {
     method: 'POST',
-    data: { targetId },
+    data: mode === 'camera' ? { targetId, mode: 'camera' } : { targetId },
   });
 }
 export function createWebClientFileSession(parentGuid: string) {

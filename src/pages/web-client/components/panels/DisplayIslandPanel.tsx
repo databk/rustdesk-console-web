@@ -22,13 +22,14 @@ import {
   ResolutionOptions,
 } from '../../display-options';
 import styles from '../../styles/workspace.less';
-import type { TextFn } from '../../types';
+import type { SessionMode, TextFn } from '../../types';
 import { PanelHeader } from './PanelHeader';
 
 const ZOOM_PRESETS = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
 
 export interface DisplayPanelProps {
   open: boolean;
+  sessionMode?: SessionMode;
   onClose?: () => void;
   text: TextFn;
   connected: boolean;
@@ -57,6 +58,7 @@ export interface DisplayPanelProps {
 
 export function DisplayIslandPanel({
   open,
+  sessionMode,
   onClose,
   text,
   connected,
@@ -329,17 +331,19 @@ export function DisplayIslandPanel({
       <section className={styles.panelSection}>
         <h4>{text('cursorSettings', 'Cursor')}</h4>
         <div className={styles.panelRowGroup}>
-          <div className={styles.settingRow}>
-            <span>{text('remoteCursor', 'Remote cursor')}</span>
-            <Switch
-              size="small"
-              aria-label={text('remoteCursor', 'Remote cursor')}
-              checked={viewOptions.remoteCursor}
-              onChange={(checked) =>
-                onUpdateViewOptions({ remoteCursor: checked })
-              }
-            />
-          </div>
+          {sessionMode !== 'camera' && (
+            <div className={styles.settingRow}>
+              <span>{text('remoteCursor', 'Remote cursor')}</span>
+              <Switch
+                size="small"
+                aria-label={text('remoteCursor', 'Remote cursor')}
+                checked={viewOptions.remoteCursor}
+                onChange={(checked) =>
+                  onUpdateViewOptions({ remoteCursor: checked })
+                }
+              />
+            </div>
+          )}
           <div className={styles.settingRow}>
             <span>{text('zoomCursor', 'Zoom cursor')}</span>
             <Switch

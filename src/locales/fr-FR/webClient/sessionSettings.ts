@@ -134,6 +134,14 @@ export default {
     'L’appareil distant a refusé ce mot de passe. Réessayez.',
   'webClient.error.denied':
     'L’appareil distant a refusé ou terminé la session.',
+  'webClient.error.noCamera':
+    'Aucune caméra disponible n’a été détectée sur l’appareil distant.',
+  'webClient.error.cameraDenied':
+    'L’accès à la caméra est désactivé sur l’appareil distant. Activez l’autorisation de caméra dans les paramètres de sécurité RustDesk.',
+  'webClient.error.cameraUnsupported':
+    'L’appareil distant ne prend pas en charge l’affichage de la caméra. Mettez à jour RustDesk sur l’appareil distant vers une version compatible.',
+  'webClient.error.cameraServerUnsupported':
+    'Cette version du serveur Console ne prend pas en charge l’affichage de la caméra. Mettez à jour le backend Console vers une version compatible.',
   'webClient.error.offline':
     'Cet ID n’existe pas sur le serveur ou l’appareil est hors ligne.',
   'webClient.error.timeout':

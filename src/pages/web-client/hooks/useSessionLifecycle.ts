@@ -67,6 +67,7 @@ export function useSessionLifecycle({
   configuration,
   account,
   canConnect,
+  canViewCamera = false,
   preferWebRtc,
   onDisconnected,
   text,
@@ -83,14 +84,15 @@ export function useSessionLifecycle({
   configuration: EnabledWebClientConfig;
   account?: string;
   canConnect: boolean;
+  canViewCamera?: boolean;
   preferWebRtc: boolean;
   onDisconnected?: () => void;
   text: TextFn;
 }) {
   const grant = useRef(new GrantLifecycle(endWebClientSession));
   const grantPending = useRef(false);
-  const authCtx = useRef({ account, configuration, canConnect });
-  authCtx.current = { account, configuration, canConnect };
+  const authCtx = useRef({ account, configuration, canConnect, canViewCamera });
+  authCtx.current = { account, configuration, canConnect, canViewCamera };
   const textRef = useRef(text);
   textRef.current = text;
   const preferWebRtcRef = useRef(preferWebRtc);
@@ -248,6 +250,11 @@ export function useSessionLifecycle({
       const nextMode =
         options && 'mode' in options ? options.mode : sessionModeRef.current;
       sessionModeRef.current = nextMode;
+      if (nextMode === 'camera' && !context.canViewCamera) {
+        setState('failed');
+        setError('authorization');
+        return;
+      }
       let attempt = 0;
       try {
         setId(targetId.trim());
@@ -273,7 +280,8 @@ export function useSessionLifecycle({
         setKxVersion(undefined);
         clearTransportState();
         const willTryWebRtc = Boolean(
-          configuration.webrtcEnabled &&
+          nextMode !== 'camera' &&
+            configuration.webrtcEnabled &&
             preferWebRtcRef.current &&
             !nextForceRelay,
         );
@@ -285,20 +293,46 @@ export function useSessionLifecycle({
         setRememberPassword(false);
         setCredentialStatus('none');
         const authorized = await grant.current.acquire(() =>
-          createWebClientSession(target),
+          nextMode === 'camera'
+            ? createWebClientSession(target, 'camera')
+            : createWebClientSession(target),
         );
-        if (
-          !authorized ||
+        const contextChanged =
           attempt !== generation.current ||
           context.account !== authCtx.current.account ||
           context.configuration !== authCtx.current.configuration ||
-          !authCtx.current.canConnect
-        ) {
+          !authCtx.current.canConnect;
+        if (contextChanged) {
           if (authorized) grant.current.cancel();
+          if (attempt === generation.current) grantPending.current = false;
+          return;
+        }
+        const resolvedMode: 'desktop' | 'camera' =
+          authorized?.kind === 'camera'
+            ? 'camera'
+            : authorized?.kind === 'desktop'
+              ? 'desktop'
+              : (nextMode ?? 'desktop');
+        if (
+          !authorized ||
+          authorized.kind === 'file' ||
+          (nextMode === 'camera' && !authCtx.current.canViewCamera) ||
+          (resolvedMode === 'camera' && !authCtx.current.canViewCamera)
+        ) {
+          releaseGrant();
+          clearTransportState();
+          setState('failed');
+          setError('authorization');
           return;
         }
         grantPending.current = false;
-        const iceServers = willTryWebRtc
+        sessionModeRef.current = resolvedMode;
+        const effectiveTryWebRtc = willTryWebRtc && resolvedMode !== 'camera';
+        if (!effectiveTryWebRtc) {
+          acceptsWebRtcRoute.current = false;
+          setAttemptingWebRtc(false);
+        }
+        const iceServers = effectiveTryWebRtc
           ? configuration.iceServers?.length
             ? configuration.iceServers
             : DEFAULT_ICE_SERVERS
@@ -319,7 +353,7 @@ export function useSessionLifecycle({
           },
           id: target,
           ...(account ? { account } : {}),
-          ...(nextMode === 'camera' ? { mode: 'camera' as const } : {}),
+          ...(resolvedMode === 'camera' ? { mode: 'camera' as const } : {}),
         });
         const clip = bridge.getClipboardGenerationAndEnabled();
         post({

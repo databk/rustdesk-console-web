@@ -393,6 +393,7 @@ test('复制设备 ID 在写入成功时更新反馈、拒绝时不误报，且�
     name: '办公室',
     os: 'Windows',
     group: undefined,
+    mode: 'desktop',
   });
 
   fireEvent.click(screen.getByRole('button', { name: 'Pin to favorites' }));
@@ -410,4 +411,74 @@ test('复制设备 ID 在写入成功时更新反馈、拒绝时不误报，且�
   mockList.mockResolvedValueOnce({ data: [], total: 0 });
   fireEvent.click(screen.getByRole('switch', { name: 'Online only' }));
   await screen.findByText('No devices match the current filters.');
+});
+
+test('摄像头快捷按钮按逐设备 can_view_camera 门控，在网格和列表视图均只展示授权设备', async () => {
+  const allowedDevice = {
+    ...device,
+    can_view_camera: true,
+  } as API.DeviceItem;
+  const connectOnlyDevice = {
+    id: '987654321',
+    guid: 'two',
+    is_online: true,
+    can_view_camera: false,
+    info: { device_name: '实验室', os: 'Linux' },
+  } as API.DeviceItem;
+  mockList.mockResolvedValue({
+    data: [allowedDevice, connectOnlyDevice],
+    total: 2,
+  });
+
+  const onConnectWithMeta = jest.fn();
+  const { rerender } = render(
+    React.createElement(DevicePicker, {
+      disabled: false,
+      canViewCamera: false,
+      onConnect: jest.fn(),
+      onConnectWithMeta,
+    }),
+  );
+  await screen.findByRole('button', { name: 'Connect: 办公室 (123456789)' });
+  expect(
+    screen.queryByRole('button', { name: 'View camera: 办公室' }),
+  ).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'View camera: 实验室' }),
+  ).toBeNull();
+
+  rerender(
+    React.createElement(DevicePicker, {
+      disabled: false,
+      canViewCamera: true,
+      onConnect: jest.fn(),
+      onConnectWithMeta,
+    }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'View camera: 办公室' }));
+  expect(
+    screen.queryByRole('button', { name: 'View camera: 实验室' }),
+  ).toBeNull();
+  expect(onConnectWithMeta).toHaveBeenCalledWith({
+    id: '123456789',
+    name: '办公室',
+    os: 'Windows',
+    group: undefined,
+    mode: 'camera',
+  });
+
+  // List view also exposes View camera strictly for per-device authorized rows
+  onConnectWithMeta.mockClear();
+  fireEvent.click(screen.getByRole('button', { name: 'List view' }));
+  fireEvent.click(screen.getByRole('button', { name: 'View camera: 办公室' }));
+  expect(
+    screen.queryByRole('button', { name: 'View camera: 实验室' }),
+  ).toBeNull();
+  expect(onConnectWithMeta).toHaveBeenCalledWith({
+    id: '123456789',
+    name: '办公室',
+    os: 'Windows',
+    group: undefined,
+    mode: 'camera',
+  });
 });

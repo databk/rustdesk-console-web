@@ -14,6 +14,8 @@ export default {
     'Use "Digitar como teclas" em telas de login ou campos que bloqueiam colar.',
   'webClient.clipboardWorkbench': 'Enviar texto para remoto',
   'webClient.closeTab': 'Fechar sessão',
+  'webClient.connectCamera': 'Ver câmera',
+  'webClient.connectionMode': 'Modo de conexão',
   'webClient.dockDragHandle': 'Arraste para mover ou encaixar a barra',
   'webClient.dockLeft': 'Esquerda',
   'webClient.dockPosition': 'Posição de encaixe',
@@ -27,6 +29,8 @@ export default {
   'webClient.macroRunDialog': 'Executar',
   'webClient.macroShowDesktop': 'Mostrar área de trabalho',
   'webClient.macroTaskManager': 'Gerenciador de tarefas',
+  'webClient.modeCamera': 'Câmera',
+  'webClient.modeDesktop': 'Área de trabalho',
   'webClient.newSessionTab': 'Nova sessão',
   'webClient.privacyMode': 'Modo de privacidade',
   'webClient.privacyModeExitedByPeer':

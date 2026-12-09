@@ -2,6 +2,7 @@ export default {
   'pages.roles.resource.web_client': '网页远控',
   'pages.roles.permission.web_client.connect': '连接远程设备',
   'pages.roles.permission.web_client.file_transfer': '使用网页文件通道',
+  'pages.roles.permission.web_client.view_camera': '查看远程摄像头',
   'pages.roles.list': '角色列表',
   'pages.roles.name': '角色名称',
   'pages.roles.note': '备注',

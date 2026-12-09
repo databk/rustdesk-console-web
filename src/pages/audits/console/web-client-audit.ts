@@ -48,7 +48,9 @@ export function webClientAuditContext(record: API.ConsoleAuditItem) {
         : undefined,
     targetId: typeof data.targetId === 'string' ? data.targetId : undefined,
     kind:
-      data.kind === 'file' || data.kind === 'desktop' ? data.kind : undefined,
+      data.kind === 'file' || data.kind === 'desktop' || data.kind === 'camera'
+        ? data.kind
+        : undefined,
     ...(event ? { event } : {}),
   };
 }

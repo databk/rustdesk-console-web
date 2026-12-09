@@ -31,6 +31,9 @@ export default function access(
     canWebClientFileTransfer:
       hasPermission('web_client.connect') &&
       hasPermission('web_client.file_transfer'),
+    canWebClientViewCamera:
+      hasPermission('web_client.connect') &&
+      hasPermission('web_client.view_camera'),
     canDevicesView: hasPermission('devices.view'),
     canDevicesEdit: hasPermission('devices.edit'),
     canDevicesStatus: hasPermission('devices.status'),

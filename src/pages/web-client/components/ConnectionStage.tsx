@@ -1,5 +1,6 @@
 import {
   ArrowLeftOutlined,
+  CameraOutlined,
   DesktopOutlined,
   ReloadOutlined,
   SwapOutlined,
@@ -15,7 +16,7 @@ import {
   formatTransportDetail,
   resolveTransportTone,
 } from '../transport-display';
-import type { TextFn } from '../types';
+import type { SessionMode, TextFn } from '../types';
 
 function resolveStepStates(
   state: SessionState,
@@ -43,6 +44,7 @@ function resolveStepStates(
 export function ConnectionStage({
   id,
   deviceName,
+  mode = 'desktop',
   state,
   activeSession,
   displayReady,
@@ -69,6 +71,7 @@ export function ConnectionStage({
 }: {
   id: string;
   deviceName?: string;
+  mode?: SessionMode;
   state: SessionState;
   activeSession: boolean;
   displayReady: boolean;
@@ -112,7 +115,7 @@ export function ConnectionStage({
         {(activeSession || state === 'failed') && (
           <div className={styles.stageHeader}>
             <span className={styles.stageIcon}>
-              <DesktopOutlined />
+              {mode === 'camera' ? <CameraOutlined /> : <DesktopOutlined />}
             </span>
             <div className={styles.stageHeading}>
               <h2>

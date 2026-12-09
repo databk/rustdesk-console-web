@@ -154,6 +154,47 @@
   }
 }
 
+.modeSegment {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  margin: 0;
+  padding: 3px;
+  background: var(--wc-surface-subtle);
+  border: 1px solid var(--wc-border);
+  border-radius: var(--wc-radius-md);
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 12px;
+    color: var(--wc-muted);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
+    background: transparent;
+    border: 0;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: background-color 140ms var(--wc-ease),
+      color 140ms var(--wc-ease);
+
+    &:hover:not(:disabled) {
+      color: var(--wc-text);
+    }
+
+    &[aria-pressed="true"] {
+      color: var(--wc-text);
+      background: var(--wc-surface);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+    }
+  }
+}
+
 .webrtcTogglePill {
   box-sizing: border-box;
   display: inline-flex;

@@ -12,7 +12,10 @@ export type SessionErrorCode =
   | 'offline'
   | 'password'
   | 'twoFactor'
-  | 'denied';
+  | 'denied'
+  | 'noCamera'
+  | 'cameraDenied'
+  | 'cameraUnsupported';
 
 // Do not attach received packets, credentials or raw server messages to errors.
 export class SessionError extends Error {

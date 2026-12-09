@@ -174,3 +174,44 @@ test('atomic press macro chord preserves physically held modifiers in RemoteSess
     }),
   ]);
 });
+
+test('camera mode blocks desktop-only controls and omits showRemoteCursor in setViewOptions', () => {
+  const { session, internal, sent } = connectedSession();
+  (internal as unknown as { mode: 'desktop' | 'camera' }).mode = 'camera';
+  expect(
+    session.sendInput({
+      keyEvent: {
+        chr: 97,
+        down: true,
+        mode: hbb.KeyboardMode.Legacy,
+      },
+    }),
+  ).toBe(false);
+  expect(session.setClipboardEnabled(true)).toBe(false);
+  expect(session.setPrivacyMode(true)).toBe(false);
+  expect(session.setBlockInput(true)).toBe(false);
+  expect(session.setLockAfterSessionEnd(true)).toBe(false);
+  expect(session.restartRemoteDevice()).toBe(false);
+  expect(sent).toHaveLength(0);
+
+  expect(
+    session.setViewOptions({
+      quality: 'balanced',
+      fps: 30,
+      remoteCursor: true,
+    }),
+  ).toBe(true);
+  expect(sent).toHaveLength(1);
+  expect(sent[0]?.misc?.option).toEqual(
+    expect.objectContaining({
+      imageQuality: hbb.ImageQuality.Balanced,
+      customFps: 30,
+    }),
+  );
+  expect(
+    Object.prototype.hasOwnProperty.call(
+      sent[0]?.misc?.option ?? {},
+      'showRemoteCursor',
+    ),
+  ).toBe(false);
+});
