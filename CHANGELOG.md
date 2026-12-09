@@ -1,3 +1,27 @@
+# [1.9.0](https://github.com/databk/rustdesk-console-web/compare/1.8.1...1.9.0) (2026-12-09)
+
+
+### Bug Fixes
+
+* **i18n:** fix misaligned tooltips and unify site-wide locale copy ([#464](https://github.com/databk/rustdesk-console-web/issues/464)) ([bddf25f](https://github.com/databk/rustdesk-console-web/commit/bddf25fc976596d59c505be30c7127ad1193e21f))
+* **login:** let users choose and order 2FA methods ([#450](https://github.com/databk/rustdesk-console-web/issues/450)) ([cf62c4e](https://github.com/databk/rustdesk-console-web/commit/cf62c4e20e0c94a1d320077a1593c978fbf8dc19)), closes [#573](https://github.com/databk/rustdesk-console-web/issues/573)
+
+
+### Features
+
+* **servers:** add server config export with QR code ([#457](https://github.com/databk/rustdesk-console-web/issues/457)) ([1097dce](https://github.com/databk/rustdesk-console-web/commit/1097dcef3ae155665077508ec643e57bd75b9d43)), closes [#576](https://github.com/databk/rustdesk-console-web/issues/576)
+* **web-client:** add core remote session controls, macros, screenshot, and dock hook ([#461](https://github.com/databk/rustdesk-console-web/issues/461)) ([92ff55b](https://github.com/databk/rustdesk-console-web/commit/92ff55b36a6d83290e2bd6221a01b6462c9c0664))
+* **web-client:** add in-session floating camera preview dialog ([#466](https://github.com/databk/rustdesk-console-web/issues/466)) ([97e3921](https://github.com/databk/rustdesk-console-web/commit/97e3921a06872d14eddd2266ca72e9c9e1d232b8))
+* **web-client:** add RDP reconnect, Windows session picker, and shortcut UX ([#465](https://github.com/databk/rustdesk-console-web/issues/465)) ([86dba7d](https://github.com/databk/rustdesk-console-web/commit/86dba7d1917d7d40673bd066948f58cfe7af619c))
+* **web-client:** add visual topology settings page and gateway probe UI ([#451](https://github.com/databk/rustdesk-console-web/issues/451)) ([883c4e5](https://github.com/databk/rustdesk-console-web/commit/883c4e59a09eccd2f1252dbaa01484b7d613d57a))
+* **web-client:** add web_client.view_camera permission gating and camera mode UI ([#463](https://github.com/databk/rustdesk-console-web/issues/463)) ([eb9d825](https://github.com/databk/rustdesk-console-web/commit/eb9d8251e19c2c822d5e914015c0f8d83f9c13f2))
+* **web-client:** add WebRTC P2P transport, worker bridge, and settings UI ([#455](https://github.com/databk/rustdesk-console-web/issues/455)) ([0cf8337](https://github.com/databk/rustdesk-console-web/commit/0cf83373b0f45dbe365806892e047604ec448f9a))
+* **web-client:** modularize remote session workspace UI and multi-tab controls ([#462](https://github.com/databk/rustdesk-console-web/issues/462)) ([a5bc221](https://github.com/databk/rustdesk-console-web/commit/a5bc2217a358539b25cf06bb9c21a2d642ee6b92)), closes [#461](https://github.com/databk/rustdesk-console-web/issues/461)
+* **web-client:** redesign lobby command bar, device filters, and recent/favorite picker ([#458](https://github.com/databk/rustdesk-console-web/issues/458)) ([d27b50a](https://github.com/databk/rustdesk-console-web/commit/d27b50a2b0c7d867fb25652c14089b04020e429c))
+* **web-client:** upgrade quality monitor HUD sparklines and Windows 11 file explorer ([#459](https://github.com/databk/rustdesk-console-web/issues/459)) ([0d30999](https://github.com/databk/rustdesk-console-web/commit/0d30999255065d839c9b93fe5c53c68214203b92))
+
+
+
 ## [1.8.1](https://github.com/databk/rustdesk-console-web/compare/1.8.0...1.8.1) (2026-12-04)
 
 
@@ -84,48 +108,6 @@
 * respect backend pageSize limit of 100 in remaining callers ([#345](https://github.com/databk/rustdesk-console-web/issues/345)) ([c6305c9](https://github.com/databk/rustdesk-console-web/commit/c6305c94bf4f980b76c08e3ab8dec27c7f38ab8e))
 * **users:** prevent system owner status and deletion actions ([#341](https://github.com/databk/rustdesk-console-web/issues/341)) ([a77a85f](https://github.com/databk/rustdesk-console-web/commit/a77a85f29ca46d498142c978199b1a2f80e2f711))
 * **users:** remove obsolete admin toggle from edit user modal ([#340](https://github.com/databk/rustdesk-console-web/issues/340)) ([2254ac4](https://github.com/databk/rustdesk-console-web/commit/2254ac4efeb44a029d24826f27b7bb7d8d0f367e)), closes [#379](https://github.com/databk/rustdesk-console-web/issues/379)
-
-
-
-# [1.6.0](https://github.com/databk/rustdesk-console-web/compare/1.5.1...1.6.0) (2026-09-27)
-
-
-### Bug Fixes
-
-* configure public path for GitHub Pages ([#323](https://github.com/databk/rustdesk-console-web/issues/323)) ([6d634ba](https://github.com/databk/rustdesk-console-web/commit/6d634baeffa25792737a797c658fe6f99e3395c4))
-* **dashboard:** align trend card height with left cards ([#328](https://github.com/databk/rustdesk-console-web/issues/328)) ([cce6a7d](https://github.com/databk/rustdesk-console-web/commit/cce6a7d68fc74c0e24f9b88813c96e047a2a36a8))
-* **dashboard:** fetch trend data on initial mount ([#327](https://github.com/databk/rustdesk-console-web/issues/327)) ([9c7d695](https://github.com/databk/rustdesk-console-web/commit/9c7d695b05bf32e782f2666c77229d11336c1e27))
-* **dashboard:** improve color hierarchy and card readability ([#331](https://github.com/databk/rustdesk-console-web/issues/331)) ([146e40c](https://github.com/databk/rustdesk-console-web/commit/146e40c88f411fae8d5dd4b7a7be893ce6ac915b))
-* **devices:** use case-sensitive connect URL and add connection method menu ([#320](https://github.com/databk/rustdesk-console-web/issues/320)) ([8c2861f](https://github.com/databk/rustdesk-console-web/commit/8c2861f51c3fd5ffbab72dd035e107e008f16318))
-* **docker:** add --legacy-peer-deps flag to npm ci in Dockerfile ([#319](https://github.com/databk/rustdesk-console-web/issues/319)) ([f5569a6](https://github.com/databk/rustdesk-console-web/commit/f5569a60ce50abcf53c41b399eb7ea58dc560951)), closes [#317](https://github.com/databk/rustdesk-console-web/issues/317)
-* **i18n:** replace hardcoded text in console audit page ([#334](https://github.com/databk/rustdesk-console-web/issues/334)) ([9ac019f](https://github.com/databk/rustdesk-console-web/commit/9ac019f733165b20db0c40d618d6c83c61c7af99))
-* **locale:** include fr-FR in tests and ru-RU in language options ([#298](https://github.com/databk/rustdesk-console-web/issues/298)) ([d5c6cd6](https://github.com/databk/rustdesk-console-web/commit/d5c6cd6dfea7c18c514bb5cc9e7d20a4330037eb))
-* **login:** use uniform 24px spacing between fields and the Passkey/Login buttons ([#335](https://github.com/databk/rustdesk-console-web/issues/335)) ([40dc789](https://github.com/databk/rustdesk-console-web/commit/40dc78964661f7df2f21bb53d25df4121d238c73))
-* **oidc:** sanitize SVG icons with DOMPurify instead of data URI ([#312](https://github.com/databk/rustdesk-console-web/issues/312)) ([2956c44](https://github.com/databk/rustdesk-console-web/commit/2956c443938d2b8fde8e6fa0bc4988e7ac9124b9))
-* remove incorrect CNAME and update logo to rustdesk official ([#330](https://github.com/databk/rustdesk-console-web/issues/330)) ([6f8ed58](https://github.com/databk/rustdesk-console-web/commit/6f8ed58ff3297066da7b7c51fd96701cb00f3f0c))
-* remove SVG width/height attributes and strip empty URL fields ([#315](https://github.com/databk/rustdesk-console-web/issues/315)) ([046f2b2](https://github.com/databk/rustdesk-console-web/commit/046f2b2c6d0ba76166fbcbbd69aecead4c32990d))
-* **roles:** remove index column from roles list table ([#303](https://github.com/databk/rustdesk-console-web/issues/303)) ([adbdcfb](https://github.com/databk/rustdesk-console-web/commit/adbdcfb2ca938f07126926915bde7cdff85ded31))
-* **strategy:** remove builtin-only options from strategy page ([#301](https://github.com/databk/rustdesk-console-web/issues/301)) ([47fdfd9](https://github.com/databk/rustdesk-console-web/commit/47fdfd91d311d0b14f3733b6cb7713180b72ec72))
-* support GitHub Pages routing ([#324](https://github.com/databk/rustdesk-console-web/issues/324)) ([983f628](https://github.com/databk/rustdesk-console-web/commit/983f6280b10ba4a6a594569d6cc00b48ed4273af))
-* use cargo-cross for aarch64-musl build instead of musl.cc ([#310](https://github.com/databk/rustdesk-console-web/issues/310)) ([2582ef0](https://github.com/databk/rustdesk-console-web/commit/2582ef02b935b8ea2a665a0fb04befb2fa7fe40a))
-
-
-### Features
-
-* add musl binary build targets for x86_64 and aarch64 ([#309](https://github.com/databk/rustdesk-console-web/issues/309)) ([a9acb02](https://github.com/databk/rustdesk-console-web/commit/a9acb020fcc9f17949ebe29fc9d5bb4097c7eeb0))
-* add Russian (ru-RU) localization ([#276](https://github.com/databk/rustdesk-console-web/issues/276)) ([b998b2e](https://github.com/databk/rustdesk-console-web/commit/b998b2e07a21fb7ed6c56c3bb8f379ca2de59340))
-* **audit:** adapt frontend to new audit fields from backend ([#318](https://github.com/databk/rustdesk-console-web/issues/318)) ([7452a3c](https://github.com/databk/rustdesk-console-web/commit/7452a3c57ba669725f7fef6b61502d78513601c7))
-* **audit:** expose console audit log ([#322](https://github.com/databk/rustdesk-console-web/issues/322)) ([44af1f7](https://github.com/databk/rustdesk-console-web/commit/44af1f76887b02e85167880b5e85aef4e352bd35))
-* **dashboard:** redesign dashboard UI with ring charts, combined trend chart, and unified API ([#325](https://github.com/databk/rustdesk-console-web/issues/325)) ([4beb5fb](https://github.com/databk/rustdesk-console-web/commit/4beb5fbf16e1bc5a8e36ad00d4b0409a42626231)), closes [#13c2c2](https://github.com/databk/rustdesk-console-web/issues/13c2c2) [#361](https://github.com/databk/rustdesk-console-web/issues/361)
-* **locale:** add fr-FR (French) language support ([#297](https://github.com/databk/rustdesk-console-web/issues/297)) ([e97776c](https://github.com/databk/rustdesk-console-web/commit/e97776cbf876e90d5fc848147444089ba29c7d11)), closes [#296](https://github.com/databk/rustdesk-console-web/issues/296)
-* **oidc:** adapt monochrome icons to theme and strip preset field from API calls ([#313](https://github.com/databk/rustdesk-console-web/issues/313)) ([d82fe8a](https://github.com/databk/rustdesk-console-web/commit/d82fe8a24c097c6e6076b0dfe275bdcad30fa592))
-* **oidc:** hide built-in config fields when selecting a preset provider ([#314](https://github.com/databk/rustdesk-console-web/issues/314)) ([fe530c8](https://github.com/databk/rustdesk-console-web/commit/fe530c864446e0b0f82d569c5bdd4c4044987f45))
-* **oidc:** unify provider icons with client and support SVG upload ([#308](https://github.com/databk/rustdesk-console-web/issues/308)) ([9970d11](https://github.com/databk/rustdesk-console-web/commit/9970d11cf47acdada5a5d115cc372eee75214331))
-* **rbac:** add permission-aware administration UI ([#281](https://github.com/databk/rustdesk-console-web/issues/281)) ([8b3a977](https://github.com/databk/rustdesk-console-web/commit/8b3a97703dca90908e7675298caed021619f56b3))
-* **settings:** add jwtExpiryDays and auditRetentionDays to general settings ([#300](https://github.com/databk/rustdesk-console-web/issues/300)) ([8ad97e7](https://github.com/databk/rustdesk-console-web/commit/8ad97e7259a57306946a3d9d3cc89249e401804e))
-* **settings:** use two-column masonry layout for general settings ([#321](https://github.com/databk/rustdesk-console-web/issues/321)) ([d9fd1ff](https://github.com/databk/rustdesk-console-web/commit/d9fd1ff26b2389cc1dfab013a2441d6d3f86393e))
-* **strategy:** localize strategy configuration options ([#293](https://github.com/databk/rustdesk-console-web/issues/293)) ([265ece7](https://github.com/databk/rustdesk-console-web/commit/265ece73c03a34d079a9bbfc4228d2437606d632))
-* **users:** add admin password reset in security modal ([#299](https://github.com/databk/rustdesk-console-web/issues/299)) ([d4c9c1e](https://github.com/databk/rustdesk-console-web/commit/d4c9c1e533b48dbb83cfbf17ef704ce5c1099774))
 
 
 
