@@ -4,10 +4,18 @@ import React from 'react';
 import type { InputMapping } from '@/features/web-client/input/mapping';
 import type { TouchMode } from '@/features/web-client/input/touch';
 import type { SessionCommand } from '@/features/web-client/worker/contract';
+import type { StickyModifierKey } from '../../hooks/useSessionInputClipboard';
 import { executeRemoteMacro, REMOTE_MACROS } from '../../remote-macros';
 import styles from '../../styles/workspace.less';
 import type { TextFn } from '../../types';
 import { PanelHeader } from './PanelHeader';
+
+const STICKY_MODIFIER_OPTIONS: { key: StickyModifierKey; label: string }[] = [
+  { key: 'Control', label: 'Ctrl' },
+  { key: 'Alt', label: 'Alt' },
+  { key: 'Meta', label: 'Win' },
+  { key: 'Shift', label: 'Shift' },
+];
 
 export interface InputPanelProps {
   open: boolean;
@@ -16,6 +24,13 @@ export interface InputPanelProps {
   displayReady: boolean;
   inputAllowed: boolean;
   sasEnabled: boolean;
+  stickyModifiers?: StickyModifierKey[];
+  onToggleStickyModifier?: (
+    modifier: StickyModifierKey,
+    refocusCanvas?: boolean,
+  ) => void;
+  onClearStickyModifiers?: () => void;
+  onFocusCanvas?: () => void;
   captureState: string;
   captureMessage: string;
   fullscreen: boolean;
@@ -35,6 +50,10 @@ export function InputIslandPanel({
   displayReady,
   inputAllowed,
   sasEnabled,
+  stickyModifiers = [],
+  onToggleStickyModifier,
+  onClearStickyModifiers,
+  onFocusCanvas,
   captureState,
   captureMessage,
   fullscreen,
@@ -78,6 +97,62 @@ export function InputIslandPanel({
             );
           })}
         </div>
+      </section>
+
+      <section className={styles.panelSection}>
+        <div className={styles.stickyModifierHeader}>
+          <h4>{text('stickyModifiers', 'Sticky modifiers')}</h4>
+          {stickyModifiers.length > 0 &&
+            (onFocusCanvas || onClearStickyModifiers) && (
+              <div className={styles.stickyModifierActions}>
+                {onFocusCanvas && (
+                  <button
+                    type="button"
+                    className={styles.stickyClearBtn}
+                    disabled={!inputAllowed || !displayReady}
+                    onClick={onFocusCanvas}
+                  >
+                    {text('stickyFocusCanvas', 'Focus desktop')}
+                  </button>
+                )}
+                {onClearStickyModifiers && (
+                  <button
+                    type="button"
+                    className={styles.stickyClearBtn}
+                    onClick={onClearStickyModifiers}
+                  >
+                    {text('stickyClear', 'Clear')}
+                  </button>
+                )}
+              </div>
+            )}
+        </div>
+        <fieldset className={styles.stickyModifierRow}>
+          {STICKY_MODIFIER_OPTIONS.map((item) => {
+            const active = stickyModifiers.includes(item.key);
+            return (
+              <button
+                key={item.key}
+                type="button"
+                className={styles.stickyModifierBtn}
+                aria-pressed={active}
+                data-sticky-modifier={item.key}
+                disabled={!inputAllowed || !displayReady}
+                onClick={(event) =>
+                  onToggleStickyModifier?.(item.key, event.detail > 0)
+                }
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </fieldset>
+        <p className={styles.panelHint}>
+          {text(
+            'stickyModifiersHint',
+            'Toggle a modifier, then press a physical key (e.g. Win + E). Releases automatically after sending.',
+          )}
+        </p>
       </section>
 
       <section className={styles.panelSection}>

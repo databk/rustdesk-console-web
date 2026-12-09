@@ -13,6 +13,7 @@ export type SessionErrorCode =
   | 'password'
   | 'twoFactor'
   | 'denied'
+  | 'displayTransition'
   | 'noCamera'
   | 'cameraDenied'
   | 'cameraUnsupported';

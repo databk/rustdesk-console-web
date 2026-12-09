@@ -20,6 +20,7 @@ import tokenStyles from './styles/tokens.less';
 import workspaceStyles from './styles/workspace.less';
 import { readPreferWebRtc, writePreferWebRtc } from './transport-display';
 import {
+  isSessionSummaryActive,
   MAX_CONCURRENT_TABS,
   type SessionMode,
   type SessionTab,
@@ -114,10 +115,7 @@ export default function WebClientPage() {
   );
 
   const primarySummary = summaries.primary;
-  const primaryActive =
-    !!primaryTab &&
-    !!primarySummary &&
-    !['idle', 'closed', 'failed'].includes(primarySummary.state);
+  const primaryActive = !!primaryTab && isSessionSummaryActive(primarySummary);
 
   const tabsStateRef = useRef({
     primaryTab,
@@ -131,24 +129,23 @@ export default function WebClientPage() {
     summaries,
     primaryBusy:
       !!primaryTab &&
-      (!primarySummary ||
-        !['idle', 'closed', 'failed'].includes(primarySummary.state)),
+      (!primarySummary || isSessionSummaryActive(primarySummary)),
   };
 
   const effectiveActiveKey = useMemo(() => {
     if (activeTabKey === 'lobby') {
-      if (
-        !primaryTab &&
-        primarySummary &&
-        !['idle', 'closed', 'failed'].includes(primarySummary.state)
-      ) {
+      if (!primaryTab && isSessionSummaryActive(primarySummary)) {
         return 'primary';
       }
       return 'lobby';
     }
     if (activeTabKey === 'primary') {
       if (!primaryTab) return visibleExtraTabs[0]?.key ?? 'lobby';
-      if (visibleExtraTabs.length === 0 && primarySummary?.state === 'closed') {
+      if (
+        visibleExtraTabs.length === 0 &&
+        primarySummary?.state === 'closed' &&
+        !primarySummary.reconnecting
+      ) {
         return 'lobby';
       }
       return 'primary';
@@ -188,7 +185,8 @@ export default function WebClientPage() {
           prevItem.callActive === summary.callActive &&
           prevItem.readOnly === summary.readOnly &&
           prevItem.privacyMode === summary.privacyMode &&
-          prevItem.hasError === summary.hasError
+          prevItem.hasError === summary.hasError &&
+          prevItem.reconnecting === summary.reconnecting
         ) {
           return prev;
         }
@@ -375,7 +373,8 @@ export default function WebClientPage() {
 
       const existing = currentAllTabs.find((tab) => {
         const sum = currentTabsState.summaries[tab.key];
-        const alive = !sum || !['closed', 'failed'].includes(sum.state);
+        const alive =
+          !sum || sum.state === 'idle' || isSessionSummaryActive(sum);
         return (
           alive &&
           (tab.mode ?? 'desktop') === desiredMode &&

@@ -541,6 +541,16 @@ const session = new RemoteSession(
   {
     authentication: (succeeded) => post({ type: 'native-auth', succeeded }),
     security: (kxVersion) => post({ type: 'security', kxVersion }),
+    displayTransition: (active) => {
+      if (active) {
+        disposeVideo();
+        ++displayGeneration;
+        awaitingDisplay = true;
+        stopRecording('changed');
+      }
+      post({ type: 'display-transition', active });
+    },
+    windowsSessions: (info) => post({ type: 'windows-sessions', info }),
     transportSelected: async (transport, detail) => {
       if (transport === 'webrtc') {
         await confirmWebRtcTransport();
@@ -600,9 +610,32 @@ const session = new RemoteSession(
         displayCatalog.updatePeer(peer);
         peerPlatform = displayCatalog.platform;
         const previousDisplay = display;
+        const hadDisplays = displays.length > 0;
         displays = peer.displays || [];
+        if (displays.length === 0) {
+          if ((hadDisplays || message.peerInfo) && !awaitingDisplay) {
+            stopRecording('changed');
+            disposeVideo();
+            ++displayGeneration;
+            awaitingDisplay = true;
+          }
+          display = 0;
+          post({
+            type: 'peer',
+            peer: {
+              ...peer,
+              platform: displayCatalog.platform,
+              version: displayCatalog.version,
+              currentDisplay: 0,
+            },
+          });
+          if (peer.encoding)
+            post({ type: 'encoding', encoding: peer.encoding });
+          updateDisplayOptions(false);
+          return;
+        }
         display =
-          message.peerInfo && displays[display]
+          message.peerInfo && hadDisplays && displays[display]
             ? display
             : peer.currentDisplay || 0;
         if (message.peerInfo) {
@@ -628,7 +661,8 @@ const session = new RemoteSession(
             display: { ...displays[display], display },
             displayGeneration,
           });
-          if (display !== previousDisplay) session.selectDisplay(display);
+          if (!hadDisplays) requestVideoKey();
+          else if (display !== previousDisplay) session.selectDisplay(display);
           else requestVideoKey();
         }
         updateDisplayOptions(!!message.peerInfo);
@@ -1102,7 +1136,7 @@ globalThis.onmessage = (event: MessageEvent<Command>) => {
     session.setClipboardEnabled(true);
     keyboardAllowed = true;
     fileAllowed = true;
-    readOnly = false;
+    readOnly = Boolean(command.readOnly);
     peerPlatform = '';
     audioAllowed = true;
     audioEnabled = false;
@@ -1135,7 +1169,13 @@ globalThis.onmessage = (event: MessageEvent<Command>) => {
         : command.grant.kind === 'desktop'
           ? 'desktop'
           : (command.mode ?? 'desktop');
-    void session.connect(command.profile, command.id, undefined, effectiveMode);
+    void session.connect(
+      command.profile,
+      command.id,
+      undefined,
+      effectiveMode,
+      readOnly,
+    );
   } else if (command.type === 'change-resolution') {
     if (
       !Number.isSafeInteger(command.request) ||
@@ -1405,7 +1445,15 @@ globalThis.onmessage = (event: MessageEvent<Command>) => {
       droppedPresentation,
       recoveryCount,
     });
-  else if (command.type === 'select-display') {
+  else if (command.type === 'select-windows-session') {
+    const res = session.selectWindowsSession(command.sid);
+    if (res.sent && res.switching) {
+      disposeVideo();
+      ++displayGeneration;
+      awaitingDisplay = true;
+      post({ type: 'windows-session-switching', sid: command.sid });
+    }
+  } else if (command.type === 'select-display') {
     if (
       command.index === display ||
       !Number.isInteger(command.index) ||

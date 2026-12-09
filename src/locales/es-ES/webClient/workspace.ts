@@ -68,4 +68,38 @@ export default {
   'webClient.takeScreenshot': 'Capturar pantalla',
   'webClient.toolClipboard': 'Portapapeles',
   'webClient.unblockInputFailed': 'No se pudo restaurar la entrada remota.',
+  'webClient.error.displayTransition':
+    'La pantalla remota no volvió tras cambiar de sesión. Vuelve a conectar para continuar.',
+  'webClient.displayTransitionTitle': 'Cambiando escritorio remoto',
+  'webClient.displayTransitionHint':
+    'La pantalla remota está cambiando (por ejemplo, durante una toma de control RDP o cambio de escritorio). Esperando a que regrese la imagen…',
+  'webClient.windowsSessionTitle': 'Seleccionar sesión de Windows',
+  'webClient.windowsSessionHint':
+    'Hay varias sesiones de Windows activas en este dispositivo. Elige una para continuar.',
+  'webClient.windowsSessionCurrent': 'Actual',
+  'webClient.reconnectingTitle': 'Reconectando ({attempt}/{max})',
+  'webClient.reconnectingWindowsSessionHint':
+    'Cambiando a la sesión de Windows seleccionada. Reconectando en {seconds}s…',
+  'webClient.reconnectingRdpHint':
+    'El escritorio remoto se desconectó durante un cambio de sesión o RDP. Reconectando automáticamente en {seconds}s…',
+  'webClient.reconnectingNetworkHint':
+    'La conexión se interrumpió inesperadamente. Reconectando automáticamente en {seconds}s…',
+  'webClient.reconnectNow': 'Reconectar ahora',
+  'webClient.cancelReconnect': 'Cancelar reconexión',
+  'webClient.macroWinKey': 'Tecla Win',
+  'webClient.macroFileExplorer': 'Explorador de archivos',
+  'webClient.macroCloseWindow': 'Cerrar ventana',
+  'webClient.macroCloseTab': 'Cerrar pestaña',
+  'webClient.macroNewTab': 'Nueva pestaña',
+  'webClient.stickyModifiers': 'Teclas modificadoras fijas',
+  'webClient.stickyModifiersHint':
+    'Activa un modificador y pulsa una tecla física (p. ej., Win + E). Se suelta automáticamente al enviarse.',
+  'webClient.stickyActiveHint': 'Pulsa una tecla física para enviar el atajo',
+  'webClient.stickyClear': 'Limpiar',
+  'webClient.stickyFocusCanvas': 'Enfocar escritorio',
+  'webClient.windowsSessionMismatch':
+    'No se pudo confirmar la sesión de Windows SID {expected} (conectado actualmente a SID {current}). Elige una sesión para continuar.',
+  'webClient.shortcutGuideToastBody':
+    'Enviado al equipo remoto. Para teclas del sistema como Win, Alt+Tab o Ctrl+W, cambia a pantalla completa.',
+  'webClient.shortcutGuideDontRemind': 'No recordar',
 };

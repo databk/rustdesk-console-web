@@ -69,4 +69,39 @@ export default {
   'webClient.takeScreenshot': 'Снимок экрана',
   'webClient.toolClipboard': 'Буфер обмена',
   'webClient.unblockInputFailed': 'Не удалось восстановить ввод на хосте.',
+  'webClient.error.displayTransition':
+    'Удалённый экран не восстановился после переключения сеанса. Переподключитесь для продолжения.',
+  'webClient.displayTransitionTitle': 'Переключение удалённого рабочего стола',
+  'webClient.displayTransitionHint':
+    'Удалённый экран переключается (например, при подключении RDP или смене рабочего стола). Ожидание восстановления изображения…',
+  'webClient.windowsSessionTitle': 'Выберите сеанс Windows',
+  'webClient.windowsSessionHint':
+    'На этом устройстве активно несколько сеансов Windows. Выберите нужный для продолжения.',
+  'webClient.windowsSessionCurrent': 'Текущий',
+  'webClient.reconnectingTitle': 'Переподключение ({attempt}/{max})',
+  'webClient.reconnectingWindowsSessionHint':
+    'Переключение на выбранный сеанс Windows. Повторное подключение через {seconds} с…',
+  'webClient.reconnectingRdpHint':
+    'Удалённый рабочий стол отключился при смене сеанса или перехвате RDP. Автопереподключение через {seconds} с…',
+  'webClient.reconnectingNetworkHint':
+    'Соединение было неожиданно прервано. Автопереподключение через {seconds} с…',
+  'webClient.reconnectNow': 'Подключить сейчас',
+  'webClient.cancelReconnect': 'Отменить переподключение',
+  'webClient.macroWinKey': 'Клавиша Win',
+  'webClient.macroFileExplorer': 'Проводник',
+  'webClient.macroCloseWindow': 'Закрыть окно',
+  'webClient.macroCloseTab': 'Закрыть вкладку',
+  'webClient.macroNewTab': 'Новая вкладка',
+  'webClient.stickyModifiers': 'Залипающие модификаторы',
+  'webClient.stickyModifiersHint':
+    'Включите модификатор и нажмите клавишу на клавиатуре (например, Win + E). Отпускается автоматически после отправки.',
+  'webClient.stickyActiveHint':
+    'Нажмите клавишу на клавиатуре для отправки сочетания',
+  'webClient.stickyClear': 'Сбросить',
+  'webClient.stickyFocusCanvas': 'Фокус на экран',
+  'webClient.windowsSessionMismatch':
+    'Не удалось подтвердить сеанс Windows SID {expected} (текущий сеанс: SID {current}). Выберите сеанс для продолжения.',
+  'webClient.shortcutGuideToastBody':
+    'Отправлено на удалённый ПК. Для системных сочетаний (Win, Alt+Tab, Ctrl+W) перейдите в полноэкранный режим.',
+  'webClient.shortcutGuideDontRemind': 'Больше не напоминать',
 };

@@ -67,6 +67,29 @@ function writeServiceWorkerIdentity(directory, buildId) {
   fs.writeFileSync(filename, source.replace('__CONSOLE_BUILD_ID__', buildId));
 }
 
+function writePwaManifest(
+  directory,
+  historyType = process.env.REACT_APP_HISTORY_TYPE || 'browser',
+) {
+  const filename = path.join(directory, 'manifest.json');
+  const manifest = JSON.parse(fs.readFileSync(filename, 'utf8'));
+  const shortcutUrl =
+    historyType === 'hash' ? './#/web-client' : './web-client';
+  if (Array.isArray(manifest.shortcuts)) {
+    for (const shortcut of manifest.shortcuts) {
+      if (
+        shortcut &&
+        typeof shortcut === 'object' &&
+        (shortcut.url === './web-client' || shortcut.url === './#/web-client')
+      ) {
+        shortcut.url = shortcutUrl;
+      }
+    }
+  }
+  fs.writeFileSync(filename, `${JSON.stringify(manifest, null, 2)}\n`);
+  return manifest;
+}
+
 async function buildProductionWorker() {
   const source = sourceNotice();
   const root = path.resolve(__dirname, '..');
@@ -101,6 +124,7 @@ async function buildProductionWorker() {
     fs.copyFileSync(path.join(output, name), path.join(root, 'dist', name));
   }
   writeServiceWorkerIdentity(path.join(root, 'dist'), buildId);
+  writePwaManifest(path.join(root, 'dist'));
   const notices = [
     source,
     fs.readFileSync(
@@ -131,6 +155,7 @@ module.exports = {
   writeWorkerManifest,
   verifyPageBuildIdentity,
   writeServiceWorkerIdentity,
+  writePwaManifest,
   buildProductionWorker,
 };
 if (require.main === module)

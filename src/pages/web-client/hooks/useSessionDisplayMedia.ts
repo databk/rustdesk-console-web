@@ -47,6 +47,7 @@ export function useSessionDisplayMedia({
   setError,
   onBeforeDisplayAction,
   onReleaseInputForSwitch,
+  onFrameRendered,
 }: {
   post: (command: SessionCommand, owner?: number) => void;
   generation: React.MutableRefObject<number>;
@@ -59,6 +60,7 @@ export function useSessionDisplayMedia({
   setError: (code: string) => void;
   onBeforeDisplayAction: () => void;
   onReleaseInputForSwitch: () => void;
+  onFrameRendered?: () => void;
 }) {
   const [audioSupported, setAudioSupported] = useState(false);
   const [audioEnabled, setAudioEnabled] = useState(false);
@@ -341,7 +343,14 @@ export function useSessionDisplayMedia({
   const applyPeerDisplay = (peer: hbb.IPeerInfo) => {
     switchingDisplay.current = false;
     const remote = peer.displays?.[peer.currentDisplay || 0];
-    if (!remote) return false;
+    if (!remote) {
+      setDisplay(undefined);
+      setDisplays([]);
+      setSelectedDisplay(0);
+      setDisplayReady(false);
+      clearDisplay();
+      return true;
+    }
     setDisplay({
       x: remote.x || 0,
       y: remote.y || 0,
@@ -354,6 +363,19 @@ export function useSessionDisplayMedia({
     setDisplayReady(false);
     return true;
   };
+
+  const enterDisplayTransition = useCallback(() => {
+    switchingDisplay.current = false;
+    setDisplay(undefined);
+    setDisplays([]);
+    setDisplayReady(false);
+    setDisplayOptions(undefined);
+    setResolutionPending(false);
+    setResolutionStatus('');
+    cursorRenderer.current?.clear();
+    clearDisplay();
+    resetQuality();
+  }, [clearDisplay, resetQuality]);
 
   const resetOnDisconnect = () => {
     switchingDisplay.current = false;
@@ -518,6 +540,7 @@ export function useSessionDisplayMedia({
           drawn,
         });
       }
+      if (drawn) onFrameRendered?.();
       return true;
     }
     if (message.type === 'cursor') {
@@ -578,6 +601,7 @@ export function useSessionDisplayMedia({
     changeResolution,
     selectDisplay,
     applyPeerDisplay,
+    enterDisplayTransition,
     resetOnDisconnect,
     resetOnConnect,
     resetOnStateNotConnected,

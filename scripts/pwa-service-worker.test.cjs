@@ -1,8 +1,10 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
 const { test } = require('node:test');
+const { writePwaManifest } = require('./write-web-client-manifest.cjs');
 
 function serviceWorker({ pathName = '/', skipError = false } = {}) {
   const scope = `https://console.test${pathName}`;
@@ -101,7 +103,17 @@ test('安装只缓存应用外壳，不自动跳过 waiting；主动更新对 AC
   const instance = serviceWorker();
   await instance.emit('install');
   assert.equal(instance.log.skip, 0);
-  assert.equal(instance.log.precache.length, 3);
+  assert.equal(instance.log.precache.length, 5);
+  assert.ok(
+    instance.log.precache.some((request) =>
+      request.url.endsWith('/icon-192.png'),
+    ),
+  );
+  assert.ok(
+    instance.log.precache.some((request) =>
+      request.url.endsWith('/icon-512.png'),
+    ),
+  );
   assert.ok(
     instance.log.precache.every((request) => request.cache === 'reload'),
   );
@@ -215,4 +227,32 @@ test('Nginx 的 SW 非 immutable，保留 index/manifest、静态缺失 404 和�
     /location ~\* \\.\(js\|wasm[^}]+try_files \$uri =404;[^}]+immutable/s,
   );
   assert.match(source, /proxy_set_header Upgrade \$http_upgrade;/);
+});
+
+test('writePwaManifest 按 history 类型生成 Web Client 快捷方式入口（browser / hash）', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pwa-manifest-'));
+  try {
+    const manifestPath = path.join(dir, 'manifest.json');
+    fs.copyFileSync(
+      path.join(__dirname, '../public/manifest.json'),
+      manifestPath,
+    );
+    writePwaManifest(dir, 'hash');
+    const hashManifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    assert.equal(hashManifest.shortcuts[0].url, './#/web-client');
+    assert.equal(
+      new URL(hashManifest.shortcuts[0].url, 'https://example.github.io/app/')
+        .href,
+      'https://example.github.io/app/#/web-client',
+    );
+    writePwaManifest(dir, 'browser');
+    const browserManifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    assert.equal(browserManifest.shortcuts[0].url, './web-client');
+    assert.equal(
+      new URL(browserManifest.shortcuts[0].url, 'https://console.test/').href,
+      'https://console.test/web-client',
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

@@ -8,6 +8,7 @@ import type {
   SessionState,
   ViewOptions,
   WebRtcFallbackReason,
+  WindowsSessionsInfo,
 } from '../core/session';
 import type { TransportMetrics } from '../core/transport';
 import type { FileCommand, FileEvent } from '../files/transfer';
@@ -40,6 +41,7 @@ export type SessionCommand =
       grant: WebClientGrant;
       origin: string;
       mode?: 'desktop' | 'camera';
+      readOnly?: boolean;
     }
   | { type: 'password'; password: string; remember?: boolean }
   | { type: '2fa'; code: string }
@@ -69,6 +71,7 @@ export type SessionCommand =
       displayGeneration: number;
     }
   | { type: 'select-display'; index: number }
+  | { type: 'select-windows-session'; sid: number }
   | { type: 'audio'; enabled: boolean }
   | { type: 'read-only'; enabled: boolean }
   | { type: 'privacy-mode'; enabled: boolean; implKey?: string }
@@ -226,6 +229,9 @@ export type SessionEvent =
       details?: string;
     }
   | { type: 'peer'; peer: hbb.IPeerInfo }
+  | { type: 'display-transition'; active: boolean }
+  | { type: 'windows-sessions'; info?: WindowsSessionsInfo }
+  | { type: 'windows-session-switching'; sid: number }
   | ({
       type: 'display';
       display: hbb.ISwitchDisplay;

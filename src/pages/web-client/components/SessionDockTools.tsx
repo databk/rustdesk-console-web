@@ -28,6 +28,7 @@ export function SessionDockTools({
   onOpenRestartModal,
   onToggleFullscreen,
   onToggleNotices,
+  onFocusCanvas,
   onNewSession,
   fullscreen,
   canFileTransfer,
@@ -59,6 +60,7 @@ export function SessionDockTools({
   onOpenRestartModal: () => void;
   onToggleFullscreen: () => void;
   onToggleNotices: () => void;
+  onFocusCanvas?: () => void;
   onNewSession?: () => void;
   fullscreen: boolean;
   canFileTransfer: boolean;
@@ -214,6 +216,10 @@ export function SessionDockTools({
         onToggleLockAfterEnd={lifecycle.toggleLockAfterEnd}
         onRestartRemote={onOpenRestartModal}
         sasEnabled={lifecycle.sasEnabled}
+        stickyModifiers={inputClipboard.stickyModifiers}
+        onToggleStickyModifier={inputClipboard.toggleStickyModifier}
+        onClearStickyModifiers={inputClipboard.clearStickyModifiers}
+        onFocusCanvas={onFocusCanvas}
         clipboardEnabled={inputClipboard.clipboardEnabled}
         pasteStatus={inputClipboard.pasteStatus}
         onToggleClipboard={inputClipboard.toggleClipboard}

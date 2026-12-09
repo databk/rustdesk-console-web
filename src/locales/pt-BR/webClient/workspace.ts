@@ -70,4 +70,39 @@ export default {
   'webClient.toolClipboard': 'Área de transferência',
   'webClient.unblockInputFailed':
     'Não foi possível restaurar a entrada remota.',
+  'webClient.error.displayTransition':
+    'A tela remota não retornou após a troca de sessão. Reconecte para continuar.',
+  'webClient.displayTransitionTitle': 'Alternando área de trabalho remota',
+  'webClient.displayTransitionHint':
+    'A tela remota está alternando (por exemplo, durante uma conexão RDP ou troca de área de trabalho). Aguardando o retorno da imagem…',
+  'webClient.windowsSessionTitle': 'Selecionar sessão do Windows',
+  'webClient.windowsSessionHint':
+    'Há várias sessões do Windows ativas neste dispositivo. Escolha uma para continuar.',
+  'webClient.windowsSessionCurrent': 'Atual',
+  'webClient.reconnectingTitle': 'Reconectando ({attempt}/{max})',
+  'webClient.reconnectingWindowsSessionHint':
+    'Alternando para a sessão do Windows selecionada. Reconectando em {seconds}s…',
+  'webClient.reconnectingRdpHint':
+    'A área de trabalho remota desconectou durante uma troca de sessão ou RDP. Reconectando automaticamente em {seconds}s…',
+  'webClient.reconnectingNetworkHint':
+    'A conexão foi interrompida inesperadamente. Reconectando automaticamente em {seconds}s…',
+  'webClient.reconnectNow': 'Reconectar agora',
+  'webClient.cancelReconnect': 'Cancelar reconexão',
+  'webClient.macroWinKey': 'Tecla Win',
+  'webClient.macroFileExplorer': 'Explorador de arquivos',
+  'webClient.macroCloseWindow': 'Fechar janela',
+  'webClient.macroCloseTab': 'Fechar aba',
+  'webClient.macroNewTab': 'Nova aba',
+  'webClient.stickyModifiers': 'Modificadores fixos',
+  'webClient.stickyModifiersHint':
+    'Ative um modificador e pressione uma tecla física (ex.: Win + E). Solta automaticamente após enviar.',
+  'webClient.stickyActiveHint':
+    'Pressione uma tecla física para enviar o atalho',
+  'webClient.stickyClear': 'Limpar',
+  'webClient.stickyFocusCanvas': 'Focar área de trabalho',
+  'webClient.windowsSessionMismatch':
+    'Não foi possível confirmar a sessão do Windows SID {expected} (conectado atualmente à SID {current}). Escolha uma sessão para continuar.',
+  'webClient.shortcutGuideToastBody':
+    'Enviado ao remoto. Para atalhos do sistema como Win, Alt+Tab ou Ctrl+W, use tela cheia.',
+  'webClient.shortcutGuideDontRemind': 'Não lembrar',
 };

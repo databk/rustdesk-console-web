@@ -198,6 +198,7 @@ export const RemoteSessionPane = forwardRef<
     onBeforeDisplayAction: () => displayActionBridge.current.beforeAction(),
     onReleaseInputForSwitch: () =>
       displayActionBridge.current.releaseForSwitch(),
+    onFrameRendered: lifecycle.onFrameRendered,
   });
 
   const advanced = useAdvancedTools(post, () => generation.current, {
@@ -269,6 +270,7 @@ export const RemoteSessionPane = forwardRef<
       inputClipboard.handleClipboardWorkerEvent(message),
     setAudioSupported: displayMedia.setAudioSupported,
     applyPeerDisplay: displayMedia.applyPeerDisplay,
+    enterDisplayTransition: displayMedia.enterDisplayTransition,
     setClipboardConnected: (isConn) => {
       inputClipboard.clipboardContext.current.connected = isConn;
     },
@@ -355,6 +357,7 @@ export const RemoteSessionPane = forwardRef<
       readOnly: !lifecycle.inputAllowed,
       privacyMode: lifecycle.privacyMode,
       hasError: !!lifecycle.error,
+      reconnecting: lifecycle.reconnectState.active,
     });
   }, [
     lifecycle.state,
@@ -375,6 +378,7 @@ export const RemoteSessionPane = forwardRef<
     lifecycle.inputAllowed,
     lifecycle.privacyMode,
     lifecycle.error,
+    lifecycle.reconnectState.active,
     onSummaryChange,
   ]);
 
@@ -406,7 +410,7 @@ export const RemoteSessionPane = forwardRef<
     if (next === 'input') inputClipboard.releaseKeyboardCapture();
     inputClipboard.releaseInput();
     inputClipboard.cancelPaste();
-    inputClipboard.releaseModifiers();
+    inputClipboard.releaseVirtualKeyboard();
     setTool(next);
   };
 
@@ -495,7 +499,11 @@ export const RemoteSessionPane = forwardRef<
           className={styles.pointer}
         />
 
-        {(!lifecycle.connected || !displayMedia.displayReady) && (
+        {(!lifecycle.connected ||
+          !displayMedia.displayReady ||
+          lifecycle.displayTransitioning ||
+          (!!lifecycle.windowsSessions &&
+            lifecycle.windowsSessions.sessions.length > 1)) && (
           <ConnectionStage
             id={lifecycle.id}
             deviceName={lifecycle.deviceName || lifecycle.peerHostname}
@@ -503,6 +511,13 @@ export const RemoteSessionPane = forwardRef<
             state={lifecycle.state}
             activeSession={lifecycle.activeSession}
             displayReady={displayMedia.displayReady}
+            displayTransitioning={lifecycle.displayTransitioning}
+            windowsSessions={lifecycle.windowsSessions}
+            windowsSessionMismatch={lifecycle.windowsSessionMismatch}
+            reconnectState={lifecycle.reconnectState}
+            onSelectWindowsSession={lifecycle.selectWindowsSession}
+            onReconnectNow={lifecycle.reconnectNow}
+            onCancelAutoReconnect={lifecycle.cancelAutoReconnect}
             activeTransport={lifecycle.activeTransport}
             webrtcRoute={lifecycle.webrtcRoute}
             attemptingWebRtc={lifecycle.attemptingWebRtc}
@@ -577,6 +592,7 @@ export const RemoteSessionPane = forwardRef<
         }}
         onToggleFullscreen={inputClipboard.toggleFullscreen}
         onToggleNotices={() => setNoticesOpen((open) => !open)}
+        onFocusCanvas={() => restoreCanvas(true)}
         onNewSession={onNewSession}
         fullscreen={fullscreen}
         canFileTransfer={canFileTransfer}
@@ -681,12 +697,10 @@ export const RemoteSessionPane = forwardRef<
       <SessionOverlays
         activeSession={lifecycle.activeSession}
         connected={lifecycle.connected}
-        generation={generation.current}
-        surfaceRef={surfaceRef}
         shortcutGuide={inputClipboard.shortcutGuide}
-        shortcutGuideOwner={inputClipboard.shortcutGuideOwner.current}
-        afterShortcutGuideClose={inputClipboard.afterShortcutGuideClose}
         onDismissShortcutGuide={inputClipboard.dismissShortcutGuide}
+        stickyModifiers={inputClipboard.stickyModifiers}
+        onClearStickyModifiers={inputClipboard.clearStickyModifiers}
         screenshotToast={displayMedia.screenshotToast}
         onClearScreenshotToast={displayMedia.clearScreenshotToast}
         clipboardEnabled={inputClipboard.clipboardEnabled}

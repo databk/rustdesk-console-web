@@ -8,7 +8,12 @@ export type RemoteMacroId =
   | 'showDesktop'
   | 'runDialog'
   | 'altTab'
-  | 'printScreen';
+  | 'printScreen'
+  | 'metaKey'
+  | 'fileExplorer'
+  | 'closeWindow'
+  | 'closeTab'
+  | 'newTab';
 
 export interface RemoteMacroSpec {
   id: RemoteMacroId;
@@ -61,6 +66,36 @@ export const REMOTE_MACROS: RemoteMacroSpec[] = [
     shortcut: 'PrtSc',
     labelKey: 'macroPrintScreen',
     fallbackLabel: 'Print Screen',
+  },
+  {
+    id: 'metaKey',
+    shortcut: 'Win',
+    labelKey: 'macroWinKey',
+    fallbackLabel: 'Win key',
+  },
+  {
+    id: 'fileExplorer',
+    shortcut: 'Win+E',
+    labelKey: 'macroFileExplorer',
+    fallbackLabel: 'File Explorer',
+  },
+  {
+    id: 'closeWindow',
+    shortcut: 'Alt+F4',
+    labelKey: 'macroCloseWindow',
+    fallbackLabel: 'Close window',
+  },
+  {
+    id: 'closeTab',
+    shortcut: 'Ctrl+W',
+    labelKey: 'macroCloseTab',
+    fallbackLabel: 'Close tab',
+  },
+  {
+    id: 'newTab',
+    shortcut: 'Ctrl+T',
+    labelKey: 'macroNewTab',
+    fallbackLabel: 'New tab',
   },
 ];
 
@@ -133,6 +168,48 @@ export function executeRemoteMacro(
       return;
     case 'printScreen':
       sendKeyChord(post, [], { controlKey: hbb.ControlKey.Snapshot });
+      return;
+    case 'metaKey':
+      post({
+        type: 'raw-input',
+        input: {
+          keyEvent: {
+            controlKey: hbb.ControlKey.Meta,
+            down: true,
+            mode: hbb.KeyboardMode.Legacy,
+          },
+        },
+      });
+      post({
+        type: 'raw-input',
+        input: {
+          keyEvent: {
+            controlKey: hbb.ControlKey.Meta,
+            down: false,
+            mode: hbb.KeyboardMode.Legacy,
+          },
+        },
+      });
+      return;
+    case 'fileExplorer':
+      sendKeyChord(post, [hbb.ControlKey.Meta], {
+        chr: 'e'.codePointAt(0),
+      });
+      return;
+    case 'closeWindow':
+      sendKeyChord(post, [hbb.ControlKey.Alt], {
+        controlKey: hbb.ControlKey.F4,
+      });
+      return;
+    case 'closeTab':
+      sendKeyChord(post, [hbb.ControlKey.Control], {
+        chr: 'w'.codePointAt(0),
+      });
+      return;
+    case 'newTab':
+      sendKeyChord(post, [hbb.ControlKey.Control], {
+        chr: 't'.codePointAt(0),
+      });
       return;
   }
 }

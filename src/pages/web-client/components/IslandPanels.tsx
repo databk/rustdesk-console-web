@@ -13,6 +13,7 @@ import type { hbb } from '@/features/web-client/protocol';
 import type { SessionCommand } from '@/features/web-client/worker/contract';
 import type { WebRtcRouteInfo } from '@/features/web-client/worker/webrtc-bridge';
 import type { AdvancedTools } from '../advanced-tools';
+import type { StickyModifierKey } from '../hooks/useSessionInputClipboard';
 import type { IslandDockEdge, SessionMode, TextFn, ToolName } from '../types';
 import { AudioIslandPanel } from './panels/AudioIslandPanel';
 import { ClipboardIslandPanel } from './panels/ClipboardIslandPanel';
@@ -73,6 +74,13 @@ export interface IslandPanelsProps {
   onToggleLockAfterEnd: (enabled: boolean) => void;
   onRestartRemote: () => void;
   sasEnabled: boolean;
+  stickyModifiers?: StickyModifierKey[];
+  onToggleStickyModifier?: (
+    modifier: StickyModifierKey,
+    refocusCanvas?: boolean,
+  ) => void;
+  onClearStickyModifiers?: () => void;
+  onFocusCanvas?: () => void;
   clipboardEnabled: boolean;
   pasteStatus: string;
   onToggleClipboard: (enabled: boolean) => void;
@@ -185,6 +193,10 @@ export function IslandPanels(props: IslandPanelsProps) {
         displayReady={props.displayReady}
         inputAllowed={props.inputAllowed}
         sasEnabled={props.sasEnabled}
+        stickyModifiers={props.stickyModifiers}
+        onToggleStickyModifier={props.onToggleStickyModifier}
+        onClearStickyModifiers={props.onClearStickyModifiers}
+        onFocusCanvas={props.onFocusCanvas}
         captureState={props.captureState}
         captureMessage={props.captureMessage}
         fullscreen={props.fullscreen}

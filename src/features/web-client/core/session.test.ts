@@ -88,6 +88,11 @@ function fixture(
   const states: SessionState[] = [];
   const authentication: boolean[] = [];
   const errors: string[] = [];
+  const displayTransitions: boolean[] = [];
+  const windowsSessionEvents: (
+    | import('./session').WindowsSessionsInfo
+    | undefined
+  )[] = [];
   const security: (cryptography.KxVersion | undefined)[] = [];
   const exchanges: hbb.IPublicKey[] = [];
   const punchHoleRequests: hbb.IPunchHoleRequest[] = [];
@@ -127,6 +132,8 @@ function fixture(
     {
       authentication: (succeeded) => authentication.push(succeeded),
       security: (version) => security.push(version),
+      displayTransition: (active) => displayTransitions.push(active),
+      windowsSessions: (info) => windowsSessionEvents.push(info),
       state: (s) => states.push(s),
       error: (e) => errors.push(e),
       message: (m) => {
@@ -275,8 +282,11 @@ function fixture(
     ),
     ...(options.iceServers ? { iceServers: options.iceServers } : {}),
   };
-  const connect = (reuse?: FileAuthentication, mode?: 'desktop' | 'camera') =>
-    session.connect(profile, id, reuse, mode);
+  const connect = (
+    reuse?: FileAuthentication,
+    mode?: 'desktop' | 'camera',
+    readOnly = false,
+  ) => session.connect(profile, id, reuse, mode, readOnly);
   return {
     session,
     serverKey: server,
@@ -285,6 +295,8 @@ function fixture(
     states,
     authentication,
     errors,
+    displayTransitions,
+    windowsSessionEvents,
     security,
     exchanges,
     punchHoleRequests,
@@ -3331,4 +3343,315 @@ test('摄像头模式收到远端拒绝权限时保留同设备已记住的桌�
   expect(f.states.at(-1)).toBe('failed');
   expect(credentials.load).toHaveBeenCalledTimes(1);
   expect(credentials.forget).not.toHaveBeenCalled();
+});
+
+test('桌面会话收到空 displays PeerInfo 时进入瞬态缓冲，恢复显示器后无缝重订画面而不报 protocol 错误', async () => {
+  const f = await connectedFixture();
+  f.session.sendInput({
+    keyEvent: {
+      controlKey: hbb.ControlKey.Control,
+      down: true,
+      mode: hbb.KeyboardMode.Legacy,
+    },
+  });
+  const beforeCount = f.clientMessages.length;
+  f.send({
+    peerInfo: {
+      platform: 'Windows',
+      version: '1.4.9',
+      displays: [],
+      currentDisplay: 0,
+    },
+  });
+  await until(() => f.displayTransitions.includes(true));
+  expect(f.errors).toEqual([]);
+  expect(f.states.at(-1)).toBe('connected');
+  expect(
+    f.clientMessages
+      .slice(beforeCount)
+      .some(
+        (m) =>
+          m.keyEvent?.controlKey === hbb.ControlKey.Control &&
+          m.keyEvent?.down === false,
+      ),
+  ).toBe(true);
+
+  const captureBefore = f.clientMessages.filter(
+    (m) => !!m.misc?.captureDisplays,
+  ).length;
+  f.send({
+    peerInfo: {
+      platform: 'Windows',
+      version: '1.4.9',
+      displays: [{ x: 0, y: 0, width: 1600, height: 900 }],
+      currentDisplay: 0,
+    },
+  });
+  await until(() => f.displayTransitions.at(-1) === false);
+  expect(f.errors).toEqual([]);
+  expect(f.states.at(-1)).toBe('connected');
+  expect(
+    f.clientMessages.filter((m) => !!m.misc?.captureDisplays).length,
+  ).toBeGreaterThan(captureBefore);
+  f.session.disconnect();
+  await f.run;
+});
+
+test('桌面登录收到空 displays 且超过缓冲期后以可恢复的 displayTransition 结束，而非 protocol', async () => {
+  const f = fixture({
+    peerInfo: {
+      platform: 'Windows',
+      version: '1.4.9',
+      displays: [],
+      currentDisplay: 0,
+    },
+  });
+  const run = f.connect();
+  await until(() => f.states.includes('authenticating'));
+  jest.useFakeTimers();
+  try {
+    await f.session.submitPassword('fixture secret');
+    for (let i = 0; i < 20 && !f.displayTransitions.includes(true); i++) {
+      await jest.advanceTimersByTimeAsync(10);
+    }
+    expect(f.displayTransitions).toEqual([true]);
+    await jest.advanceTimersByTimeAsync(5000);
+    await run;
+  } finally {
+    jest.useRealTimers();
+  }
+  expect(f.errors).toEqual(['displayTransition']);
+  expect(f.states.at(-1)).toBe('failed');
+});
+
+test('多 Windows 会话上报 windowsSessions，支持选择当前或切换目标 SID，文件会话自动确认当前 SID', async () => {
+  const winSessions = {
+    currentSid: 1,
+    sessions: [
+      { sid: 1, name: 'Console' },
+      { sid: 2, name: 'RDP-Tcp#1' },
+    ],
+  };
+
+  const same = fixture({
+    peerInfo: {
+      platform: 'Windows',
+      version: '1.4.9',
+      displays: [{ x: 0, y: 0, width: 1920, height: 1080 }],
+      currentDisplay: 0,
+      windowsSessions: winSessions,
+    },
+  });
+  const sameRun = same.connect();
+  await until(() => same.states.includes('authenticating'));
+  await same.session.submitPassword('fixture secret');
+  await until(() => same.windowsSessionEvents.length === 1);
+  expect(same.windowsSessionEvents[0]).toEqual(winSessions);
+  expect(same.clientMessages.some((m) => !!m.misc?.captureDisplays)).toBe(
+    false,
+  );
+  expect(same.session.selectWindowsSession(999)).toEqual({
+    sent: false,
+    switching: false,
+  });
+  expect(same.session.selectWindowsSession(1)).toEqual({
+    sent: true,
+    switching: false,
+  });
+  expect(same.clientMessages.some((m) => m.misc?.selectedSid === 1)).toBe(true);
+  expect(same.clientMessages.some((m) => !!m.misc?.captureDisplays)).toBe(true);
+  expect(same.clientMessages.some((m) => !!m.misc?.refreshVideo)).toBe(true);
+  same.session.disconnect();
+  await sameRun;
+
+  const other = fixture({
+    peerInfo: {
+      platform: 'Windows',
+      version: '1.4.9',
+      displays: [{ x: 0, y: 0, width: 1920, height: 1080 }],
+      currentDisplay: 0,
+      windowsSessions: winSessions,
+    },
+  });
+  const otherRun = other.connect();
+  await until(() => other.states.includes('authenticating'));
+  await other.session.submitPassword('fixture secret');
+  await until(() => other.windowsSessionEvents.length === 1);
+  expect(other.session.selectWindowsSession(2)).toEqual({
+    sent: true,
+    switching: true,
+  });
+  expect(other.clientMessages.some((m) => m.misc?.selectedSid === 2)).toBe(
+    true,
+  );
+  other.session.disconnect();
+  await otherRun;
+
+  const fileSess = fixture({
+    kind: 'file',
+    peerInfo: {
+      platform: 'Windows',
+      version: '1.4.9',
+      windowsSessions: winSessions,
+    },
+  });
+  const fileRun = fileSess.connect();
+  await until(() => fileSess.states.includes('authenticating'));
+  await fileSess.session.submitPassword('fixture secret');
+  await until(() =>
+    fileSess.clientMessages.some((m) => m.misc?.selectedSid === 1),
+  );
+  fileSess.session.disconnect();
+  await fileRun;
+});
+
+test('多屏切到副屏后经空 displays 恢复，session 按新 PeerInfo.currentDisplay 订阅，避免与 worker 错位黑屏', async () => {
+  const f = fixture({
+    peerInfo: {
+      platform: 'Windows',
+      version: '1.4.9',
+      displays: [
+        { x: 0, y: 0, width: 1920, height: 1080 },
+        { x: 1920, y: 0, width: 1280, height: 720 },
+      ],
+      currentDisplay: 0,
+    },
+  });
+  const run = f.connect();
+  await until(() => f.states.includes('authenticating'));
+  await f.session.submitPassword('fixture secret');
+  await until(() => f.states.at(-1) === 'connected');
+  expect(f.session.selectDisplay(1)).toBe(true);
+  f.send({
+    peerInfo: {
+      platform: 'Windows',
+      version: '1.4.9',
+      displays: [],
+      currentDisplay: 0,
+    },
+  });
+  await until(() => f.displayTransitions.includes(true));
+  const captureBefore = f.clientMessages.filter(
+    (m) => !!m.misc?.captureDisplays,
+  ).length;
+  f.send({
+    peerInfo: {
+      platform: 'Windows',
+      version: '1.4.9',
+      displays: [
+        { x: 0, y: 0, width: 1920, height: 1080 },
+        { x: 1920, y: 0, width: 1280, height: 720 },
+      ],
+      currentDisplay: 0,
+    },
+  });
+  await until(() => f.displayTransitions.at(-1) === false);
+  const captureAfter = f.clientMessages.filter(
+    (m) => !!m.misc?.captureDisplays,
+  );
+  expect(captureAfter.length).toBeGreaterThan(captureBefore);
+  expect(captureAfter.at(-1)?.misc?.captureDisplays?.set).toEqual([0]);
+  f.session.disconnect();
+  await run;
+});
+
+test('空 displays 宽限期内忽略合法 switchDisplay 并可恢复，重复空 displays 不顺延 5 秒截止时间', async () => {
+  const f = fixture({
+    peerInfo: {
+      platform: 'Windows',
+      version: '1.4.9',
+      displays: [{ x: 0, y: 0, width: 1920, height: 1080 }],
+      currentDisplay: 0,
+    },
+  });
+  const run = f.connect();
+  await until(() => f.states.includes('authenticating'));
+  await f.session.submitPassword('fixture secret');
+  await until(() => f.states.at(-1) === 'connected');
+  f.send({
+    peerInfo: {
+      platform: 'Windows',
+      version: '1.4.9',
+      displays: [],
+      currentDisplay: 0,
+    },
+  });
+  await until(() => f.displayTransitions.includes(true));
+  f.send({
+    misc: {
+      switchDisplay: { display: 0, x: 0, y: 0, width: 1280, height: 720 },
+    },
+  });
+  f.send({
+    peerInfo: {
+      platform: 'Windows',
+      version: '1.4.9',
+      displays: [{ x: 0, y: 0, width: 1280, height: 720 }],
+      currentDisplay: 0,
+    },
+  });
+  await until(() => f.displayTransitions.at(-1) === false);
+  expect(f.errors).toEqual([]);
+  f.session.disconnect();
+  await run;
+
+  const timed = fixture({
+    peerInfo: {
+      platform: 'Windows',
+      version: '1.4.9',
+      displays: [],
+      currentDisplay: 0,
+    },
+  });
+  const timedRun = timed.connect();
+  await until(() => timed.states.includes('authenticating'));
+  jest.useFakeTimers();
+  try {
+    await timed.session.submitPassword('fixture secret');
+    for (let i = 0; i < 20 && !timed.displayTransitions.includes(true); i++) {
+      await jest.advanceTimersByTimeAsync(10);
+    }
+    expect(timed.displayTransitions).toEqual([true]);
+    await jest.advanceTimersByTimeAsync(4000);
+    timed.send({
+      peerInfo: {
+        platform: 'Windows',
+        version: '1.4.9',
+        displays: [],
+        currentDisplay: 0,
+      },
+    });
+    await jest.advanceTimersByTimeAsync(1000);
+    await timedRun;
+  } finally {
+    jest.useRealTimers();
+  }
+  expect(timed.errors).toEqual(['displayTransition']);
+  expect(timed.states.at(-1)).toBe('failed');
+});
+
+test('connect 传入 readOnly=true 时新连接立即拦截键鼠输入', async () => {
+  const f = fixture({
+    peerInfo: {
+      platform: 'Windows',
+      version: '1.4.9',
+      displays: [{ x: 0, y: 0, width: 1920, height: 1080 }],
+      currentDisplay: 0,
+    },
+  });
+  const run = f.connect(undefined, 'desktop', true);
+  await until(() => f.states.includes('authenticating'));
+  await f.session.submitPassword('fixture secret');
+  await until(() => f.states.at(-1) === 'connected');
+  const before = f.clientMessages.length;
+  f.session.sendInput({
+    keyEvent: {
+      chr: 'a'.codePointAt(0),
+      down: true,
+      mode: hbb.KeyboardMode.Legacy,
+    },
+  });
+  expect(f.clientMessages.length).toBe(before);
+  f.session.disconnect();
+  await run;
 });

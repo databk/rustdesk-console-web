@@ -68,4 +68,38 @@ export default {
   'webClient.takeScreenshot': 'Take screenshot',
   'webClient.toolClipboard': 'Clipboard',
   'webClient.unblockInputFailed': 'Could not restore remote input.',
+  'webClient.error.displayTransition':
+    'The remote display did not return after switching sessions. Reconnect to continue.',
+  'webClient.displayTransitionTitle': 'Remote desktop is switching',
+  'webClient.displayTransitionHint':
+    'The remote display is switching (for example, during RDP takeover or desktop change). Waiting for the screen to return…',
+  'webClient.windowsSessionTitle': 'Select Windows session',
+  'webClient.windowsSessionHint':
+    'Multiple Windows sessions are active on this device. Choose one to continue.',
+  'webClient.windowsSessionCurrent': 'Current',
+  'webClient.reconnectingTitle': 'Reconnecting ({attempt}/{max})',
+  'webClient.reconnectingWindowsSessionHint':
+    'Switching to the selected Windows session. Reconnecting in {seconds}s…',
+  'webClient.reconnectingRdpHint':
+    'The remote desktop disconnected during a session or RDP switch. Reconnecting automatically in {seconds}s…',
+  'webClient.reconnectingNetworkHint':
+    'Connection was interrupted unexpectedly. Reconnecting automatically in {seconds}s…',
+  'webClient.reconnectNow': 'Reconnect now',
+  'webClient.cancelReconnect': 'Cancel reconnect',
+  'webClient.macroWinKey': 'Win key',
+  'webClient.macroFileExplorer': 'File Explorer',
+  'webClient.macroCloseWindow': 'Close window',
+  'webClient.macroCloseTab': 'Close tab',
+  'webClient.macroNewTab': 'New tab',
+  'webClient.stickyModifiers': 'Sticky modifiers',
+  'webClient.stickyModifiersHint':
+    'Toggle a modifier, then press a physical key (e.g. Win + E). Releases automatically after sending.',
+  'webClient.stickyActiveHint': 'Press a physical key to send the combo',
+  'webClient.stickyClear': 'Clear',
+  'webClient.stickyFocusCanvas': 'Focus desktop',
+  'webClient.windowsSessionMismatch':
+    'Could not confirm Windows session SID {expected} (currently connected to SID {current}). Choose a session to continue.',
+  'webClient.shortcutGuideToastBody':
+    'Sent to remote. For system keys like Win, Alt+Tab, or Ctrl+W, switch to fullscreen.',
+  'webClient.shortcutGuideDontRemind': "Don't remind",
 };

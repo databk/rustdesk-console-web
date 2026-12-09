@@ -216,6 +216,54 @@
   font-size: 13px;
 }
 
+.windowsSessionList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.windowsSessionBtn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  color: var(--wc-chrome-text);
+  font-size: 13px;
+  text-align: left;
+  background: var(--wc-control-bg);
+  border: 1px solid var(--wc-chrome-border);
+  border-radius: var(--wc-radius-md);
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+
+  &:hover {
+    background: var(--wc-chrome-hover);
+    border-color: var(--wc-accent);
+  }
+
+  &[data-current="true"] {
+    border-color: var(--wc-accent);
+  }
+}
+
+.windowsSessionName {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.windowsSessionMeta {
+  flex-shrink: 0;
+  color: var(--wc-chrome-muted);
+  font-size: 12px;
+}
+
 .restartModalRoot {
   position: absolute;
   inset: 0;

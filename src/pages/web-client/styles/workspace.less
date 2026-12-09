@@ -558,30 +558,17 @@
   font-size: 12px;
 }
 
-/* Fullscreen shortcut guide modal */
-.shortcutGuideRoot {
-  position: absolute;
-  inset: 0;
-  z-index: 1000;
-  pointer-events: none;
+/* Non-blocking fullscreen shortcut hint toast */
+.shortcutToastCard {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
 
-  :global(.ant-modal-mask),
-  :global(.ant-modal-wrap) {
-    position: absolute;
-    pointer-events: auto;
+  .toastActions {
+    margin-left: 0;
+    justify-content: flex-end;
+    flex-wrap: wrap;
   }
-}
-
-.shortcutGuideBody {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.65;
-}
-
-.shortcutGuideHint {
-  margin: 10px 0 0;
-  color: var(--wc-muted);
-  font-size: 12px;
 }
 
 @media (max-width: 680px) {

@@ -6,7 +6,13 @@ const APP_PATH = new URL(APP_SCOPE).pathname;
 const CACHE_PREFIX = `rustdesk-console:${encodeURIComponent(APP_PATH)}:`;
 const CACHE_VERSION = `${CACHE_PREFIX}${BUILD_ID}`;
 const appUrl = (path = '') => new URL(path, APP_SCOPE).pathname;
-const PRECACHE_URLS = [appUrl(), appUrl('logo.svg'), appUrl('manifest.json')];
+const PRECACHE_URLS = [
+  appUrl(),
+  appUrl('logo.svg'),
+  appUrl('icon-192.png'),
+  appUrl('icon-512.png'),
+  appUrl('manifest.json'),
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
