@@ -3,7 +3,7 @@ export default {
   'pages.roles.permission.web_client.connect':
     'Conectar a dispositivos remotos',
   'pages.roles.permission.web_client.file_transfer':
-    'Usar o canal de arquivos web',
+    'Transferência de arquivos web',
   'pages.roles.permission.web_client.view_camera': 'Visualizar câmeras remotas',
   'pages.roles.list': 'Lista de Funções',
   'pages.roles.name': 'Nome da Função',

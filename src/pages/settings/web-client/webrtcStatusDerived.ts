@@ -33,7 +33,7 @@ export function buildIceNodeMeta(params: {
       tone: 'planned',
       sub: intl.formatMessage({
         id: 'pages.webClientSettings.topo.rtcIcePlanned',
-        defaultMessage: 'Stage 3 Plan',
+        defaultMessage: 'Planned',
       }),
     };
   }

@@ -16,18 +16,18 @@ export default {
   'pages.settings.generalSection.frontendUrlPlaceholder':
     'https://console.example.com',
   'pages.settings.generalSection.backendUrl': '后端地址',
-  'pages.settings.generalSection.backendUrlExtra': '留空则使用与前端相同的源。',
+  'pages.settings.generalSection.backendUrlExtra': '留空则与前端地址一致。',
   'pages.settings.generalSection.backendUrlPlaceholder':
     'https://api.example.com',
   'pages.settings.generalSection.urlInvalid': '请输入合法的 URL',
-  'pages.settings.generalSection.webauthn': 'WebAuthn / 通行密钥',
-  'pages.settings.generalSection.webauthnEnabled': '启用 WebAuthn',
+  'pages.settings.generalSection.webauthn': '通行密钥（Passkey / WebAuthn）',
+  'pages.settings.generalSection.webauthnEnabled': '启用通行密钥（Passkey）',
   'pages.settings.generalSection.webauthnEnabledExtra':
-    '允许用户注册并使用通行密钥登录。',
+    '允许用户注册并使用通行密钥（Passkey）登录。',
   'pages.settings.generalSection.webauthnUnsupported':
-    '当前浏览器不支持 WebAuthn。在不支持的客户端上，通行密钥登录将不可用。',
-  'pages.settings.generalSection.rpName': '依赖方名称',
-  'pages.settings.generalSection.rpNameExtra': '通行密钥提示中展示的友好名称。',
+    '当前浏览器不支持 WebAuthn，无法使用通行密钥（Passkey）登录。',
+  'pages.settings.generalSection.rpName': '通行密钥显示名称（RP 名称）',
+  'pages.settings.generalSection.rpNameExtra': '浏览器弹窗中展示的站点名称。',
   'pages.settings.generalSection.rpNamePlaceholder': 'RustDesk Console',
   'pages.settings.generalSection.security': '安全与维护',
   'pages.settings.generalSection.jwtExpiryDays': 'JWT Token 有效期（天）',
@@ -40,7 +40,9 @@ export default {
   'pages.settings.generalSection.auditRetentionDaysRequired': '请输入非负整数',
   'pages.settings.generalSection.deviceCloneIsolation': '设备克隆隔离',
   'pages.settings.generalSection.deviceCloneIsolationWarning':
-    '启用后请勿随意关闭。旧模式无法解析派生记录，可能导致设备重复或合并。启用前请备份数据库。详见 docs/clone-isolation.md。',
+    '启用后请勿随意关闭。旧模式无法解析派生记录，可能导致设备重复或合并。启用前请备份数据库。',
+  'pages.settings.generalSection.deviceCloneIsolationGuide':
+    '查看启用与回退指南',
   'pages.settings.generalSection.deviceCloneIsolationExtra':
     '隔离共享 UUID 但具有不同 RustDesk ID 的克隆客户端。默认关闭。',
 };

@@ -527,7 +527,7 @@ export function computeUnifiedTopologyGeom(
       case 'planned':
         return intl.formatMessage({
           id: 'pages.webClientSettings.topo.p2pRailPlanned',
-          defaultMessage: 'WebRTC P2P Direct (Stage 3 Plan)',
+          defaultMessage: 'WebRTC P2P Direct (Planned)',
         });
       case 'disabled':
         return intl.formatMessage({

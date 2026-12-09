@@ -22,7 +22,7 @@ export default {
   'webClient.fileSkip': 'Keep remote file',
   'webClient.fileOverwrite': 'Overwrite remote file',
   'webClient.fileCancel': 'Cancel transfer',
-  'webClient.filePhase.waiting': 'Waiting for peer',
+  'webClient.filePhase.waiting': 'Waiting for confirmation',
   'webClient.filePhase.transferring': 'Transferring',
   'webClient.filePhase.conflict': 'Name conflict',
   'webClient.filePhase.verifying': 'Verifying completion',

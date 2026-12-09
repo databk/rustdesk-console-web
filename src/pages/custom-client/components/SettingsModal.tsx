@@ -96,7 +96,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
           tooltip={intl.formatMessage({
             id: 'pages.customClient.githubTokenTip',
             defaultMessage:
-              'Personal access token with repo and workflow scopes',
+              'Fine-grained token scoped to the generator repository with Actions read/write permission (or classic token with repo scope)',
           })}
         >
           <Input.Password

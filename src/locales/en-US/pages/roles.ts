@@ -1,7 +1,7 @@
 export default {
   'pages.roles.resource.web_client': 'Web Client',
   'pages.roles.permission.web_client.connect': 'Connect to remote devices',
-  'pages.roles.permission.web_client.file_transfer': 'Use the web file channel',
+  'pages.roles.permission.web_client.file_transfer': 'Web file transfer',
   'pages.roles.permission.web_client.view_camera': 'View remote cameras',
   'pages.roles.list': 'Role List',
   'pages.roles.name': 'Role Name',
