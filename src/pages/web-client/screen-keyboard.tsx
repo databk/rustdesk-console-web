@@ -2,20 +2,20 @@ import { MinusOutlined } from '@ant-design/icons';
 import React, {
   forwardRef,
   useEffect,
+  useId,
   useImperativeHandle,
   useRef,
   useState,
 } from 'react';
 import { MAX_TEXT_BYTES } from '@/features/web-client/clipboard/text';
-import type { hbb } from '@/features/web-client/protocol';
 import {
   KEYBOARD_ROWS,
   NAVIGATION_ROWS,
   VirtualKeyboard,
   type VirtualKey,
 } from '@/features/web-client/input/virtual-keyboard';
-import styles from './index.less';
-import windowStyles from './session-tools.less';
+import type { hbb } from '@/features/web-client/protocol';
+import styles from './session-tools.less';
 import { useToolWindow } from './use-tool-window';
 
 export interface ScreenKeyboardHandle {
@@ -40,9 +40,10 @@ export const ScreenKeyboard = forwardRef<ScreenKeyboardHandle, Props>(
     { open, allowed, reason, revision, send, sendText, onClose, text },
     ref,
   ) {
+    const keyboardId = useId();
     const window = useToolWindow(
       open,
-      { width: 880, height: 374 },
+      { width: 880, height: 378 },
       { width: 680, height: 360 },
     );
     const callbacks = useRef({ send, allowed });
@@ -134,7 +135,7 @@ export const ScreenKeyboard = forwardRef<ScreenKeyboardHandle, Props>(
     return (
       <section
         ref={window.panel}
-        className={`${windowStyles.toolDialog} ${styles.screenKeyboard}`}
+        className={`${styles.toolDialog} ${styles.screenKeyboard}`}
         style={window.style}
         {...window.events}
         role="dialog"
@@ -154,7 +155,7 @@ export const ScreenKeyboard = forwardRef<ScreenKeyboardHandle, Props>(
         <header>
           <button
             type="button"
-            className={windowStyles.toolDrag}
+            className={styles.toolDrag}
             aria-label={text('keyboardMove', 'Move screen keyboard')}
             {...window.control()}
           >
@@ -180,7 +181,7 @@ export const ScreenKeyboard = forwardRef<ScreenKeyboardHandle, Props>(
               type="button"
               role="tab"
               aria-selected={tab === value}
-              aria-controls={`web-client-keyboard-${value}`}
+              aria-controls={`${keyboardId}-${value}`}
               onClick={() => {
                 release();
                 setTab(value);
@@ -194,7 +195,7 @@ export const ScreenKeyboard = forwardRef<ScreenKeyboardHandle, Props>(
           ))}
         </div>
         <div
-          id="web-client-keyboard-keys"
+          id={`${keyboardId}-keys`}
           role="tabpanel"
           hidden={tab !== 'keys'}
           className={styles.keyboardPage}
@@ -229,7 +230,7 @@ export const ScreenKeyboard = forwardRef<ScreenKeyboardHandle, Props>(
           </p>
         </div>
         <div
-          id="web-client-keyboard-text"
+          id={`${keyboardId}-text`}
           role="tabpanel"
           hidden={tab !== 'text'}
           className={styles.keyboardTextPage}
@@ -277,7 +278,7 @@ export const ScreenKeyboard = forwardRef<ScreenKeyboardHandle, Props>(
           <button
             key={edge}
             type="button"
-            className={windowStyles.toolResize}
+            className={styles.toolResize}
             data-tool-resize={edge}
             aria-label={text('keyboardResize', 'Resize screen keyboard')}
             tabIndex={edge === 'se' ? 0 : -1}

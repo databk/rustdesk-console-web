@@ -115,6 +115,20 @@ export function useAdvancedTools(
   const finalizingSink = useRef<RecordingSink | undefined>(undefined);
   const cancelFinalizing = useRef<(() => void) | undefined>(undefined);
   const recordStopRequested = useRef(false);
+  const recordingSettledWaiters = useRef<(() => void)[]>([]);
+  const hasPendingRecording = () =>
+    Boolean(record.current || recordFinalizing.current);
+  const notifyRecordingSettled = () => {
+    if (hasPendingRecording()) return;
+    const waiters = recordingSettledWaiters.current.splice(0);
+    for (const resolve of waiters) resolve();
+  };
+  const waitForRecordingSettled = () => {
+    if (!hasPendingRecording()) return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      recordingSettledWaiters.current.push(resolve);
+    });
+  };
   const endCall = (state: CallState = 'ended') => {
     send.current({ type: 'call-stop', callGeneration: callEpoch.current });
     ++callEpoch.current;
@@ -176,7 +190,14 @@ export function useAdvancedTools(
         setRecordPreparing(false);
         setRecordPhase('idle');
       }
+      notifyRecordingSettled();
     }
+  };
+  const armClosingWatchdog = (closing: NonNullable<typeof record.current>) => {
+    clearTimeout(closing.closing);
+    closing.closing = setTimeout(() => {
+      if (record.current === closing) void finishRecording(false);
+    }, 5000);
   };
   const reset = (preserveRecording = true) => {
     endCall('idle');
@@ -195,16 +216,17 @@ export function useAdvancedTools(
     if (!preserveRecording) {
       cancelFinalizing.current?.();
       void finalizingSink.current?.abort().catch(() => {});
+      finalizingSink.current = undefined;
+      cancelFinalizing.current = undefined;
+      recordFinalizing.current = false;
     }
     if (closing && !preserveRecording) {
       clearTimeout(closing.closing);
       closing.cancelled = true;
       record.current = undefined;
       void closing.sink.abort().catch(() => {});
-    } else if (closing && !closing.closing)
-      closing.closing = setTimeout(() => {
-        if (record.current === closing) void finishRecording(false);
-      }, 5000);
+    } else if (closing && !closing.closing) armClosingWatchdog(closing);
+    if (!preserveRecording) notifyRecordingSettled();
     setEntries([]);
     setUnread(0);
     setDraft('');
@@ -402,6 +424,7 @@ export function useAdvancedTools(
     setRecordPreparing(false);
     setRecordPhase('idle');
     setRecordNotice('recordSaveCancelled');
+    notifyRecordingSettled();
   };
   const handle = (message: WorkerEvent): boolean => {
     if (message.type === 'ready') {
@@ -539,7 +562,8 @@ export function useAdvancedTools(
       void write
         .then(() => {
           if (active.write === write) active.write = undefined;
-          if (record.current === active)
+          if (record.current === active) {
+            if (active.closing) armClosingWatchdog(active);
             send.current(
               {
                 type: 'record-consumed',
@@ -549,6 +573,7 @@ export function useAdvancedTools(
               },
               active.identity,
             );
+          }
         })
         .catch(() => {
           if (record.current === active) {
@@ -653,6 +678,8 @@ export function useAdvancedTools(
     startRecord,
     stopRecord,
     cancelRecord,
+    hasPendingRecording,
+    waitForRecordingSettled,
     handle,
     reset,
   };
@@ -915,6 +942,15 @@ export function AdvancedDialogs({
           </button>
         </header>
         <div className={styles.callContent}>
+          <span
+            className={styles.callAvatarRing}
+            data-active={
+              tools.callState === 'active' || tools.callState === 'requesting'
+            }
+            aria-hidden="true"
+          >
+            <PhoneOutlined />
+          </span>
           <p role="status">
             {text(
               `call${tools.callState[0].toUpperCase()}${tools.callState.slice(1)}`,

@@ -38,7 +38,11 @@ export class RemotePaste {
   }
 
   async send(content: PasteContent, valid: () => boolean, mac: boolean) {
-    if (this.busy || !valid()) return;
+    if (this.busy) return;
+    if (!valid()) {
+      this.transport.status('cancelled');
+      return;
+    }
     const epoch = ++this.epoch;
     const active = () => epoch === this.epoch && valid();
     this.busy = true;

@@ -1,48 +1,61 @@
 import {
+  CameraOutlined,
   CompressOutlined,
+  CopyOutlined,
   DesktopOutlined,
   DisconnectOutlined,
   DownOutlined,
   ExpandOutlined,
+  EyeInvisibleOutlined,
+  EyeOutlined,
   FolderOpenOutlined,
+  HolderOutlined,
+  LeftOutlined,
   LineChartOutlined,
-  PlayCircleOutlined,
   MessageOutlined,
-  MinusOutlined,
   PhoneOutlined,
+  PlusOutlined,
   PushpinFilled,
   PushpinOutlined,
+  RightOutlined,
+  SafetyCertificateOutlined,
   SoundOutlined,
   StopOutlined,
+  SwapOutlined,
+  ThunderboltOutlined,
   VideoCameraOutlined,
 } from '@ant-design/icons';
-import React, { useEffect, useRef, useState } from 'react';
-import styles from './index.less';
-import type { FilePanelStatus } from './files';
-import { LegacyEncryptionNotice } from './legacy-notice';
-import windowStyles from './session-tools.less';
-import { useToolWindow } from './use-tool-window';
-export type ToolName = 'session' | 'display' | 'input' | 'audio';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import type { hbb } from '@/features/web-client/protocol';
+import styles from './styles/workspace.less';
+import type { TransportHudBadge } from './transport-display';
+import { formatDuration, type IslandDockEdge, type ToolName } from './types';
+import { useIslandDock } from './use-island-dock';
+
+export { FileDialog } from './components/FileDialog';
+export type { ToolName };
 
 function KeyboardIcon() {
   return (
     <svg
       aria-hidden="true"
-      width="18"
-      height="18"
+      width="16"
+      height="16"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.6"
+      strokeWidth="1.7"
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <rect x="2" y="5" width="20" height="14" rx="2" />
+      <rect x="2" y="5" width="20" height="14" rx="2.5" />
       <path d="M6 9h1m3 0h1m3 0h1m3 0h1M6 12h1m3 0h1m3 0h1m3 0h1M7 16h10" />
     </svg>
   );
 }
+
 type Text = (key: string, fallback: string) => string;
+
 export function SessionToolbar({
   tool,
   onSelect,
@@ -59,18 +72,42 @@ export function SessionToolbar({
   onChat,
   onCall,
   onRecord,
+  onScreenshot,
+  onNewSession,
   unread = 0,
   callActive = false,
   recording = false,
   recordingAllowed = true,
   recordPreparing = false,
+  recordSeconds = 0,
   readOnly = false,
+  privacyMode = false,
   fileOpen = false,
   chatOpen = false,
   callOpen = false,
   qualityOpen = false,
   onQuality,
   recordPhase = 'idle',
+  targetId,
+  deviceLabel,
+  hudTransport,
+  rttMs,
+  fps,
+  displays,
+  selectedDisplay = 0,
+  onSelectDisplay,
+  hasNotices = false,
+  noticeHasError = false,
+  noticeLabel,
+  noticesId = 'web-client-notices',
+  noticesOpen = false,
+  onToggleNotices,
+  legacyNotice,
+  fileLegacyNotice,
+  topInset = 0,
+  dockEdgeOverride,
+  onDockEdgeChange,
+  active = true,
 }: {
   tool?: ToolName;
   onSelect: (tool?: ToolName) => void;
@@ -83,45 +120,106 @@ export function SessionToolbar({
   audio: boolean;
   fileAllowed: boolean;
   text: Text;
-  children: React.ReactNode;
+  children?: React.ReactNode;
   onChat?: () => void;
   onCall?: () => void;
   onRecord?: () => void;
+  onScreenshot?: () => void;
+  onNewSession?: () => void;
   unread?: number;
   callActive?: boolean;
   recording?: boolean;
   recordingAllowed?: boolean;
   recordPreparing?: boolean;
+  recordSeconds?: number;
   readOnly?: boolean;
+  privacyMode?: boolean;
   fileOpen?: boolean;
   chatOpen?: boolean;
   callOpen?: boolean;
   qualityOpen?: boolean;
   onQuality: () => void;
   recordPhase?: string;
+  targetId?: string;
+  deviceLabel?: string;
+  hudTransport?: TransportHudBadge;
+  rttMs?: number;
+  fps?: number;
+  displays?: hbb.IDisplayInfo[];
+  selectedDisplay?: number;
+  onSelectDisplay?: (index: number) => void;
+  hasNotices?: boolean;
+  noticeHasError?: boolean;
+  noticeLabel?: string;
+  noticesId?: string;
+  noticesOpen?: boolean;
+  onToggleNotices?: () => void;
+  legacyNotice?: React.ReactNode;
+  fileLegacyNotice?: React.ReactNode;
+  topInset?: number;
+  dockEdgeOverride?: IslandDockEdge;
+  onDockEdgeChange?: (edge: IslandDockEdge) => void;
+  active?: boolean;
 }) {
-  const [pinned, setPinned] = useState(false);
-  const [shown, setShown] = useState(false);
+  const toolbarButtonsId = useId();
   const root = useRef<HTMLDivElement>(null);
+  const dock = useIslandDock(root, topInset);
+  const [shown, setShown] = useState(false);
+  const [idleDim, setIdleDim] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const dimTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const hovered = useRef(false);
   const handle = useRef<HTMLButtonElement>(null);
+
+  const dockEdgeRef = useRef<IslandDockEdge>(dock.edge);
+  dockEdgeRef.current = dock.edge;
+  const prevOverride = useRef<IslandDockEdge | undefined>(undefined);
+  const prevDockEdge = useRef<IslandDockEdge>(dock.edge);
+
+  useEffect(() => {
+    if (dockEdgeOverride && dockEdgeOverride !== prevOverride.current) {
+      prevOverride.current = dockEdgeOverride;
+      if (dockEdgeOverride !== dockEdgeRef.current) {
+        dock.setEdge(dockEdgeOverride);
+      }
+    }
+  }, [dockEdgeOverride, dock.setEdge]);
+
+  useEffect(() => {
+    if (dock.edge !== prevDockEdge.current) {
+      prevDockEdge.current = dock.edge;
+      prevOverride.current = dock.edge;
+      onDockEdgeChange?.(dock.edge);
+    }
+  }, [dock.edge, onDockEdgeChange]);
+
   const cancel = () => {
     clearTimeout(timer.current);
+    clearTimeout(dimTimer.current);
   };
   const schedule = () => {
     cancel();
-    if (!pinned && !tool)
+    if (!dock.pinned && !tool) {
       timer.current = setTimeout(() => {
         if (!hovered.current && !root.current?.contains(document.activeElement))
           setShown(false);
       }, 1600);
+      dimTimer.current = setTimeout(() => {
+        if (!hovered.current && !root.current?.contains(document.activeElement))
+          setIdleDim(true);
+      }, 3000);
+    }
   };
+
   useEffect(() => {
-    if (tool || pinned) setShown(true);
+    if (tool || dock.pinned) {
+      setShown(true);
+      setIdleDim(false);
+    }
     schedule();
     return cancel;
-  }, [tool, pinned]);
+  }, [tool, dock.pinned]);
+
   useEffect(() => {
     if (!tool) return;
     const dismiss = (event: PointerEvent) => {
@@ -131,6 +229,43 @@ export function SessionToolbar({
     document.addEventListener('pointerdown', dismiss);
     return () => document.removeEventListener('pointerdown', dismiss);
   }, [tool, onSelect]);
+
+  const expanded = shown || dock.pinned || !!tool;
+  const vertical = dock.edge === 'left' || dock.edge === 'right';
+  const identityLabel = deviceLabel || targetId || '';
+
+  const toggleExpanded = () => {
+    if (expanded) {
+      if (tool) onSelect(undefined);
+      if (dock.pinned) dock.setPinned(false);
+      setShown(false);
+    } else {
+      setIdleDim(false);
+      setShown(true);
+    }
+  };
+  const toggleExpandedRef = useRef(toggleExpanded);
+  toggleExpandedRef.current = toggleExpanded;
+
+  // Global hotkey Ctrl+Alt+Shift toggles Control Island cleanly
+  useEffect(() => {
+    if (!active) return;
+    const onGlobalKey = (event: KeyboardEvent) => {
+      if (
+        !event.repeat &&
+        event.ctrlKey &&
+        event.altKey &&
+        event.shiftKey &&
+        !event.getModifierState?.('AltGraph') &&
+        ['Shift', 'Control', 'Alt'].includes(event.key)
+      ) {
+        toggleExpandedRef.current();
+      }
+    };
+    window.addEventListener('keydown', onGlobalKey);
+    return () => window.removeEventListener('keydown', onGlobalKey);
+  }, [active]);
+
   const button = (
     label: string,
     icon: React.ReactNode,
@@ -138,9 +273,15 @@ export function SessionToolbar({
     selected = false,
     disabled = false,
     extra?: React.ReactNode,
+    extraClass?: string,
   ) => (
     <button
       type="button"
+      className={
+        extraClass
+          ? `${styles.toolbarIconBtn} ${extraClass}`
+          : styles.toolbarIconBtn
+      }
       title={label}
       aria-label={label}
       aria-pressed={selected}
@@ -151,364 +292,435 @@ export function SessionToolbar({
       {extra}
     </button>
   );
+
+  const expandChevron =
+    dock.edge === 'left' ? (
+      <RightOutlined />
+    ) : dock.edge === 'right' ? (
+      <LeftOutlined />
+    ) : (
+      <DownOutlined />
+    );
+
+  const telemetrySuffix =
+    rttMs !== undefined || fps !== undefined
+      ? [
+          rttMs !== undefined ? `${rttMs}ms` : '',
+          fps !== undefined ? `${Math.round(fps)}fps` : '',
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : '';
+
   return (
-    <div
-      ref={root}
-      className={styles.topToolbar}
-      data-session-toolbar
-      data-tool-open={!!tool}
-      data-expanded={shown || pinned || !!tool}
-      onPointerEnter={() => {
-        hovered.current = true;
-        cancel();
-        setShown(true);
-      }}
-      onPointerLeave={() => {
-        hovered.current = false;
-        schedule();
-      }}
-      onFocusCapture={() => {
-        cancel();
-        setShown(true);
-      }}
-      onBlurCapture={schedule}
-      onKeyDown={(e) => {
-        if (e.nativeEvent.isComposing) return;
-        if (e.key === 'Escape') {
-          e.stopPropagation();
-          onSelect(undefined);
-          handle.current?.focus({ preventScroll: true });
-          if (!pinned) setShown(false);
-        }
-        if (
-          ['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key) &&
-          (e.target as Element).parentElement?.getAttribute('role') ===
-            'toolbar'
-        ) {
-          const items = Array.from(
-            e.currentTarget.querySelectorAll<HTMLButtonElement>(
-              '[role="toolbar"] > button:not(:disabled)',
-            ),
-          );
-          const index = items.indexOf(e.target as HTMLButtonElement);
-          items[
-            e.key === 'Home'
-              ? 0
-              : e.key === 'End'
-                ? items.length - 1
-                : (index + (e.key === 'ArrowRight' ? 1 : items.length - 1)) %
-                  items.length
-          ]?.focus();
-          e.preventDefault();
-        }
-      }}
-    >
-      <button
-        ref={handle}
-        className={styles.toolbarHandle}
-        type="button"
-        aria-label={text('openTools', 'Show session menu')}
-        aria-expanded={shown || pinned || !!tool}
-        aria-controls="web-client-toolbar-buttons"
-        onClick={() => {
-          if (tool) onSelect(undefined);
+    <>
+      {dock.dragging && dock.snapPreview && (
+        <div
+          className={styles.snapGuide}
+          data-edge={dock.snapPreview}
+          aria-hidden="true"
+        />
+      )}
+      <div
+        ref={dock.setContainer}
+        className={styles.controlIsland}
+        style={dock.positionStyle}
+        data-session-toolbar
+        data-tool-open={!!tool}
+        data-expanded={expanded}
+        data-dock-edge={dock.edge}
+        data-idle-dim={!expanded && idleDim}
+        onPointerEnter={() => {
+          hovered.current = true;
+          cancel();
+          setIdleDim(false);
           setShown(true);
         }}
+        onPointerLeave={() => {
+          hovered.current = false;
+          schedule();
+        }}
+        onFocusCapture={() => {
+          cancel();
+          setIdleDim(false);
+          setShown(true);
+        }}
+        onBlurCapture={schedule}
+        onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing) return;
+          if (e.key === 'Escape') {
+            e.stopPropagation();
+            onSelect(undefined);
+            handle.current?.focus({ preventScroll: true });
+            if (!dock.pinned) setShown(false);
+          }
+          const navKeys = vertical
+            ? ['ArrowDown', 'ArrowUp', 'Home', 'End']
+            : ['ArrowRight', 'ArrowLeft', 'Home', 'End'];
+          const toolbarEl = (e.target as Element).closest('[role="toolbar"]');
+          if (navKeys.includes(e.key) && toolbarEl) {
+            const items = Array.from(
+              toolbarEl.querySelectorAll<HTMLButtonElement>(
+                'button:not(:disabled)',
+              ),
+            );
+            const index = items.indexOf(e.target as HTMLButtonElement);
+            const forward = e.key === 'ArrowRight' || e.key === 'ArrowDown';
+            items[
+              e.key === 'Home'
+                ? 0
+                : e.key === 'End'
+                  ? items.length - 1
+                  : (index + (forward ? 1 : items.length - 1)) % items.length
+            ]?.focus();
+            e.preventDefault();
+          }
+        }}
       >
-        <DownOutlined />
-        {busy && <i className={styles.toolbarActivity} />}
-      </button>
-      <div className={styles.toolbarShell} hidden={!shown && !pinned && !tool}>
-        <div
-          id="web-client-toolbar-buttons"
-          className={styles.toolbarButtons}
-          role="toolbar"
-          aria-label={text('sessionMenu', 'Session menu')}
-        >
-          {button(
-            text(
-              pinned ? 'unpinMenu' : 'pinMenu',
-              pinned ? 'Unpin menu' : 'Pin menu',
-            ),
-            pinned ? <PushpinFilled /> : <PushpinOutlined />,
-            () => setPinned(!pinned),
-            pinned,
-          )}
-          <span className={styles.toolbarSeparator} />
+        <div className={styles.islandPill}>
           <button
             type="button"
-            className={styles.toolbarMode}
-            title={text('sessionOptions', 'Session')}
-            aria-label={text('sessionOptions', 'Session')}
-            aria-pressed={tool === 'session'}
-            disabled={!connected}
-            onClick={() => onSelect(tool === 'session' ? undefined : 'session')}
+            className={styles.islandDragGrip}
+            aria-label={text('dockDragHandle', 'Drag to move or dock toolbar')}
+            title={text('dockDragHandle', 'Drag to move or dock toolbar')}
+            {...dock.dragHandlers}
           >
-            {text(
-              readOnly ? 'viewOnlyMode' : 'controlMode',
-              readOnly ? 'View only' : 'Control',
-            )}
+            <HolderOutlined />
           </button>
-          {button(
-            text('displayOptions', 'Display'),
-            <DesktopOutlined />,
-            () => onSelect(tool === 'display' ? undefined : 'display'),
-            tool === 'display',
-            !connected,
-          )}
-          {button(
-            text('toolInput', 'Keyboard and mouse'),
-            <KeyboardIcon />,
-            () => onSelect(tool === 'input' ? undefined : 'input'),
-            tool === 'input',
-            !connected,
-          )}
-          {button(
-            text('files', 'File transfer'),
-            <FolderOpenOutlined />,
-            onFiles,
-            fileOpen,
-            !connected || !fileAllowed,
-            busy && <i className={styles.toolbarActivity} />,
-          )}
-          {button(
-            text('toolAudio', 'Audio'),
-            <SoundOutlined />,
-            () => onSelect(tool === 'audio' ? undefined : 'audio'),
-            tool === 'audio',
-            !connected,
-            audio && (
-              <i
-                className={styles.toolbarActive}
-                title={text('activeAudio', 'Audio playing')}
+          {identityLabel && (
+            <span className={styles.islandIdentity} title={identityLabel}>
+              <span
+                className={styles.tabDot}
+                data-state={connected ? 'connected' : 'connecting'}
               />
-            ),
+              <span>{identityLabel}</span>
+            </span>
           )}
-          {button(
-            text('qualityMonitor', 'Quality monitor'),
-            <LineChartOutlined />,
-            () => {
-              onSelect(undefined);
-              onQuality();
-            },
-            qualityOpen,
-            !connected,
+          {hudTransport && (
+            <button
+              type="button"
+              className={styles.islandTransportBtn}
+              data-transport={hudTransport.tone}
+              aria-pressed={qualityOpen}
+              aria-label={`${text('connectionRoute', 'Connection')}: ${hudTransport.label}`}
+              title={hudTransport.title}
+              onClick={onQuality}
+            >
+              {hudTransport.tone === 'webrtc' ? (
+                <ThunderboltOutlined />
+              ) : (
+                <SwapOutlined />
+              )}
+              <span>
+                {telemetrySuffix
+                  ? `${hudTransport.label} · ${telemetrySuffix}`
+                  : hudTransport.label}
+              </span>
+            </button>
           )}
-          {onChat &&
-            button(
-              text('chat', 'Chat'),
-              <MessageOutlined />,
-              () => {
-                onSelect(undefined);
-                onChat();
-              },
-              chatOpen,
-              !connected,
-              unread > 0 && <b className={styles.toolbarUnread}>{unread}</b>,
-            )}
-          {onCall &&
-            button(
-              text('voiceCall', 'Voice call'),
-              <PhoneOutlined />,
-              () => {
-                onSelect(undefined);
-                onCall();
-              },
-              callOpen,
-              !connected,
-              callActive && (
-                <i
-                  className={styles.toolbarActive}
-                  title={text('callActive', 'Call active')}
-                />
-              ),
-            )}
-          {onRecord &&
-            button(
-              text(
-                recording ? 'recordStop' : 'recordStart',
-                recording ? 'Stop recording' : 'Record screen',
-              ),
-              recording ? <StopOutlined /> : <VideoCameraOutlined />,
-              () => {
-                onSelect(undefined);
-                onRecord();
-              },
-              false,
-              !connected || !recordingAllowed || recordPreparing,
-              recordPhase !== 'idle' && (
-                <i
-                  className={styles.toolbarActive}
-                  data-recording={recording}
-                  title={
-                    recordPhase === 'recording'
-                      ? text('recording', 'Recording')
-                      : recordPhase === 'choosing'
-                        ? text(
-                            'recordChoosing',
-                            'Choose a recording save location…',
-                          )
-                        : recordPhase === 'stopping'
-                          ? text('recordStopping', 'Stopping recording…')
-                          : text('recordSaving', 'Saving recording…')
-                  }
-                />
-              ),
-            )}
-          <span className={styles.toolbarSeparator} />
-          {button(
-            text(
-              fullscreen ? 'exitFullscreen' : 'fullscreen',
-              fullscreen ? 'Exit fullscreen' : 'Fullscreen',
-            ),
-            fullscreen ? <CompressOutlined /> : <ExpandOutlined />,
-            onFullscreen,
+          {connected && recording && (
+            <button
+              type="button"
+              className={styles.islandMicroChip}
+              data-tone="danger"
+              title={text('recordStop', 'Stop recording')}
+              onClick={onRecord}
+            >
+              <i className={styles.tabRecDot} />
+              <span>{formatDuration(recordSeconds)}</span>
+            </button>
+          )}
+          {connected && callActive && (
+            <button
+              type="button"
+              className={styles.islandMicroChip}
+              data-tone="success"
+              title={text('voiceCall', 'Voice call')}
+              onClick={onCall}
+            >
+              <PhoneOutlined />
+              <span>{text('callActive', 'Call active')}</span>
+            </button>
+          )}
+          {connected && privacyMode && (
+            <span
+              className={styles.islandMicroChip}
+              title={text('privacyMode', 'Privacy mode')}
+            >
+              <EyeInvisibleOutlined />
+              <span>{text('privacyModeShort', 'Privacy')}</span>
+            </span>
+          )}
+          {connected && readOnly && (
+            <span
+              className={styles.islandMicroChip}
+              role="status"
+              title={text('viewOnlyMode', 'View only')}
+            >
+              <EyeOutlined />
+              <span>{text('viewOnlyMode', 'View only')}</span>
+            </span>
+          )}
+          {legacyNotice}
+          {fileLegacyNotice}
+          {hasNotices && onToggleNotices && (
+            <button
+              type="button"
+              className={styles.islandMicroChip}
+              data-tone={noticeHasError ? 'danger' : 'info'}
+              aria-label={text('sessionAlerts', 'Session notices')}
+              aria-expanded={noticesOpen}
+              aria-controls={noticesId}
+              onClick={onToggleNotices}
+            >
+              <SafetyCertificateOutlined />
+              {noticeLabel && <span>{noticeLabel}</span>}
+            </button>
           )}
           <button
+            ref={handle}
+            className={styles.islandExpandBtn}
             type="button"
-            className={styles.toolbarDisconnect}
-            title={text('disconnect', 'Disconnect')}
-            aria-label={text('disconnect', 'Disconnect')}
-            onClick={onDisconnect}
+            aria-label={text('openTools', 'Show session menu')}
+            aria-expanded={expanded}
+            aria-controls={toolbarButtonsId}
+            onClick={() => {
+              if (dock.consumeJustDragged()) return;
+              toggleExpanded();
+            }}
           >
-            <DisconnectOutlined />
+            {expandChevron}
+            {busy && <i className={styles.toolbarDot} data-tone="accent" />}
           </button>
         </div>
-        <div className={styles.toolbarPopover} hidden={!tool}>
-          {children}
+
+        <div className={styles.toolbarShell} hidden={!expanded}>
+          <div
+            id={toolbarButtonsId}
+            className={styles.toolbarButtons}
+            role="toolbar"
+            aria-label={text('sessionMenu', 'Session menu')}
+          >
+            {button(
+              text(
+                dock.pinned ? 'unpinMenu' : 'pinMenu',
+                dock.pinned ? 'Unpin menu' : 'Pin menu',
+              ),
+              dock.pinned ? <PushpinFilled /> : <PushpinOutlined />,
+              () => dock.setPinned(!dock.pinned),
+              dock.pinned,
+            )}
+
+            {connected &&
+              displays &&
+              displays.length > 1 &&
+              onSelectDisplay && (
+                <fieldset
+                  className={styles.monitorSwitchGroup}
+                  aria-label={text('display', 'Monitor')}
+                >
+                  {displays.map((item, idx) => (
+                    <button
+                      key={item.name || `${item.x}:${item.y}:${idx}`}
+                      type="button"
+                      aria-pressed={selectedDisplay === idx}
+                      title={`${text('display', 'Monitor')} ${idx + 1}${item.name ? ` · ${item.name}` : ''}`}
+                      onClick={() => onSelectDisplay(idx)}
+                    >
+                      {idx + 1}
+                    </button>
+                  ))}
+                </fieldset>
+              )}
+
+            <span className={styles.toolbarSeparator} />
+
+            <button
+              type="button"
+              className={styles.toolbarModeBtn}
+              data-readonly={readOnly}
+              title={text('sessionOptions', 'Session')}
+              aria-label={text('sessionOptions', 'Session')}
+              aria-pressed={tool === 'session'}
+              disabled={!connected}
+              onClick={() =>
+                onSelect(tool === 'session' ? undefined : 'session')
+              }
+            >
+              <SafetyCertificateOutlined />
+              <span>
+                {text(
+                  readOnly ? 'viewOnlyMode' : 'controlMode',
+                  readOnly ? 'View only' : 'Control',
+                )}
+              </span>
+            </button>
+
+            {button(
+              text('displayOptions', 'Display'),
+              <DesktopOutlined />,
+              () => onSelect(tool === 'display' ? undefined : 'display'),
+              tool === 'display',
+              !connected,
+            )}
+            {button(
+              text('toolInput', 'Keyboard and mouse'),
+              <KeyboardIcon />,
+              () => onSelect(tool === 'input' ? undefined : 'input'),
+              tool === 'input',
+              !connected,
+            )}
+            {button(
+              text('toolClipboard', 'Clipboard'),
+              <CopyOutlined />,
+              () => onSelect(tool === 'clipboard' ? undefined : 'clipboard'),
+              tool === 'clipboard',
+              !connected,
+            )}
+            {button(
+              text('files', 'File transfer'),
+              <FolderOpenOutlined />,
+              onFiles,
+              fileOpen,
+              !connected || !fileAllowed,
+              busy && <i className={styles.toolbarDot} data-tone="accent" />,
+            )}
+            {button(
+              text('toolAudio', 'Audio'),
+              <SoundOutlined />,
+              () => onSelect(tool === 'audio' ? undefined : 'audio'),
+              tool === 'audio',
+              !connected,
+              audio && (
+                <i
+                  className={styles.toolbarDot}
+                  title={text('activeAudio', 'Audio playing')}
+                />
+              ),
+            )}
+            {onScreenshot &&
+              button(
+                text('takeScreenshot', 'Take screenshot'),
+                <CameraOutlined />,
+                () => {
+                  onSelect(undefined);
+                  onScreenshot();
+                },
+                false,
+                !connected,
+              )}
+            {button(
+              text('qualityMonitor', 'Quality monitor'),
+              <LineChartOutlined />,
+              () => {
+                onSelect(undefined);
+                onQuality();
+              },
+              qualityOpen,
+              !connected,
+            )}
+            {onChat &&
+              button(
+                text('chat', 'Chat'),
+                <MessageOutlined />,
+                () => {
+                  onSelect(undefined);
+                  onChat();
+                },
+                chatOpen,
+                !connected,
+                unread > 0 && <b className={styles.toolbarUnread}>{unread}</b>,
+              )}
+            {onCall &&
+              button(
+                text('voiceCall', 'Voice call'),
+                <PhoneOutlined />,
+                () => {
+                  onSelect(undefined);
+                  onCall();
+                },
+                callOpen,
+                !connected,
+                callActive && (
+                  <i
+                    className={styles.toolbarDot}
+                    title={text('callActive', 'Call active')}
+                  />
+                ),
+              )}
+            {onRecord &&
+              button(
+                text(
+                  recording ? 'recordStop' : 'recordStart',
+                  recording ? 'Stop recording' : 'Record screen',
+                ),
+                recording ? <StopOutlined /> : <VideoCameraOutlined />,
+                () => {
+                  onSelect(undefined);
+                  onRecord();
+                },
+                recording,
+                !connected || !recordingAllowed || recordPreparing,
+                recordPhase !== 'idle' && (
+                  <i
+                    className={styles.toolbarDot}
+                    data-tone={recording ? 'danger' : 'accent'}
+                    data-recording={recording}
+                    title={
+                      recordPhase === 'recording'
+                        ? text('recording', 'Recording')
+                        : recordPhase === 'choosing'
+                          ? text(
+                              'recordChoosing',
+                              'Choose a recording save location…',
+                            )
+                          : recordPhase === 'stopping'
+                            ? text('recordStopping', 'Stopping recording…')
+                            : text('recordSaving', 'Saving recording…')
+                    }
+                  />
+                ),
+              )}
+
+            <span className={styles.toolbarSeparator} />
+
+            {onNewSession &&
+              button(
+                text('newSessionTab', 'New session'),
+                <PlusOutlined />,
+                () => {
+                  onSelect(undefined);
+                  onNewSession();
+                },
+                false,
+                false,
+              )}
+
+            {button(
+              text(
+                fullscreen ? 'exitFullscreen' : 'fullscreen',
+                fullscreen ? 'Exit fullscreen' : 'Fullscreen',
+              ),
+              fullscreen ? <CompressOutlined /> : <ExpandOutlined />,
+              onFullscreen,
+            )}
+
+            {button(
+              text('disconnect', 'Disconnect'),
+              <DisconnectOutlined />,
+              onDisconnect,
+              false,
+              false,
+              undefined,
+              styles.toolbarDisconnect,
+            )}
+          </div>
+
+          <div className={styles.toolbarPopover} hidden={!tool}>
+            {children}
+          </div>
         </div>
       </div>
-    </div>
-  );
-}
-
-export function FileDialog({
-  open,
-  target,
-  onClose,
-  text,
-  children,
-  status,
-  onConnect,
-  onDisconnectFile,
-}: {
-  open: boolean;
-  target: string;
-  onClose: (ownedFocus: boolean) => void;
-  text: Text;
-  children: React.ReactNode;
-  status?: FilePanelStatus;
-  onConnect?: () => void;
-  onDisconnectFile?: () => void;
-}) {
-  const window = useToolWindow(
-    open,
-    { width: 1000, height: 610 },
-    { width: 580, height: 460 },
-    true,
-    'center',
-  );
-  useEffect(() => {
-    if (open)
-      window.panel.current
-        ?.querySelector<HTMLButtonElement>('[data-file-close]')
-        ?.focus({ preventScroll: true });
-  }, [open]);
-  const close = () =>
-    onClose(!!window.panel.current?.contains(document.activeElement));
-  const active =
-    !!status && !['idle', 'failed', 'closed'].includes(status.state);
-  return (
-    <section
-      ref={window.panel}
-      className={`${styles.fileDialog} ${windowStyles.toolDialog}`}
-      style={window.style}
-      {...window.events}
-      role="dialog"
-      aria-modal="false"
-      aria-labelledby="web-client-file-title"
-      data-file-dialog
-      hidden={!open}
-      onKeyDown={(event) => {
-        event.stopPropagation();
-        if (event.key === 'Escape' && !event.nativeEvent.isComposing) close();
-      }}
-      onDragOver={(event) => {
-        if (Array.from(event.dataTransfer?.types || []).includes('Files')) {
-          event.preventDefault();
-          event.dataTransfer.dropEffect = 'none';
-        }
-      }}
-      onDrop={(event) => {
-        const hasFiles =
-          Array.from(event.dataTransfer?.types || []).includes('Files') ||
-          (event.dataTransfer?.files?.length ?? 0) > 0;
-        if (hasFiles) event.preventDefault();
-      }}
-    >
-      <header className={styles.fileDialogHeader}>
-        <button
-          type="button"
-          className={windowStyles.toolDrag}
-          aria-label={text('fileMove', 'Move file window')}
-          {...window.control()}
-        >
-          <FolderOpenOutlined />
-          <strong id="web-client-file-title">
-            {text('files', 'File transfer')}
-          </strong>
-          <small title={target}>{target}</small>
-        </button>
-        {status && (
-          <span
-            className={styles.fileState}
-            role="status"
-            title={text('state.' + status.state, status.state)}
-          >
-            {text('state.' + status.state, status.state)}
-          </span>
-        )}
-        {status?.legacy && (
-          <LegacyEncryptionNotice text={text} context="files" />
-        )}
-        {onConnect && onDisconnectFile && (
-          <button
-            type="button"
-            title={text(
-              active ? 'fileDisconnect' : 'fileConnect',
-              active ? 'Disconnect files' : 'Connect files',
-            )}
-            aria-label={text(
-              active ? 'fileDisconnect' : 'fileConnect',
-              active ? 'Disconnect files' : 'Connect files',
-            )}
-            onClick={active ? onDisconnectFile : onConnect}
-          >
-            {active ? <DisconnectOutlined /> : <PlayCircleOutlined />}
-          </button>
-        )}
-        <button
-          type="button"
-          data-file-close
-          aria-label={text('hideFiles', 'Minimize file window')}
-          title={text('hideFiles', 'Minimize file window')}
-          onClick={close}
-        >
-          <MinusOutlined />
-        </button>
-      </header>
-      <div className={styles.fileDialogBody}>{children}</div>
-      {(['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'] as const).map((edge) => (
-        <button
-          key={edge}
-          type="button"
-          className={windowStyles.toolResize}
-          data-tool-resize={edge}
-          aria-label={text('fileResize', 'Resize file window')}
-          tabIndex={edge === 'se' ? 0 : -1}
-          {...window.control(edge)}
-        />
-      ))}
-    </section>
+    </>
   );
 }

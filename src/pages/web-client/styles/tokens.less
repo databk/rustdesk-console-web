@@ -1,6 +1,6 @@
 /* ============================================================================
  * Web Client Dual-Mode Design Tokens (Light Ceramic + Dark Studio Obsidian)
- * Single source of truth for Lobby & Device Picker surfaces and semantics.
+ * Single source of truth for Lobby, Workspace Chrome, Tool Windows & HUD.
  * ============================================================================ */
 
 .themeScope {
@@ -17,9 +17,12 @@
   --wc-border-strong: rgba(15, 23, 42, 0.16);
   --wc-soft: #f6f8fc;
   --wc-accent: #1677ff;
+  --wc-accent-hover: #0958d9;
   --wc-accent-bg: rgba(22, 119, 255, 0.085);
   --wc-accent-border: rgba(22, 119, 255, 0.28);
+  --wc-accent-glow: rgba(22, 119, 255, 0.2);
 
+  /* Semantic signals */
   --wc-success: #059669;
   --wc-success-bg: rgba(5, 150, 105, 0.095);
   --wc-success-border: rgba(5, 150, 105, 0.26);
@@ -28,11 +31,23 @@
   --wc-warning-bg: rgba(217, 119, 6, 0.1);
   --wc-warning-border: rgba(217, 119, 6, 0.28);
   --wc-danger: #dc2626;
+  --wc-danger-fg: #ffffff;
   --wc-danger-bg: rgba(220, 38, 38, 0.085);
   --wc-danger-border: rgba(220, 38, 38, 0.26);
 
-  /* Floating tool chrome & telemetry HUD surfaces */
+  /* Remote workspace chrome & floating tool surfaces */
+  --wc-canvas-bg: #0c1018;
+  --wc-chrome-bg: rgba(255, 255, 255, 0.93);
   --wc-chrome-elevated: rgba(255, 255, 255, 0.96);
+  --wc-chrome-solid: #ffffff;
+  --wc-card-bg: #f8fafd;
+  --wc-card-border: rgba(15, 23, 42, 0.075);
+  --wc-card-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  --wc-control-bg: #ffffff;
+  --wc-control-hover: #f8fbff;
+  --wc-control-border: rgba(15, 23, 42, 0.11);
+  --wc-track-bg: #eef2f7;
+  --wc-rim: rgba(255, 255, 255, 0.96);
   --wc-chrome-hover: rgba(15, 23, 42, 0.048);
   --wc-chrome-active: rgba(22, 119, 255, 0.1);
   --wc-chrome-border: rgba(15, 23, 42, 0.1);
@@ -42,17 +57,37 @@
   --wc-chrome-shadow: 0 24px 60px -12px rgba(15, 23, 42, 0.22),
     0 8px 20px -6px rgba(15, 23, 42, 0.1),
     0 1px 0 rgba(255, 255, 255, 0.95) inset;
-  --wc-card-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
-  --wc-control-bg: #ffffff;
-  --wc-control-hover: #f8fbff;
-  --wc-control-border: rgba(15, 23, 42, 0.11);
+  --wc-chrome-pill-shadow: 0 10px 26px -6px rgba(15, 23, 42, 0.18),
+    0 2px 6px rgba(15, 23, 42, 0.07), 0 1px 0 rgba(255, 255, 255, 0.95) inset;
   --wc-scrollbar-thumb: rgba(15, 23, 42, 0.14);
+  --wc-scrollbar-hover: rgba(15, 23, 42, 0.26);
+
+  /* Stage card */
+  --wc-stage-bg: radial-gradient(
+      ellipse 80% 60% at 50% 0%,
+      rgba(22, 119, 255, 0.08),
+      transparent 68%
+    ),
+    #f1f5fb;
+  --wc-stage-card-bg: rgba(255, 255, 255, 0.96);
+  --wc-stage-card-border: rgba(15, 23, 42, 0.09);
+
+  /* Telemetry HUD surface (supports opacity modulation via rgb triplet) */
   --wc-hud-rgb: 255, 255, 255;
   --wc-hud-card-rgb: 248, 250, 253;
   --wc-hud-border-rgb: 15, 23, 42;
   --wc-hud-muted: #334155;
   --wc-hud-text-halo: rgba(255, 255, 255, 0.55);
 
+  /* Keycap tactile tokens */
+  --wc-key-bg: #ffffff;
+  --wc-key-hover: #f5f9ff;
+  --wc-key-border: rgba(15, 23, 42, 0.12);
+  --wc-key-shadow: 0 2px 0 rgba(15, 23, 42, 0.08),
+    0 1px 2px rgba(15, 23, 42, 0.04);
+
+  /* Radii & spring motion */
+  --wc-radius-sm: 6px;
   --wc-radius-md: 10px;
   --wc-radius-lg: 16px;
   --wc-radius-pill: 999px;
@@ -75,8 +110,10 @@
     --wc-border-strong: rgba(255, 255, 255, 0.16);
     --wc-soft: rgba(255, 255, 255, 0.055);
     --wc-accent: #3b82f6;
+    --wc-accent-hover: #60a5fa;
     --wc-accent-bg: rgba(59, 130, 246, 0.18);
     --wc-accent-border: rgba(96, 165, 250, 0.42);
+    --wc-accent-glow: rgba(59, 130, 246, 0.32);
 
     --wc-success: #34d399;
     --wc-success-bg: rgba(16, 185, 129, 0.16);
@@ -86,10 +123,24 @@
     --wc-warning-bg: rgba(245, 158, 11, 0.16);
     --wc-warning-border: rgba(251, 191, 36, 0.34);
     --wc-danger: #f87171;
+    --wc-danger-fg: #0b1120;
     --wc-danger-bg: rgba(239, 68, 68, 0.16);
     --wc-danger-border: rgba(248, 113, 113, 0.36);
 
+    /* Remote workspace chrome — studio obsidian glass */
+    --wc-canvas-bg: #070a0f;
+    --wc-chrome-bg: rgba(18, 22, 33, 0.9);
     --wc-chrome-elevated: rgba(19, 24, 36, 0.94);
+    --wc-chrome-solid: #232b3e;
+    --wc-card-bg: rgba(28, 35, 51, 0.78);
+    --wc-card-border: rgba(255, 255, 255, 0.075);
+    --wc-card-shadow: 0 1px 3px rgba(0, 0, 0, 0.25),
+      0 1px 0 rgba(255, 255, 255, 0.04) inset;
+    --wc-control-bg: rgba(36, 44, 63, 0.88);
+    --wc-control-hover: rgba(45, 55, 78, 0.96);
+    --wc-control-border: rgba(255, 255, 255, 0.11);
+    --wc-track-bg: rgba(9, 13, 21, 0.62);
+    --wc-rim: rgba(255, 255, 255, 0.11);
     --wc-chrome-hover: rgba(255, 255, 255, 0.07);
     --wc-chrome-active: rgba(59, 130, 246, 0.22);
     --wc-chrome-border: rgba(255, 255, 255, 0.11);
@@ -99,16 +150,30 @@
     --wc-chrome-shadow: 0 28px 70px -12px rgba(0, 0, 0, 0.72),
       0 10px 26px -6px rgba(0, 0, 0, 0.48),
       0 1px 0 rgba(255, 255, 255, 0.11) inset;
-    --wc-card-shadow: 0 1px 3px rgba(0, 0, 0, 0.25),
-      0 1px 0 rgba(255, 255, 255, 0.04) inset;
-    --wc-control-bg: rgba(36, 44, 63, 0.88);
-    --wc-control-hover: rgba(45, 55, 78, 0.96);
-    --wc-control-border: rgba(255, 255, 255, 0.11);
+    --wc-chrome-pill-shadow: 0 12px 32px -6px rgba(0, 0, 0, 0.62),
+      0 1px 0 rgba(255, 255, 255, 0.11) inset;
     --wc-scrollbar-thumb: rgba(255, 255, 255, 0.16);
+    --wc-scrollbar-hover: rgba(255, 255, 255, 0.28);
+
+    --wc-stage-bg: radial-gradient(
+        ellipse 80% 60% at 50% 0%,
+        rgba(59, 130, 246, 0.15),
+        transparent 68%
+      ),
+      #090d14;
+    --wc-stage-card-bg: rgba(20, 25, 36, 0.92);
+    --wc-stage-card-border: rgba(255, 255, 255, 0.1);
+
     --wc-hud-rgb: 19, 24, 36;
     --wc-hud-card-rgb: 30, 38, 56;
     --wc-hud-border-rgb: 255, 255, 255;
     --wc-hud-muted: #cbd5e1;
     --wc-hud-text-halo: rgba(11, 14, 21, 0.65);
+
+    --wc-key-bg: linear-gradient(180deg, #293348 0%, #20283a 100%);
+    --wc-key-hover: linear-gradient(180deg, #333f58 0%, #273146 100%);
+    --wc-key-border: rgba(255, 255, 255, 0.13);
+    --wc-key-shadow: 0 2px 0 rgba(0, 0, 0, 0.5),
+      0 1px 0 rgba(255, 255, 255, 0.08) inset;
   }
 }

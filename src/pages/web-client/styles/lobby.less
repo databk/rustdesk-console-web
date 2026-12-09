@@ -350,3 +350,97 @@
     padding: 14px;
   }
 }
+
+/* Active background sessions banner shown when user returns to Lobby */
+.activeSessionsBanner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--wc-accent-bg);
+  border: 1px solid var(--wc-accent-border);
+  border-radius: var(--wc-radius-lg);
+}
+
+.activeSessionsLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--wc-accent);
+  font-weight: 600;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.activeSessionsList {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.activeSessionChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  height: 30px;
+  padding: 0 6px 0 10px;
+  color: var(--wc-text);
+  font-size: 12px;
+  background: var(--wc-surface);
+  border: 1px solid var(--wc-border);
+  border-radius: var(--wc-radius-pill);
+  transition: border-color 140ms var(--wc-ease),
+    background-color 140ms var(--wc-ease);
+
+  &:hover {
+    border-color: var(--wc-accent);
+  }
+
+  &[data-failed="true"] {
+    border-color: var(--wc-danger-border);
+  }
+}
+
+.activeSessionJump {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+
+  > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.activeSessionClose {
+  display: inline-grid;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  color: var(--wc-muted);
+  font-size: 11px;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  place-items: center;
+
+  &:hover {
+    color: var(--wc-danger);
+    background: var(--wc-danger-bg);
+  }
+}

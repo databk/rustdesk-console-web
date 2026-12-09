@@ -4,9 +4,12 @@ import type {
   DisplayOptions,
   Resolution,
 } from '@/features/web-client/core/display';
-import styles from './index.less';
+import styles from './styles/workspace.less';
 
 type Text = (key: string, fallback: string) => string;
+
+const FPS_PRESETS = [15, 30, 60, 120] as const;
+
 export function FrameRate({
   value,
   onCommit,
@@ -17,11 +20,13 @@ export function FrameRate({
   text: Text;
 }) {
   const [draft, setDraft] = useState(String(value));
+  const [committedValue, setCommittedValue] = useState(value);
   const current = useRef(String(value));
   const committed = useRef(value);
   useEffect(() => {
     current.current = String(value);
     committed.current = value;
+    setCommittedValue(value);
     setDraft(String(value));
   }, [value]);
   const change = (next: string) => {
@@ -36,18 +41,29 @@ export function FrameRate({
     }
     if (next !== committed.current) {
       committed.current = next;
+      setCommittedValue(next);
       onCommit(next);
+    }
+  };
+  const applyPreset = (preset: number) => {
+    change(String(preset));
+    if (preset !== committed.current) {
+      committed.current = preset;
+      setCommittedValue(preset);
+      onCommit(preset);
     }
   };
   const valid =
     Number.isInteger(Number(draft)) &&
     Number(draft) >= 5 &&
     Number(draft) <= 120;
+  const sliderVal = valid ? Number(draft) : committed.current;
+  const sliderPct = `${Math.max(0, Math.min(100, ((sliderVal - 5) / 115) * 100)).toFixed(1)}%`;
   return (
-    <div className={styles.frameRate}>
-      <label className={styles.menuRow}>
+    <div className={styles.sliderBlock}>
+      <label className={styles.settingRow}>
         <span>{text('frameRate', 'Frame rate limit')}</span>
-        <span className={styles.frameRateValue}>
+        <span className={styles.fpsInputGroup}>
           <input
             type="number"
             min={5}
@@ -61,8 +77,8 @@ export function FrameRate({
               if (event.key === 'Enter' || event.key.startsWith('Arrow'))
                 commit();
             }}
-          />{' '}
-          FPS
+          />
+          <span>FPS</span>
         </span>
       </label>
       <input
@@ -70,18 +86,25 @@ export function FrameRate({
         min={5}
         max={120}
         step={1}
-        value={valid ? Number(draft) : committed.current}
+        value={sliderVal}
+        style={{ '--wc-slider-pct': sliderPct } as React.CSSProperties}
         aria-label={text('frameRate', 'Frame rate limit')}
         onChange={(event) => change(event.target.value)}
         onPointerUp={commit}
         onKeyUp={commit}
         onBlur={commit}
       />
-      <div className={styles.rangeTicks} aria-hidden="true">
-        <span>5</span>
-        <span>30</span>
-        <span>60</span>
-        <span>120</span>
+      <div className={styles.chipPresetRow}>
+        {FPS_PRESETS.map((preset) => (
+          <button
+            key={preset}
+            type="button"
+            aria-pressed={committedValue === preset}
+            onClick={() => applyPreset(preset)}
+          >
+            {preset} FPS
+          </button>
+        ))}
       </div>
     </div>
   );
@@ -107,17 +130,20 @@ export function CustomQuality({
       onCommit(draft);
     }
   };
+  const bitratePct = `${Math.max(0, Math.min(100, ((draft - 10) / 90) * 100)).toFixed(1)}%`;
   return (
-    <label className={styles.customQuality}>
-      <span>
-        {text('customBitrate', 'Bitrate ratio')} <output>{draft}%</output>
-      </span>
+    <label className={styles.sliderBlock}>
+      <div className={styles.sliderHeader}>
+        <span>{text('customBitrate', 'Bitrate ratio')}</span>
+        <output>{draft}%</output>
+      </div>
       <input
         type="range"
         min={10}
         max={100}
         step={1}
         value={draft}
+        style={{ '--wc-slider-pct': bitratePct } as React.CSSProperties}
         aria-label={text('customBitrate', 'Bitrate ratio')}
         onChange={(event) => setDraft(Number(event.target.value))}
         onPointerUp={commit}
@@ -153,11 +179,11 @@ export function ResolutionOptions({
     ) &&
     (original.width !== current?.width || original.height !== current?.height);
   return (
-    <div className={styles.resolutionOptions}>
-      <label className={styles.menuRow}>
-        {text('remoteResolution', 'Remote resolution')}
+    <div className={styles.sliderBlock}>
+      <label className={styles.settingRow}>
+        <span>{text('remoteResolution', 'Remote resolution')}</span>
         <select
-          className={styles.select}
+          className={styles.settingSelect}
           aria-label={text('remoteResolution', 'Remote resolution')}
           value={currentKey}
           disabled={disabled}
@@ -187,13 +213,17 @@ export function ResolutionOptions({
         </select>
       </label>
       {original && (
-        <div className={styles.originalResolution}>
-          <span>
+        <div className={styles.settingRow}>
+          <span className={styles.panelHint}>
             {text('originalResolution', 'Original resolution')}:{' '}
             {original.width} × {original.height}
           </span>
           {canRestore && (
-            <Button disabled={disabled} onClick={() => onChange(original)}>
+            <Button
+              size="small"
+              disabled={disabled}
+              onClick={() => onChange(original)}
+            >
               {text('resolutionRestoreShort', 'Restore')}
             </Button>
           )}
