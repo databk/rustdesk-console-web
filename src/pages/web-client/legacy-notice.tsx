@@ -24,8 +24,8 @@ export function LegacyEncryptionNotice({
       if (event.target instanceof Node && !root.current?.contains(event.target))
         setPinned(false);
     };
-    document.addEventListener('pointerdown', close);
-    return () => document.removeEventListener('pointerdown', close);
+    document.addEventListener('pointerdown', close, true);
+    return () => document.removeEventListener('pointerdown', close, true);
   }, [pinned]);
   return (
     <div

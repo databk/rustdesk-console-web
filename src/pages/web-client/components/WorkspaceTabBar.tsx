@@ -7,6 +7,7 @@ import {
 import React from 'react';
 import styles from '../styles/workspace.less';
 import {
+  getFloatingCameraStatusLabel,
   MAX_CONCURRENT_TABS,
   type SessionTab,
   type SessionTabSummary,
@@ -53,22 +54,35 @@ export function WorkspaceTabBar({
               : 'connecting';
           const title = summary?.deviceName || tab.deviceName || tab.targetId;
           const isCamera = tab.mode === 'camera';
+          const cameraStatus = !isCamera ? summary?.cameraStatus : undefined;
+          const cameraLabel =
+            cameraStatus && cameraStatus !== 'idle'
+              ? getFloatingCameraStatusLabel(cameraStatus, text)
+              : '';
           const accessibleTitle = isCamera
             ? `${title} · ${text('modeCamera', 'Camera')}`
             : title;
+          const buttonTitle = cameraLabel
+            ? `${accessibleTitle} (${tab.targetId}) · ${cameraLabel}`
+            : `${accessibleTitle} (${tab.targetId})`;
           return (
             <div
               key={tab.key}
               className={styles.tabItem}
               data-active={isActive}
               data-session-tab={tab.targetId}
+              data-camera-status={
+                cameraStatus && cameraStatus !== 'idle'
+                  ? cameraStatus
+                  : undefined
+              }
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={isActive}
                 className={styles.tabSelectBtn}
-                title={`${accessibleTitle} (${tab.targetId})`}
+                title={buttonTitle}
                 onClick={() => onSelect(tab.key)}
               >
                 <i className={styles.tabDot} data-state={dotState} />
@@ -78,6 +92,18 @@ export function WorkspaceTabBar({
                   <DesktopOutlined aria-hidden="true" />
                 )}
                 <span>{title}</span>
+                {cameraLabel && cameraStatus && cameraStatus !== 'idle' && (
+                  <span
+                    className={styles.tabCameraBadge}
+                    role="img"
+                    data-camera-status={cameraStatus}
+                    aria-label={cameraLabel}
+                    title={cameraLabel}
+                  >
+                    <CameraOutlined aria-hidden="true" />
+                    <i aria-hidden="true" />
+                  </span>
+                )}
                 {summary?.recording && <i className={styles.tabRecDot} />}
                 {(summary?.unread ?? 0) > 0 && (
                   <b className={styles.tabUnread}>{summary?.unread}</b>

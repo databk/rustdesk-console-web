@@ -9,49 +9,49 @@ import type {
 import type { TextFn } from '../types';
 
 export interface SessionLifecycleBridge {
-  handleFileEvent(
-    message: Extract<WorkerEvent, { fileGeneration: number }>,
-  ): void;
-  handleAdvancedEvent(message: WorkerEvent): boolean;
   handleMediaEvent(
     message: WorkerEvent,
     acceptsFrames: boolean,
     instance: Worker,
   ): boolean;
-  handleClipboardEvent(message: WorkerEvent): boolean;
-  setAudioSupported(supported: boolean): void;
   applyPeerDisplay(peer: hbb.IPeerInfo): boolean;
   enterDisplayTransition(): void;
-  setClipboardConnected(connected: boolean): void;
-  setClipboardAllowedFromPermissions(permitted: boolean): void;
-  getClipboardGenerationAndEnabled(): {
-    clipboardGeneration: number;
-    enabled: boolean;
-  };
-  resetClipboard(): void;
-  cancelPaste(): void;
-  releaseKeyboardCapture(): void;
-  closeShortcutGuide(): void;
-  releaseModifiers(): void;
-  releaseInput(): void;
-  disposeInput(): void;
-  setKeyboardOpen(open: boolean): void;
-  setClipboardFallback(fallback: boolean): void;
-  stopAudio(): void;
-  endCall(): void;
-  resetAdvanced(): void;
-  disposeFiles(): void;
-  initCursorRenderer(): void;
   resetMediaOnConnect(): void;
   resetMediaOnDisconnect(): void;
   resetMediaOnStateNotConnected(): void;
   resetMediaOnSessionEnded(): void;
   clearDisplayStateOnUnmount(): void;
-  resetShortcutGuideForConnect(): void;
-  syncTouchViewport(next: { scale: number; x: number; y: number }): void;
-  clearUiOnDisconnect(): void;
-  clearUiOnConnect(): void;
-  openNotices(): void;
+  handleFileEvent?(
+    message: Extract<WorkerEvent, { fileGeneration: number }>,
+  ): void;
+  handleAdvancedEvent?(message: WorkerEvent): boolean;
+  handleClipboardEvent?(message: WorkerEvent): boolean;
+  setAudioSupported?(supported: boolean): void;
+  setClipboardConnected?(connected: boolean): void;
+  setClipboardAllowedFromPermissions?(permitted: boolean): void;
+  getClipboardGenerationAndEnabled?(): {
+    clipboardGeneration: number;
+    enabled: boolean;
+  };
+  resetClipboard?(): void;
+  cancelPaste?(): void;
+  releaseKeyboardCapture?(): void;
+  closeShortcutGuide?(): void;
+  releaseModifiers?(): void;
+  releaseInput?(): void;
+  disposeInput?(): void;
+  setKeyboardOpen?(open: boolean): void;
+  setClipboardFallback?(fallback: boolean): void;
+  stopAudio?(): void;
+  endCall?(): void;
+  resetAdvanced?(): void;
+  disposeFiles?(): void;
+  initCursorRenderer?(): void;
+  resetShortcutGuideForConnect?(): void;
+  syncTouchViewport?(next: { scale: number; x: number; y: number }): void;
+  clearUiOnDisconnect?(): void;
+  clearUiOnConnect?(): void;
+  openNotices?(): void;
 }
 
 export const RESOLUTION_MESSAGES: Record<string, string> = {

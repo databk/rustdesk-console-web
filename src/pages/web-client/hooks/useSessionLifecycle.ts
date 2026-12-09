@@ -380,19 +380,19 @@ export function useSessionLifecycle({
       setWindowsSessions(undefined);
       const bridge = bridgeRef.current;
       stopWebRtcStatusPoll();
-      bridge.setKeyboardOpen(false);
-      bridge.releaseKeyboardCapture();
-      bridge.closeShortcutGuide();
+      bridge.setKeyboardOpen?.(false);
+      bridge.releaseKeyboardCapture?.();
+      bridge.closeShortcutGuide?.();
       resetSecurityControls();
-      bridge.resetAdvanced();
+      bridge.resetAdvanced?.();
       bridge.resetMediaOnDisconnect();
-      bridge.cancelPaste();
-      bridge.disposeFiles();
-      bridge.releaseModifiers();
-      bridge.clearUiOnDisconnect();
-      bridge.setClipboardConnected(false);
-      bridge.resetClipboard();
-      bridge.releaseInput();
+      bridge.cancelPaste?.();
+      bridge.disposeFiles?.();
+      bridge.releaseModifiers?.();
+      bridge.clearUiOnDisconnect?.();
+      bridge.setClipboardConnected?.(false);
+      bridge.resetClipboard?.();
+      bridge.releaseInput?.();
       ++generation.current;
       post({ type: 'disconnect' });
       setState('closed');
@@ -482,15 +482,15 @@ export function useSessionLifecycle({
         const target = normalizeTargetId(targetId);
         grantPending.current = true;
         setId(target);
-        bridge.cancelPaste();
-        bridge.resetClipboard();
+        bridge.cancelPaste?.();
+        bridge.resetClipboard?.();
         ++generation.current;
         attempt = generation.current;
-        bridge.resetShortcutGuideForConnect();
+        bridge.resetShortcutGuideForConnect?.();
         bridge.resetMediaOnConnect();
-        bridge.syncTouchViewport({ scale: 1, x: 0, y: 0 });
+        bridge.syncTouchViewport?.({ scale: 1, x: 0, y: 0 });
         setState('connecting');
-        bridge.clearUiOnConnect();
+        bridge.clearUiOnConnect?.();
         resetSecurityControls();
         setSasEnabled(false);
         readOnlyRef.current = preserveReadOnly;
@@ -574,23 +574,28 @@ export function useSessionLifecycle({
           ...(resolvedMode === 'camera' ? { mode: 'camera' as const } : {}),
           ...(preserveReadOnly ? { readOnly: true } : {}),
         });
-        const clip = bridge.getClipboardGenerationAndEnabled();
-        post({
-          type: 'clipboard-context',
-          clipboardGeneration: clip.clipboardGeneration,
-          enabled: clip.enabled,
-        });
+        const clip = bridge.getClipboardGenerationAndEnabled?.();
+        if (clip) {
+          post({
+            type: 'clipboard-context',
+            clipboardGeneration: clip.clipboardGeneration,
+            enabled: clip.enabled,
+          });
+        }
       } catch (cause) {
         if (attempt && attempt !== generation.current) return;
         grantPending.current = false;
+        const status = webClientHttpStatus(cause);
         const code =
-          webClientHttpStatus(cause) === 403
+          status === 403
             ? 'authorization'
-            : webClientHttpStatus(cause) === 401
+            : status === 401
               ? 'sessionExpired'
-              : attempt
-                ? 'transport'
-                : 'configuration';
+              : status === 429
+                ? 'sessionLimit'
+                : attempt
+                  ? 'transport'
+                  : 'configuration';
         setState('failed');
         setError(code);
         releaseGrant();
@@ -641,7 +646,7 @@ export function useSessionLifecycle({
 
   useEffect(() => {
     if (!configuration?.enabled || !canConnect) return;
-    bridgeRef.current.initCursorRenderer();
+    bridgeRef.current.initCursorRenderer?.();
     let active = true;
     let acceptsFrames = false;
     setReady(false);
@@ -654,12 +659,12 @@ export function useSessionLifecycle({
       mediaEnded = true,
     ) => {
       stopWebRtcStatusPoll();
-      bridge.closeShortcutGuide();
-      bridge.resetAdvanced();
+      bridge.closeShortcutGuide?.();
+      bridge.resetAdvanced?.();
       if (mediaEnded) bridge.resetMediaOnSessionEnded();
-      bridge.disposeFiles();
-      bridge.releaseModifiers();
-      bridge.setKeyboardOpen(false);
+      bridge.disposeFiles?.();
+      bridge.releaseModifiers?.();
+      bridge.setKeyboardOpen?.(false);
       resetSecurityControls();
       setKxVersion(undefined);
       clearTransportState();
@@ -675,9 +680,9 @@ export function useSessionLifecycle({
       hasPendingWindowsPromptRef.current = false;
       setDisplayTransitioning(false);
       setWindowsSessions(undefined);
-      bridge.setClipboardConnected(false);
+      bridge.setClipboardConnected?.(false);
       bridge.resetMediaOnStateNotConnected();
-      bridge.resetClipboard();
+      bridge.resetClipboard?.();
       ++generation.current;
       ignoredCloseGenRef.current = generation.current;
       post({ type: 'disconnect' });
@@ -717,13 +722,13 @@ export function useSessionLifecycle({
           const bridge = bridgeRef.current;
           host.dispose();
           if (rtcHost.current === host) rtcHost.current = undefined;
-          bridge.setClipboardConnected(false);
+          bridge.setClipboardConnected?.(false);
           setError('worker');
           setState('failed');
           setReady(false);
-          bridge.resetClipboard();
+          bridge.resetClipboard?.();
           ++generation.current;
-          bridge.disposeInput();
+          bridge.disposeInput?.();
           instance.terminate();
           teardownEndedSession(bridge);
         };
@@ -738,7 +743,7 @@ export function useSessionLifecycle({
             active &&
             (message.type === 'record-chunk' || message.type === 'record-done')
           ) {
-            bridge.handleAdvancedEvent(message);
+            bridge.handleAdvancedEvent?.(message);
             return;
           }
           if (
@@ -750,15 +755,15 @@ export function useSessionLifecycle({
             return;
           }
           if ('fileGeneration' in message) {
-            bridge.handleFileEvent(message);
+            bridge.handleFileEvent?.(message);
             return;
           }
-          if (bridge.handleAdvancedEvent(message)) return;
+          if (bridge.handleAdvancedEvent?.(message)) return;
           if (bridge.handleMediaEvent(message, acceptsFrames, instance)) return;
-          if (bridge.handleClipboardEvent(message)) return;
+          if (bridge.handleClipboardEvent?.(message)) return;
 
           if (message.type === 'ready') {
-            bridge.setAudioSupported(!!message.audioDecoder);
+            bridge.setAudioSupported?.(!!message.audioDecoder);
             setReady(message.secureContext && message.videoDecoder);
             if (!message.secureContext || !message.videoDecoder)
               setError('unsupported');
@@ -836,7 +841,7 @@ export function useSessionLifecycle({
               return;
             }
             acceptsFrames = message.state === 'connected';
-            bridge.setClipboardConnected(message.state === 'connected');
+            bridge.setClipboardConnected?.(message.state === 'connected');
             if (message.state === 'connected') {
               wasConnectedRef.current = true;
             }
@@ -844,18 +849,18 @@ export function useSessionLifecycle({
               clearFirstFrameTimer();
               hasPendingWindowsPromptRef.current = false;
               bridge.resetMediaOnStateNotConnected();
-              bridge.resetClipboard();
+              bridge.resetClipboard?.();
               setDisplayTransitioning(false);
               setWindowsSessions(undefined);
             }
             setState(message.state);
             if (message.state === 'failed') {
               pendingFailureEvalRef.current = true;
-              bridge.resetClipboard();
+              bridge.resetClipboard?.();
               teardownEndedSession(bridge);
             } else if (message.state === 'closed') {
               pendingFailureEvalRef.current = false;
-              bridge.resetClipboard();
+              bridge.resetClipboard?.();
               teardownEndedSession(bridge);
               if (
                 pendingWindowsSidRef.current !== undefined &&
@@ -869,9 +874,9 @@ export function useSessionLifecycle({
             if (message.active) {
               clearFirstFrameTimer();
               wasDisplayTransitioningRef.current = true;
-              bridge.releaseInput();
-              bridge.releaseModifiers();
-              bridge.cancelPaste();
+              bridge.releaseInput?.();
+              bridge.releaseModifiers?.();
+              bridge.cancelPaste?.();
               bridge.enterDisplayTransition();
             }
           } else if (message.type === 'windows-sessions') {
@@ -938,7 +943,7 @@ export function useSessionLifecycle({
                 },
               });
             }
-            if (message.code === 'audio') bridge.stopAudio();
+            if (message.code === 'audio') bridge.stopAudio?.();
             setError(message.code);
             if (message.type === 'error' && pendingFailureEvalRef.current) {
               pendingFailureEvalRef.current = false;
@@ -951,7 +956,7 @@ export function useSessionLifecycle({
               abortAutoReconnect();
             }
           } else if (message.type === 'permissions') {
-            bridge.setClipboardAllowedFromPermissions(
+            bridge.setClipboardAllowedFromPermissions?.(
               message.permissions.clipboard,
             );
             setPermissions({
@@ -962,17 +967,17 @@ export function useSessionLifecycle({
               privacyMode: message.permissions.privacyMode !== false,
             });
             if (!message.permissions.keyboard || !message.permissions.clipboard)
-              bridge.cancelPaste();
+              bridge.cancelPaste?.();
             if (!message.permissions.keyboard) {
-              bridge.releaseKeyboardCapture();
-              bridge.closeShortcutGuide();
-              bridge.releaseModifiers();
+              bridge.releaseKeyboardCapture?.();
+              bridge.closeShortcutGuide?.();
+              bridge.releaseModifiers?.();
             }
             if (!message.permissions.audio) {
-              bridge.stopAudio();
-              bridge.endCall();
+              bridge.stopAudio?.();
+              bridge.endCall?.();
             }
-            if (!message.permissions.clipboard) bridge.resetClipboard();
+            if (!message.permissions.clipboard) bridge.resetClipboard?.();
           } else if (message.type === 'privacy-mode-state') {
             const next = resolvePrivacyModeReceipt(message, textRef.current);
             if (next.privacyMode !== undefined)
@@ -980,12 +985,12 @@ export function useSessionLifecycle({
             setPrivacyPending(next.privacyPending);
             setPrivacyFeedback(next.feedback);
             setPrivacyFeedbackIsError(Boolean(next.feedbackIsError));
-            if (next.openNotices) bridge.openNotices();
+            if (next.openNotices) bridge.openNotices?.();
           } else if (message.type === 'block-input-state') {
             const next = resolveBlockInputReceipt(message, textRef.current);
             if (next.blockInput !== undefined) setBlockInput(next.blockInput);
             setBlockInputFeedback(next.feedback);
-            if (next.openNotices) bridge.openNotices();
+            if (next.openNotices) bridge.openNotices?.();
           } else if (message.type === 'peer') {
             setPeerVersion(message.peer.version || undefined);
             setPeerHostname(message.peer.hostname || undefined);
@@ -1012,7 +1017,7 @@ export function useSessionLifecycle({
       })
       .catch(() => {
         if (active) {
-          bridgeRef.current.closeShortcutGuide();
+          bridgeRef.current.closeShortcutGuide?.();
           setError('worker');
           setState('failed');
         }
@@ -1027,17 +1032,17 @@ export function useSessionLifecycle({
       const bridge = bridgeRef.current;
       const hostToDispose = rtcHost.current;
       rtcHost.current = undefined;
-      bridge.setClipboardConnected(false);
-      bridge.resetClipboard();
-      bridge.clearUiOnDisconnect();
+      bridge.setClipboardConnected?.(false);
+      bridge.resetClipboard?.();
+      bridge.clearUiOnDisconnect?.();
       pending.abort();
-      bridge.disposeInput();
+      bridge.disposeInput?.();
       ++generation.current;
       if (created)
         shutdownSessionWorker(created, generation.current, hostToDispose);
       else hostToDispose?.dispose();
       workerRef.current = undefined;
-      bridge.setClipboardFallback(false);
+      bridge.setClipboardFallback?.(false);
       bridge.clearDisplayStateOnUnmount();
       teardownEndedSession(bridge, false);
     };
@@ -1065,11 +1070,11 @@ export function useSessionLifecycle({
 
   const toggleReadOnly = (enabled: boolean) => {
     const bridge = bridgeRef.current;
-    if (enabled) bridge.releaseKeyboardCapture();
-    bridge.cancelPaste();
-    bridge.releaseInput();
-    bridge.releaseModifiers();
-    bridge.setKeyboardOpen(false);
+    if (enabled) bridge.releaseKeyboardCapture?.();
+    bridge.cancelPaste?.();
+    bridge.releaseInput?.();
+    bridge.releaseModifiers?.();
+    bridge.setKeyboardOpen?.(false);
     post({ type: 'read-only', enabled });
     readOnlyRef.current = enabled;
     setReadOnly(enabled);

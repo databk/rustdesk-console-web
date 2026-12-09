@@ -186,7 +186,8 @@ export default function WebClientPage() {
           prevItem.readOnly === summary.readOnly &&
           prevItem.privacyMode === summary.privacyMode &&
           prevItem.hasError === summary.hasError &&
-          prevItem.reconnecting === summary.reconnecting
+          prevItem.reconnecting === summary.reconnecting &&
+          prevItem.cameraStatus === summary.cameraStatus
         ) {
           return prev;
         }
@@ -349,6 +350,7 @@ export default function WebClientPage() {
         group?: string;
         forceRelay?: boolean;
         mode?: 'desktop' | 'camera';
+        canViewCamera?: boolean;
       },
     ) => {
       if (!configuration?.enabled || !canConnect) return;
@@ -382,6 +384,32 @@ export default function WebClientPage() {
         );
       });
       if (existing) {
+        if (
+          typeof meta?.canViewCamera === 'boolean' &&
+          existing.canViewCamera !== meta.canViewCamera
+        ) {
+          const updated: SessionTab = {
+            ...existing,
+            canViewCamera: meta.canViewCamera,
+          };
+          if (existing.key === 'primary') {
+            tabsStateRef.current = {
+              ...currentTabsState,
+              primaryTab: updated,
+            };
+            setPrimaryTab(updated);
+          } else {
+            tabsStateRef.current = {
+              ...currentTabsState,
+              extraTabs: currentTabsState.extraTabs.map((item) =>
+                item.key === existing.key ? updated : item,
+              ),
+            };
+            setExtraTabs((prev) =>
+              prev.map((item) => (item.key === existing.key ? updated : item)),
+            );
+          }
+        }
         setActiveTabKey(existing.key);
         return;
       }
@@ -410,6 +438,7 @@ export default function WebClientPage() {
           createdAt: Date.now(),
           forceRelay: meta?.forceRelay,
           mode: desiredMode,
+          canViewCamera: meta?.canViewCamera,
           isPrimary: true,
         };
         const nextSummaries = { ...currentTabsState.summaries };
@@ -440,6 +469,7 @@ export default function WebClientPage() {
         createdAt: Date.now(),
         forceRelay: meta?.forceRelay,
         mode: desiredMode,
+        canViewCamera: meta?.canViewCamera,
       };
       tabsStateRef.current = {
         ...currentTabsState,
@@ -643,6 +673,7 @@ export default function WebClientPage() {
               canConnect={canConnect}
               canFileTransfer={access.canWebClientFileTransfer}
               canViewCamera={canViewCamera}
+              deviceCanViewCamera={primaryTab?.canViewCamera}
               preferWebRtc={preferWebRtc}
               surfaceRef={surface}
               fullscreen={fullscreen}
@@ -686,6 +717,7 @@ export default function WebClientPage() {
                   canConnect={canConnect}
                   canFileTransfer={access.canWebClientFileTransfer}
                   canViewCamera={canViewCamera}
+                  deviceCanViewCamera={tab.canViewCamera}
                   preferWebRtc={preferWebRtc}
                   surfaceRef={surface}
                   fullscreen={fullscreen}
@@ -743,6 +775,9 @@ export default function WebClientPage() {
                 os: device.os,
                 group: device.group,
                 ...(device.mode ? { mode: device.mode } : {}),
+                ...(typeof device.canViewCamera === 'boolean'
+                  ? { canViewCamera: device.canViewCamera }
+                  : {}),
               })
             }
             activeTabs={allTabs}

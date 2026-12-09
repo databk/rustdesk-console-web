@@ -270,6 +270,50 @@
   animation: wcPulse 1.1s infinite;
 }
 
+.tabCameraBadge {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+  padding: 0 5px;
+  overflow: visible;
+  font-size: 11px;
+  line-height: 1;
+  border-radius: var(--wc-radius-pill);
+  border: 1px solid var(--wc-accent-border);
+  color: var(--wc-accent);
+  background: var(--wc-accent-bg);
+
+  > i {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  &[data-camera-status="live"] {
+    color: var(--wc-success);
+    background: var(--wc-success-bg);
+    border-color: var(--wc-success-border);
+  }
+
+  &[data-camera-status="awaitingAuth"] {
+    color: var(--wc-warning-text);
+    background: var(--wc-warning-bg);
+    border-color: var(--wc-warning-border);
+
+    > i {
+      background: var(--wc-warning);
+      animation: wcPulse 1.4s infinite;
+    }
+  }
+
+  &[data-camera-status="connecting"] > i {
+    animation: wcPulse 1.4s infinite;
+  }
+}
+
 .tabUnread {
   display: inline-flex;
   align-items: center;

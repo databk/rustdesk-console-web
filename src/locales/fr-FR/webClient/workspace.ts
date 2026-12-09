@@ -105,4 +105,22 @@ export default {
   'webClient.shortcutGuideToastBody':
     'Envoyé au poste distant. Pour les raccourcis système comme Win, Alt+Tab ou Ctrl+W, passez en plein écran.',
   'webClient.shortcutGuideDontRemind': 'Ne plus rappeler',
+  'webClient.floatingCamera': 'Caméra distante',
+  'webClient.floatingCameraMove': 'Déplacer la fenêtre caméra',
+  'webClient.floatingCameraResize': 'Redimensionner la fenêtre caméra',
+  'webClient.floatingCameraConnect': 'Connecter la caméra',
+  'webClient.floatingCameraDisconnect': 'Déconnecter la caméra',
+  'webClient.floatingCameraMinimize': 'Réduire la fenêtre caméra',
+  'webClient.floatingCameraClose': 'Fermer la fenêtre caméra',
+  'webClient.floatingCameraSelect': 'Sélectionner une caméra',
+  'webClient.floatingCameraIdleHint':
+    'Établissez un relais chiffré indépendant pour afficher la caméra distante sans interrompre le contrôle du bureau.',
+  'webClient.error.sessionLimit':
+    'Limite de sessions simultanées atteinte. Fermez une session existante ou une caméra en arrière-plan, puis réessayez.',
+  'webClient.floatingCameraStarting': 'Démarrage de la session caméra…',
+  'webClient.floatingCameraConnecting': 'Connexion caméra',
+  'webClient.floatingCameraAwaitingAuth':
+    'Caméra en attente d’authentification',
+  'webClient.floatingCameraLive': 'Caméra active',
+  'webClient.floatingCameraRestore': 'Afficher la fenêtre caméra',
 };

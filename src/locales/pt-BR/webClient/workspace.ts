@@ -105,4 +105,21 @@ export default {
   'webClient.shortcutGuideToastBody':
     'Enviado ao remoto. Para atalhos do sistema como Win, Alt+Tab ou Ctrl+W, use tela cheia.',
   'webClient.shortcutGuideDontRemind': 'Não lembrar',
+  'webClient.floatingCamera': 'Câmera remota',
+  'webClient.floatingCameraMove': 'Mover janela da câmera',
+  'webClient.floatingCameraResize': 'Redimensionar janela da câmera',
+  'webClient.floatingCameraConnect': 'Conectar câmera',
+  'webClient.floatingCameraDisconnect': 'Desconectar câmera',
+  'webClient.floatingCameraMinimize': 'Minimizar janela da câmera',
+  'webClient.floatingCameraClose': 'Fechar janela da câmera',
+  'webClient.floatingCameraSelect': 'Selecionar câmera',
+  'webClient.floatingCameraIdleHint':
+    'Conecte por um canal de retransmissão criptografado independente para visualizar a câmera remota sem interromper o controle da área de trabalho.',
+  'webClient.error.sessionLimit':
+    'Limite de sessões simultâneas atingido. Feche uma sessão existente ou uma câmera em segundo plano e tente novamente.',
+  'webClient.floatingCameraStarting': 'Iniciando sessão da câmera…',
+  'webClient.floatingCameraConnecting': 'Conectando câmera',
+  'webClient.floatingCameraAwaitingAuth': 'Câmera aguardando autenticação',
+  'webClient.floatingCameraLive': 'Câmera ao vivo',
+  'webClient.floatingCameraRestore': 'Mostrar janela da câmera',
 };
