@@ -66,4 +66,38 @@ export default {
   'webClient.takeScreenshot': '截取画面',
   'webClient.toolClipboard': '剪贴板',
   'webClient.unblockInputFailed': '恢复远端输入失败。',
+  'webClient.error.displayTransition':
+    '远端切换显示会话后画面未及时恢复，请重新连接。',
+  'webClient.displayTransitionTitle': '远端桌面切换中',
+  'webClient.displayTransitionHint':
+    '远端正在切换显示会话（如 RDP 接管、锁屏或切换用户），正在等待画面恢复…',
+  'webClient.windowsSessionTitle': '选择 Windows 会话',
+  'webClient.windowsSessionHint':
+    '远端设备存在多个活动 Windows 会话，请选择要连接的会话。',
+  'webClient.windowsSessionCurrent': '当前',
+  'webClient.reconnectingTitle': '正在自动重连（{attempt}/{max}）',
+  'webClient.reconnectingWindowsSessionHint':
+    '正在切换到所选 Windows 会话，{seconds} 秒后自动重新连接…',
+  'webClient.reconnectingRdpHint':
+    '远端桌面在切换会话或被 RDP 接管时中断，{seconds} 秒后自动重新连接…',
+  'webClient.reconnectingNetworkHint':
+    '连接意外中断，{seconds} 秒后自动重新连接…',
+  'webClient.reconnectNow': '立即重连',
+  'webClient.cancelReconnect': '取消重连',
+  'webClient.macroWinKey': 'Win 键',
+  'webClient.macroFileExplorer': '资源管理器',
+  'webClient.macroCloseWindow': '关闭窗口',
+  'webClient.macroCloseTab': '关闭标签页',
+  'webClient.macroNewTab': '新建标签页',
+  'webClient.stickyModifiers': '粘滞修饰键',
+  'webClient.stickyModifiersHint':
+    '点亮修饰键后敲击实体键盘（如点亮 Win 再按 E），发送后自动松开。',
+  'webClient.stickyActiveHint': '按下实体按键即可发送组合键',
+  'webClient.stickyClear': '清除',
+  'webClient.stickyFocusCanvas': '返回远端画面',
+  'webClient.windowsSessionMismatch':
+    '未能确认目标 Windows 会话 SID {expected}（当前连接为 SID {current}），请选择要继续的会话。',
+  'webClient.shortcutGuideToastBody':
+    '快捷键已发送至远端；如需发送 Win、Alt+Tab、Ctrl+W 等系统热键，请切换全屏。',
+  'webClient.shortcutGuideDontRemind': '不再提示',
 };

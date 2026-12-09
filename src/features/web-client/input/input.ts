@@ -46,8 +46,34 @@ export function remotePoint(
   };
 }
 
+export interface StickyModifiersSource {
+  get: () => readonly hbb.ControlKey[];
+  clear: () => void;
+}
+
+function isModifierCode(code: string) {
+  return /^(Control|Alt|Shift|Meta)(Left|Right)$/.test(code);
+}
+
+function isPhysicalModifierHeld(
+  event: {
+    altKey: boolean;
+    ctrlKey: boolean;
+    shiftKey: boolean;
+    metaKey: boolean;
+  },
+  mod: hbb.ControlKey,
+) {
+  if (mod === hbb.ControlKey.Control) return event.ctrlKey;
+  if (mod === hbb.ControlKey.Alt) return event.altKey;
+  if (mod === hbb.ControlKey.Shift) return event.shiftKey;
+  if (mod === hbb.ControlKey.Meta) return event.metaKey;
+  return false;
+}
+
 export class RemoteInput {
   private keys = new Map<string, hbb.IKeyEvent>();
+  private latchedForKeys = new Map<string, hbb.ControlKey[]>();
   private buttons = new Set<number>();
   private abort = new AbortController();
 
@@ -57,6 +83,7 @@ export class RemoteInput {
     private readonly send: (input: Input) => void,
     private readonly onActivity: () => void = () => {},
     private readonly platform: string = localPlatform(),
+    private readonly stickyModifiers?: StickyModifiersSource,
   ) {
     const options = { signal: this.abort.signal };
     canvas.addEventListener('keydown', this.keydown, options);
@@ -89,10 +116,20 @@ export class RemoteInput {
   }
 
   private keydown = (event: KeyboardEvent) => {
+    const existingLatched = this.latchedForKeys.get(event.code);
+    const pendingSticky =
+      !isModifierCode(event.code) && !existingLatched
+        ? (this.stickyModifiers?.get() ?? [])
+        : [];
+    const activeSticky = existingLatched ?? pendingSticky;
+    const hasSticky = activeSticky.length > 0;
+    const hasCommandSticky = activeSticky.some(
+      (mod) => mod !== hbb.ControlKey.Shift,
+    );
     const shortcut =
       !event.isComposing &&
       !event.getModifierState('AltGraph') &&
-      (event.ctrlKey || event.altKey || event.metaKey) &&
+      (event.ctrlKey || event.altKey || event.metaKey || hasCommandSticky) &&
       /^Key[A-Z]$/.test(event.code);
     if (
       event.isComposing ||
@@ -100,22 +137,67 @@ export class RemoteInput {
     )
       return;
     // 交给浏览器产生真实 paste 事件；提前发送 V 会粘贴远端的旧内容。
-    if (isLocalPasteShortcut(event, this.platform)) {
+    if (!hasSticky && isLocalPasteShortcut(event, this.platform)) {
       this.release();
       return;
     }
+    const stickyShiftOnly =
+      activeSticky.includes(hbb.ControlKey.Shift) &&
+      !hasCommandSticky &&
+      !event.ctrlKey &&
+      !event.altKey &&
+      !event.metaKey &&
+      !event.shiftKey &&
+      !event.getModifierState('AltGraph');
+    const effectiveKey =
+      stickyShiftOnly && Array.from(event.key).length === 1
+        ? event.getModifierState('CapsLock')
+          ? event.key.toLowerCase()
+          : event.key.toUpperCase()
+        : event.key;
     const key: hbb.IKeyEvent | undefined =
-      this.keys.get(event.code) || keyIdentity(event.code, event.key, shortcut);
+      this.keys.get(event.code) ||
+      keyIdentity(event.code, effectiveKey, shortcut) ||
+      keyIdentity(event.code, event.key, shortcut);
     if (!key) return;
     event.preventDefault();
     this.onActivity();
+    const syntheticMods: hbb.ControlKey[] = [];
+    if (pendingSticky.length > 0) {
+      const heldMods = modifiers(event);
+      for (const mod of pendingSticky) {
+        if (
+          !isPhysicalModifierHeld(event, mod) &&
+          !syntheticMods.includes(mod)
+        ) {
+          syntheticMods.push(mod);
+          this.send({
+            keyEvent: {
+              controlKey: mod,
+              down: true,
+              mode: hbb.KeyboardMode.Legacy,
+              modifiers: [...heldMods],
+            },
+          });
+          if (!heldMods.includes(mod)) heldMods.push(mod);
+        }
+      }
+      if (syntheticMods.length > 0) {
+        this.latchedForKeys.set(event.code, syntheticMods);
+      }
+      this.stickyModifiers?.clear();
+    }
+    const mergedModifiers = modifiers(event, event.code);
+    for (const mod of activeSticky) {
+      if (!mergedModifiers.includes(mod)) mergedModifiers.push(mod);
+    }
     this.keys.set(event.code, key);
     this.send({
       keyEvent: {
         ...key,
         down: true,
         mode: hbb.KeyboardMode.Legacy,
-        modifiers: modifiers(event, event.code),
+        modifiers: mergedModifiers,
       },
     });
   };
@@ -124,14 +206,39 @@ export class RemoteInput {
     if (!key) return;
     event.preventDefault();
     this.keys.delete(event.code);
+    const syntheticMods = this.latchedForKeys.get(event.code);
+    if (syntheticMods) this.latchedForKeys.delete(event.code);
+    const mergedModifiers = modifiers(event, event.code);
+    if (syntheticMods) {
+      for (const mod of syntheticMods) {
+        if (!mergedModifiers.includes(mod)) mergedModifiers.push(mod);
+      }
+    }
     this.send({
       keyEvent: {
         ...key,
         down: false,
         mode: hbb.KeyboardMode.Legacy,
-        modifiers: modifiers(event, event.code),
+        modifiers: mergedModifiers,
       },
     });
+    if (syntheticMods) {
+      const remainingMods = [...mergedModifiers];
+      for (let i = syntheticMods.length - 1; i >= 0; --i) {
+        const mod = syntheticMods[i];
+        if (isPhysicalModifierHeld(event, mod)) continue;
+        const idx = remainingMods.indexOf(mod);
+        if (idx >= 0) remainingMods.splice(idx, 1);
+        this.send({
+          keyEvent: {
+            controlKey: mod,
+            down: false,
+            mode: hbb.KeyboardMode.Legacy,
+            modifiers: [...remainingMods],
+          },
+        });
+      }
+    }
   };
   private pointermove = (event: PointerEvent) => {
     if (event.pointerType === 'touch') return;
@@ -220,6 +327,23 @@ export class RemoteInput {
         keyEvent: { ...key, down: false, mode: hbb.KeyboardMode.Legacy },
       });
     this.keys.clear();
+    const uniqueMods: hbb.ControlKey[] = [];
+    for (const mods of this.latchedForKeys.values()) {
+      for (const mod of mods) {
+        if (!uniqueMods.includes(mod)) uniqueMods.push(mod);
+      }
+    }
+    for (let i = uniqueMods.length - 1; i >= 0; --i) {
+      this.send({
+        keyEvent: {
+          controlKey: uniqueMods[i],
+          down: false,
+          mode: hbb.KeyboardMode.Legacy,
+          modifiers: uniqueMods.slice(0, i),
+        },
+      });
+    }
+    this.latchedForKeys.clear();
     this.releaseButtons();
   };
   private releaseButtons = () => {

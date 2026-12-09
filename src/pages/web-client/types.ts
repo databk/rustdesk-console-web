@@ -53,6 +53,15 @@ export interface SessionTabSummary {
   readOnly: boolean;
   privacyMode: boolean;
   hasError: boolean;
+  reconnecting?: boolean;
+}
+
+export function isSessionSummaryActive(summary?: SessionTabSummary): boolean {
+  return (
+    !!summary &&
+    (!!summary.reconnecting ||
+      !['idle', 'closed', 'failed'].includes(summary.state))
+  );
 }
 
 export const MAX_CONCURRENT_TABS = 8;

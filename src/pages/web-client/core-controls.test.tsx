@@ -46,6 +46,11 @@ describe('remote-macros', () => {
       'runDialog',
       'altTab',
       'printScreen',
+      'metaKey',
+      'fileExplorer',
+      'closeWindow',
+      'closeTab',
+      'newTab',
     ]);
 
     executeRemoteMacro('ctrlAltDel', post);
@@ -101,6 +106,79 @@ describe('remote-macros', () => {
             press: true,
             mode: hbb.KeyboardMode.Legacy,
             modifiers: [hbb.ControlKey.Meta],
+          },
+        },
+      },
+    ]);
+
+    dispatched.length = 0;
+    executeRemoteMacro('metaKey', post);
+    executeRemoteMacro('fileExplorer', post);
+    executeRemoteMacro('closeWindow', post);
+    executeRemoteMacro('closeTab', post);
+    executeRemoteMacro('newTab', post);
+    expect(dispatched).toEqual([
+      {
+        type: 'raw-input',
+        input: {
+          keyEvent: {
+            controlKey: hbb.ControlKey.Meta,
+            down: true,
+            mode: hbb.KeyboardMode.Legacy,
+          },
+        },
+      },
+      {
+        type: 'raw-input',
+        input: {
+          keyEvent: {
+            controlKey: hbb.ControlKey.Meta,
+            down: false,
+            mode: hbb.KeyboardMode.Legacy,
+          },
+        },
+      },
+      {
+        type: 'raw-input',
+        input: {
+          keyEvent: {
+            chr: 'e'.codePointAt(0),
+            press: true,
+            mode: hbb.KeyboardMode.Legacy,
+            modifiers: [hbb.ControlKey.Meta],
+          },
+        },
+      },
+      {
+        type: 'raw-input',
+        input: {
+          keyEvent: {
+            controlKey: hbb.ControlKey.F4,
+            press: true,
+            mode: hbb.KeyboardMode.Legacy,
+            modifiers: [hbb.ControlKey.Alt],
+          },
+        },
+      },
+      {
+        type: 'raw-input',
+        input: {
+          keyEvent: {
+            chr: 'w'.codePointAt(0),
+            press: true,
+            mode: hbb.KeyboardMode.Legacy,
+            modifiers: [hbb.ControlKey.Control],
+          },
+        },
+      },
+      {
+        type: 'raw-input',
+        input: {
+          keyEvent: {
+            chr: 't'.codePointAt(0),
+            press: true,
+            mode: hbb.KeyboardMode.Legacy,
+            modifiers: [hbb.ControlKey.Control],
           },
         },
       },

@@ -7,6 +7,7 @@ import type { CredentialStatus } from '@/features/web-client/core/remembered-cre
 import type {
   SessionState,
   WebRtcFallbackReason,
+  WindowsSessionsInfo,
 } from '@/features/web-client/core/session';
 import type {
   SessionCommand,
@@ -30,6 +31,14 @@ import {
 } from '@/services/rustdesk-console/webClient';
 import type { TextFn } from '../types';
 import { WebRtcSessionLifecycle } from '../webrtc-lifecycle';
+import {
+  type AutoReconnectState,
+  evaluateAutoReconnect,
+  FIRST_FRAME_TIMEOUT_MS,
+  IDLE_AUTO_RECONNECT_STATE,
+  isRecoverableReconnectError,
+  MAX_AUTO_RECONNECT_ATTEMPTS,
+} from './auto-reconnect';
 import {
   resolveBlockInputReceipt,
   resolvePrivacyModeReceipt,
@@ -136,6 +145,56 @@ export function useSessionLifecycle({
   const [blockInputFeedback, setBlockInputFeedback] = useState('');
   const [lockAfterEnd, setLockAfterEnd] = useState(false);
   const [restartModalOpen, setRestartModalOpen] = useState(false);
+  const [displayTransitioning, setDisplayTransitioning] = useState(false);
+  const [windowsSessions, setWindowsSessions] = useState<WindowsSessionsInfo>();
+  const [windowsSessionMismatch, setWindowsSessionMismatch] = useState<{
+    expected: number;
+    current: number;
+  }>();
+  const [reconnectState, setReconnectState] = useState<AutoReconnectState>(
+    IDLE_AUTO_RECONNECT_STATE,
+  );
+
+  const idRef = useRef(id);
+  idRef.current = id;
+  const deviceNameRef = useRef(deviceName);
+  deviceNameRef.current = deviceName;
+  const peerPlatformRef = useRef(peerPlatform);
+  peerPlatformRef.current = peerPlatform;
+  const readOnlyRef = useRef(readOnly);
+  readOnlyRef.current = readOnly;
+  const lastForceRelayRef = useRef(forceRelay);
+  const wasConnectedRef = useRef(false);
+  const userDisconnectedRef = useRef(false);
+  const pendingWindowsSidRef = useRef<number | undefined>(undefined);
+  const pendingWindowsSwitchGenRef = useRef(-1);
+  const autoConfirmedWindowsGenRef = useRef(-1);
+  const ignoredCloseGenRef = useRef(-1);
+  const hasPendingWindowsPromptRef = useRef(false);
+  const wasDisplayTransitioningRef = useRef(false);
+  const pendingFailureEvalRef = useRef(false);
+  const reconnectAttemptRef = useRef(0);
+  const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+  const countdownTimerRef = useRef<ReturnType<typeof setInterval> | undefined>(
+    undefined,
+  );
+  const firstFrameTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+  const onFirstFrameTimeoutRef = useRef<(ownerGen: number) => void>(() => {});
+  const connectRef = useRef<
+    (
+      targetId?: string,
+      options?: {
+        deviceName?: string;
+        forceRelay?: boolean;
+        mode?: 'desktop' | 'camera';
+        isAutoReconnect?: boolean;
+      },
+    ) => Promise<void>
+  >(async () => {});
 
   const rtcHost = useRef<MainThreadRtcHost | undefined>(undefined);
   const webrtcLifecycle = useRef<WebRtcSessionLifecycle | undefined>(undefined);
@@ -147,7 +206,138 @@ export function useSessionLifecycle({
 
   const connected = state === 'connected';
   const activeSession = !['idle', 'closed', 'failed'].includes(state);
+  const activeSessionRef = useRef(activeSession);
+  activeSessionRef.current = activeSession;
   const inputAllowed = permissions.keyboard && !readOnly;
+
+  const clearFirstFrameTimer = useCallback(() => {
+    clearTimeout(firstFrameTimerRef.current);
+    firstFrameTimerRef.current = undefined;
+  }, []);
+
+  const armFirstFrameTimer = useCallback((ownerGen: number) => {
+    if (firstFrameTimerRef.current !== undefined) return;
+    firstFrameTimerRef.current = setTimeout(() => {
+      firstFrameTimerRef.current = undefined;
+      onFirstFrameTimeoutRef.current(ownerGen);
+    }, FIRST_FRAME_TIMEOUT_MS);
+  }, []);
+
+  const clearWindowsSwitchState = useCallback(() => {
+    pendingWindowsSidRef.current = undefined;
+    pendingWindowsSwitchGenRef.current = -1;
+    autoConfirmedWindowsGenRef.current = -1;
+    hasPendingWindowsPromptRef.current = false;
+    setWindowsSessionMismatch(undefined);
+  }, []);
+
+  const onFrameRendered = useCallback(() => {
+    if (pendingWindowsSwitchGenRef.current === generation.current) return;
+    clearFirstFrameTimer();
+    reconnectAttemptRef.current = 0;
+    wasDisplayTransitioningRef.current = false;
+    clearWindowsSwitchState();
+  }, [clearFirstFrameTimer, clearWindowsSwitchState, generation]);
+
+  const clearAutoReconnect = useCallback((resetAttempts = true) => {
+    clearTimeout(reconnectTimerRef.current);
+    reconnectTimerRef.current = undefined;
+    clearInterval(countdownTimerRef.current);
+    countdownTimerRef.current = undefined;
+    if (resetAttempts) reconnectAttemptRef.current = 0;
+    setReconnectState(IDLE_AUTO_RECONNECT_STATE);
+  }, []);
+
+  const abortAutoReconnect = useCallback(() => {
+    ignoredCloseGenRef.current = -1;
+    clearFirstFrameTimer();
+    clearAutoReconnect(true);
+    wasConnectedRef.current = false;
+    clearWindowsSwitchState();
+    wasDisplayTransitioningRef.current = false;
+  }, [clearAutoReconnect, clearFirstFrameTimer, clearWindowsSwitchState]);
+
+  const scheduleAutoReconnect = useCallback(
+    (errorCode: string) => {
+      const decision = evaluateAutoReconnect({
+        wasConnected: wasConnectedRef.current,
+        switchingWindowsSession: pendingWindowsSidRef.current !== undefined,
+        wasDisplayTransitioning: wasDisplayTransitioningRef.current,
+        userDisconnected: userDisconnectedRef.current,
+        canConnect: authCtx.current.canConnect,
+        errorCode,
+        attemptCount: reconnectAttemptRef.current,
+        peerPlatform: peerPlatformRef.current,
+      });
+      if (!decision.shouldRetry) {
+        abortAutoReconnect();
+        return;
+      }
+      clearTimeout(reconnectTimerRef.current);
+      clearInterval(countdownTimerRef.current);
+      const nextAttempt = reconnectAttemptRef.current + 1;
+      reconnectAttemptRef.current = nextAttempt;
+      const deadline = Date.now() + decision.delayMs;
+      setReconnectState({
+        active: true,
+        attempt: nextAttempt,
+        maxAttempts: MAX_AUTO_RECONNECT_ATTEMPTS,
+        remainingSeconds: Math.max(1, Math.ceil(decision.delayMs / 1000)),
+        reason: decision.reason,
+      });
+      countdownTimerRef.current = setInterval(() => {
+        const remainingMs = deadline - Date.now();
+        setReconnectState((prev) =>
+          prev.active
+            ? {
+                ...prev,
+                remainingSeconds: Math.max(0, Math.ceil(remainingMs / 1000)),
+              }
+            : prev,
+        );
+      }, 250);
+      reconnectTimerRef.current = setTimeout(() => {
+        clearInterval(countdownTimerRef.current);
+        countdownTimerRef.current = undefined;
+        reconnectTimerRef.current = undefined;
+        setReconnectState(IDLE_AUTO_RECONNECT_STATE);
+        void connectRef.current(idRef.current, {
+          deviceName: deviceNameRef.current,
+          forceRelay: lastForceRelayRef.current,
+          mode: sessionModeRef.current,
+          isAutoReconnect: true,
+        });
+      }, decision.delayMs);
+    },
+    [abortAutoReconnect, sessionModeRef],
+  );
+
+  const cancelAutoReconnect = useCallback(() => {
+    abortAutoReconnect();
+  }, [abortAutoReconnect]);
+
+  const reconnectNow = useCallback(() => {
+    clearTimeout(reconnectTimerRef.current);
+    reconnectTimerRef.current = undefined;
+    clearInterval(countdownTimerRef.current);
+    countdownTimerRef.current = undefined;
+    setReconnectState(IDLE_AUTO_RECONNECT_STATE);
+    void connectRef.current(idRef.current, {
+      deviceName: deviceNameRef.current,
+      forceRelay: lastForceRelayRef.current,
+      mode: sessionModeRef.current,
+      isAutoReconnect: true,
+    });
+  }, [sessionModeRef]);
+
+  const selectWindowsSession = useCallback(
+    (sid: number) => {
+      hasPendingWindowsPromptRef.current = false;
+      setWindowsSessionMismatch(undefined);
+      post({ type: 'select-windows-session', sid });
+    },
+    [post],
+  );
 
   const releaseGrant = useCallback(() => {
     grantPending.current = false;
@@ -183,6 +373,11 @@ export function useSessionLifecycle({
 
   const disconnectInternal = useCallback(
     (notify = false) => {
+      userDisconnectedRef.current = true;
+      pendingFailureEvalRef.current = false;
+      abortAutoReconnect();
+      setDisplayTransitioning(false);
+      setWindowsSessions(undefined);
       const bridge = bridgeRef.current;
       stopWebRtcStatusPoll();
       bridge.setKeyboardOpen(false);
@@ -206,11 +401,13 @@ export function useSessionLifecycle({
       clearTransportState();
       setPassword('');
       setTwoFactorCode('');
+      readOnlyRef.current = false;
       setReadOnly(false);
       releaseGrant();
       if (notify) onDisconnected?.();
     },
     [
+      abortAutoReconnect,
       bridgeRef,
       clearTransportState,
       generation,
@@ -234,6 +431,7 @@ export function useSessionLifecycle({
         deviceName?: string;
         forceRelay?: boolean;
         mode?: 'desktop' | 'camera';
+        isAutoReconnect?: boolean;
       },
     ) => {
       if (
@@ -241,12 +439,31 @@ export function useSessionLifecycle({
         !readyRef.current ||
         !canConnect ||
         grantPending.current ||
-        activeSession
+        activeSessionRef.current
       )
         return;
+      const isAutoReconnect = !!options?.isAutoReconnect;
+      const preserveReadOnly = isAutoReconnect && readOnlyRef.current;
+      ignoredCloseGenRef.current = -1;
+      clearFirstFrameTimer();
+      if (!isAutoReconnect) {
+        clearAutoReconnect(true);
+        userDisconnectedRef.current = false;
+        wasConnectedRef.current = false;
+        clearWindowsSwitchState();
+        wasDisplayTransitioningRef.current = false;
+      } else {
+        clearAutoReconnect(false);
+        hasPendingWindowsPromptRef.current = false;
+        setWindowsSessionMismatch(undefined);
+      }
+      pendingFailureEvalRef.current = false;
+      setDisplayTransitioning(false);
+      setWindowsSessions(undefined);
       const bridge = bridgeRef.current;
       const context = authCtx.current;
       const nextForceRelay = options?.forceRelay ?? forceRelay;
+      lastForceRelayRef.current = nextForceRelay;
       const nextMode =
         options && 'mode' in options ? options.mode : sessionModeRef.current;
       sessionModeRef.current = nextMode;
@@ -261,7 +478,7 @@ export function useSessionLifecycle({
         setDeviceName(options?.deviceName);
         setPeerVersion(undefined);
         setPeerHostname(undefined);
-        setPeerPlatform(undefined);
+        if (!isAutoReconnect) setPeerPlatform(undefined);
         const target = normalizeTargetId(targetId);
         grantPending.current = true;
         setId(target);
@@ -276,7 +493,8 @@ export function useSessionLifecycle({
         bridge.clearUiOnConnect();
         resetSecurityControls();
         setSasEnabled(false);
-        setReadOnly(false);
+        readOnlyRef.current = preserveReadOnly;
+        setReadOnly(preserveReadOnly);
         setKxVersion(undefined);
         clearTransportState();
         const willTryWebRtc = Boolean(
@@ -354,6 +572,7 @@ export function useSessionLifecycle({
           id: target,
           ...(account ? { account } : {}),
           ...(resolvedMode === 'camera' ? { mode: 'camera' as const } : {}),
+          ...(preserveReadOnly ? { readOnly: true } : {}),
         });
         const clip = bridge.getClipboardGenerationAndEnabled();
         post({
@@ -364,25 +583,32 @@ export function useSessionLifecycle({
       } catch (cause) {
         if (attempt && attempt !== generation.current) return;
         grantPending.current = false;
-        setState('failed');
-        setError(
+        const code =
           webClientHttpStatus(cause) === 403
             ? 'authorization'
             : webClientHttpStatus(cause) === 401
               ? 'sessionExpired'
               : attempt
                 ? 'transport'
-                : 'configuration',
-        );
+                : 'configuration';
+        setState('failed');
+        setError(code);
         releaseGrant();
+        if (attempt && code === 'transport') {
+          scheduleAutoReconnect(code);
+        } else {
+          clearAutoReconnect(true);
+        }
       }
     },
     [
       account,
-      activeSession,
       bridgeRef,
       canConnect,
+      clearAutoReconnect,
+      clearFirstFrameTimer,
       clearTransportState,
+      clearWindowsSwitchState,
       configuration,
       forceRelay,
       generation,
@@ -390,9 +616,11 @@ export function useSessionLifecycle({
       post,
       releaseGrant,
       resetSecurityControls,
+      scheduleAutoReconnect,
       sessionModeRef,
     ],
   );
+  connectRef.current = connect;
 
   useEffect(() => {
     if (autoStart && ready && !autoStarted.current && initialTargetId) {
@@ -439,6 +667,25 @@ export function useSessionLifecycle({
       setTwoFactorCode('');
       releaseGrant();
     };
+    onFirstFrameTimeoutRef.current = (ownerGen: number) => {
+      if (!active || ownerGen !== generation.current) return;
+      const bridge = bridgeRef.current;
+      acceptsFrames = false;
+      pendingFailureEvalRef.current = false;
+      hasPendingWindowsPromptRef.current = false;
+      setDisplayTransitioning(false);
+      setWindowsSessions(undefined);
+      bridge.setClipboardConnected(false);
+      bridge.resetMediaOnStateNotConnected();
+      bridge.resetClipboard();
+      ++generation.current;
+      ignoredCloseGenRef.current = generation.current;
+      post({ type: 'disconnect' });
+      setState('failed');
+      setError('timeout');
+      teardownEndedSession(bridge);
+      scheduleAutoReconnect('timeout');
+    };
     const pending = new AbortController();
     let created: Worker | undefined;
     void createSessionWorker(pending.signal)
@@ -463,6 +710,10 @@ export function useSessionLifecycle({
         rtcHost.current = host;
         instance.onerror = () => {
           if (!active) return;
+          ignoredCloseGenRef.current = -1;
+          clearFirstFrameTimer();
+          clearAutoReconnect(true);
+          clearWindowsSwitchState();
           const bridge = bridgeRef.current;
           host.dispose();
           if (rtcHost.current === host) rtcHost.current = undefined;
@@ -577,17 +828,97 @@ export function useSessionLifecycle({
                   : 'remote_auth_failed',
               }).catch(() => {});
           } else if (message.type === 'state') {
+            if (
+              message.state === 'closed' &&
+              message.generation === ignoredCloseGenRef.current
+            ) {
+              ignoredCloseGenRef.current = -1;
+              return;
+            }
             acceptsFrames = message.state === 'connected';
             bridge.setClipboardConnected(message.state === 'connected');
+            if (message.state === 'connected') {
+              wasConnectedRef.current = true;
+            }
             if (message.state !== 'connected') {
+              clearFirstFrameTimer();
+              hasPendingWindowsPromptRef.current = false;
               bridge.resetMediaOnStateNotConnected();
               bridge.resetClipboard();
+              setDisplayTransitioning(false);
+              setWindowsSessions(undefined);
             }
             setState(message.state);
-            if (message.state === 'failed' || message.state === 'closed') {
+            if (message.state === 'failed') {
+              pendingFailureEvalRef.current = true;
               bridge.resetClipboard();
               teardownEndedSession(bridge);
+            } else if (message.state === 'closed') {
+              pendingFailureEvalRef.current = false;
+              bridge.resetClipboard();
+              teardownEndedSession(bridge);
+              if (
+                pendingWindowsSidRef.current !== undefined &&
+                !userDisconnectedRef.current
+              ) {
+                scheduleAutoReconnect('transport');
+              }
             }
+          } else if (message.type === 'display-transition') {
+            setDisplayTransitioning(message.active);
+            if (message.active) {
+              clearFirstFrameTimer();
+              wasDisplayTransitioningRef.current = true;
+              bridge.releaseInput();
+              bridge.releaseModifiers();
+              bridge.cancelPaste();
+              bridge.enterDisplayTransition();
+            }
+          } else if (message.type === 'windows-sessions') {
+            const info = message.info;
+            const targetSid = pendingWindowsSidRef.current;
+            if (info && info.sessions.length > 1 && targetSid !== undefined) {
+              const matched =
+                info.currentSid === targetSid &&
+                info.sessions.some((item) => item.sid === targetSid);
+              if (matched) {
+                pendingWindowsSwitchGenRef.current = -1;
+                hasPendingWindowsPromptRef.current = false;
+                setWindowsSessionMismatch(undefined);
+                setWindowsSessions(undefined);
+                if (autoConfirmedWindowsGenRef.current !== message.generation) {
+                  autoConfirmedWindowsGenRef.current = message.generation;
+                  post(
+                    { type: 'select-windows-session', sid: targetSid },
+                    message.generation,
+                  );
+                }
+                armFirstFrameTimer(message.generation);
+              } else {
+                clearWindowsSwitchState();
+                clearFirstFrameTimer();
+                hasPendingWindowsPromptRef.current = true;
+                setWindowsSessionMismatch({
+                  expected: targetSid,
+                  current: info.currentSid,
+                });
+                setWindowsSessions(info);
+              }
+            } else {
+              const showsPrompt = Boolean(info && info.sessions.length > 1);
+              hasPendingWindowsPromptRef.current = showsPrompt;
+              if (showsPrompt) clearFirstFrameTimer();
+              setWindowsSessions(info);
+            }
+          } else if (message.type === 'windows-session-switching') {
+            clearFirstFrameTimer();
+            pendingWindowsSidRef.current = message.sid;
+            pendingWindowsSwitchGenRef.current = message.generation;
+            autoConfirmedWindowsGenRef.current = -1;
+            hasPendingWindowsPromptRef.current = false;
+            setWindowsSessionMismatch(undefined);
+            setWindowsSessions(undefined);
+            armFirstFrameTimer(message.generation);
           } else if (message.type === 'credential-status') {
             setCredentialStatus(message.status);
           } else if (message.type === 'security') {
@@ -609,6 +940,16 @@ export function useSessionLifecycle({
             }
             if (message.code === 'audio') bridge.stopAudio();
             setError(message.code);
+            if (message.type === 'error' && pendingFailureEvalRef.current) {
+              pendingFailureEvalRef.current = false;
+              scheduleAutoReconnect(message.code);
+            } else if (
+              message.type === 'error' &&
+              reconnectTimerRef.current !== undefined &&
+              !isRecoverableReconnectError(message.code)
+            ) {
+              abortAutoReconnect();
+            }
           } else if (message.type === 'permissions') {
             bridge.setClipboardAllowedFromPermissions(
               message.permissions.clipboard,
@@ -653,6 +994,16 @@ export function useSessionLifecycle({
             if (Object.hasOwn(message.peer, 'sasEnabled'))
               setSasEnabled(!!message.peer.sasEnabled);
             if (!bridge.applyPeerDisplay(message.peer)) return;
+            if ((message.peer.displays?.length || 0) > 0) {
+              setDisplayTransitioning(false);
+              if (
+                !hasPendingWindowsPromptRef.current &&
+                (reconnectAttemptRef.current > 0 ||
+                  pendingWindowsSidRef.current !== undefined)
+              ) {
+                armFirstFrameTimer(message.generation);
+              }
+            }
             setPassword('');
             setTwoFactorCode('');
             setError('');
@@ -668,6 +1019,11 @@ export function useSessionLifecycle({
       });
     return () => {
       active = false;
+      onFirstFrameTimeoutRef.current = () => {};
+      ignoredCloseGenRef.current = -1;
+      clearFirstFrameTimer();
+      clearAutoReconnect(true);
+      clearWindowsSwitchState();
       const bridge = bridgeRef.current;
       const hostToDispose = rtcHost.current;
       rtcHost.current = undefined;
@@ -715,6 +1071,7 @@ export function useSessionLifecycle({
     bridge.releaseModifiers();
     bridge.setKeyboardOpen(false);
     post({ type: 'read-only', enabled });
+    readOnlyRef.current = enabled;
     setReadOnly(enabled);
   };
 
@@ -780,6 +1137,14 @@ export function useSessionLifecycle({
     lockAfterEnd,
     restartModalOpen,
     setRestartModalOpen,
+    displayTransitioning,
+    windowsSessions,
+    windowsSessionMismatch,
+    reconnectState,
+    onFrameRendered,
+    selectWindowsSession,
+    cancelAutoReconnect,
+    reconnectNow,
     connect,
     disconnect,
     disconnectInternal,

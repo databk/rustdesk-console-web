@@ -67,6 +67,18 @@ export interface TransportSelectionDetail {
   fallbackReason?: WebRtcFallbackReason;
 }
 
+export interface WindowsSessionOption {
+  sid: number;
+  name: string;
+}
+
+export interface WindowsSessionsInfo {
+  sessions: WindowsSessionOption[];
+  currentSid: number;
+}
+
+export const EMPTY_DISPLAY_GRACE_MS = 5000;
+
 export interface SessionEvents {
   authentication?: (succeeded: boolean) => void;
   security: (kxVersion: KxVersion | undefined) => void;
@@ -74,6 +86,8 @@ export interface SessionEvents {
   error: (code: SessionErrorCode) => void;
   message: (message: hbb.Message) => void | Promise<void>;
   permissions: (permissions: SessionPermissions) => void;
+  displayTransition?: (active: boolean) => void;
+  windowsSessions?: (info: WindowsSessionsInfo | undefined) => void;
   transportSelected?: (
     transport: 'webrtc' | 'relay',
     detail?: TransportSelectionDetail,
@@ -347,6 +361,49 @@ function parseSupportsViewCamera(platformAdditions?: string | null): boolean {
   }
 }
 
+const MAX_WINDOWS_SESSIONS = 64;
+const MAX_WINDOWS_SESSION_NAME = 128;
+
+function sanitizeSessionName(raw: string | null | undefined, sid: number) {
+  let clean = '';
+  for (const ch of raw ?? '') {
+    const code = ch.codePointAt(0) ?? 0;
+    if (code >= 0x20 && code !== 0x7f) clean += ch;
+  }
+  const trimmed = clean.trim().slice(0, MAX_WINDOWS_SESSION_NAME);
+  return trimmed || `Session ${sid}`;
+}
+
+export function parseWindowsSessions(
+  raw?: hbb.IWindowsSessions | null,
+): WindowsSessionsInfo | undefined {
+  if (!raw?.sessions?.length) return undefined;
+  const seen = new Set<number>();
+  const sessions: WindowsSessionOption[] = [];
+  for (const item of raw.sessions.slice(0, MAX_WINDOWS_SESSIONS)) {
+    const sid = item?.sid;
+    if (
+      typeof sid !== 'number' ||
+      !Number.isInteger(sid) ||
+      sid < 0 ||
+      sid > 0xffffffff ||
+      seen.has(sid)
+    )
+      continue;
+    seen.add(sid);
+    sessions.push({ sid, name: sanitizeSessionName(item.name, sid) });
+  }
+  const currentSid = raw.currentSid;
+  if (
+    sessions.length <= 1 ||
+    typeof currentSid !== 'number' ||
+    !Number.isInteger(currentSid) ||
+    !seen.has(currentSid)
+  )
+    return undefined;
+  return { sessions, currentSid };
+}
+
 export class RemoteSession {
   private generation = 0;
   private state: SessionState = 'idle';
@@ -409,6 +466,34 @@ export class RemoteSession {
   private mode: 'desktop' | 'camera' = 'desktop';
   private supportedPrivacyImpls: string[] = [];
   private activePrivacyImplKey = '';
+  private emptyDisplayTimer?: ReturnType<typeof setTimeout>;
+  private displayTransitioning = false;
+  private windowsSessions?: WindowsSessionsInfo;
+
+  private clearEmptyDisplayGrace(notify = false) {
+    clearTimeout(this.emptyDisplayTimer);
+    this.emptyDisplayTimer = undefined;
+    if (this.displayTransitioning) {
+      this.displayTransitioning = false;
+      if (notify) this.events.displayTransition?.(false);
+    }
+  }
+
+  private armEmptyDisplayGrace(generation: number) {
+    if (this.displayTransitioning && this.emptyDisplayTimer !== undefined) {
+      return;
+    }
+    if (!this.displayTransitioning) {
+      this.displayTransitioning = true;
+      this.events.displayTransition?.(true);
+    }
+    this.emptyDisplayTimer = setTimeout(() => {
+      if (generation !== this.generation || this.state !== 'connected') return;
+      this.emptyDisplayTimer = undefined;
+      this.displayTransitioning = false;
+      this.fail('displayTransition');
+    }, EMPTY_DISPLAY_GRACE_MS);
+  }
 
   constructor(
     private readonly events: SessionEvents,
@@ -436,10 +521,12 @@ export class RemoteSession {
     rawId: string,
     reuse?: FileAuthentication,
     mode?: 'desktop' | 'camera',
+    readOnly = false,
   ) {
     this.dispose();
     this.reuse = reuse;
     this.mode = mode ?? 'desktop';
+    this.readOnly = Boolean(readOnly);
     const generation = this.generation;
     this.transition('connecting');
     const isCamera = this.mode === 'camera';
@@ -927,33 +1014,35 @@ export class RemoteSession {
             } else throw new SessionError('denied');
           } else if (response.peerInfo) {
             const selected = response.peerInfo.currentDisplay ?? 0;
+            const rawDisplays = response.peerInfo.displays || [];
             if (this.kind === 'desktop' && this.mode === 'camera') {
               if (
                 !parseSupportsViewCamera(response.peerInfo.platformAdditions)
               ) {
                 throw new SessionError('cameraUnsupported');
               }
-              if (!response.peerInfo.displays?.length) {
+              if (!rawDisplays.length) {
                 throw new SessionError('noCamera');
               }
             }
             if (
-              (this.kind === 'desktop' &&
-                !response.peerInfo.displays?.length) ||
-              (response.peerInfo.displays?.length || 0) >
-                DISPLAY_LIMITS.count ||
-              !(response.peerInfo.displays || []).every(validDisplay) ||
+              rawDisplays.length > DISPLAY_LIMITS.count ||
+              !rawDisplays.every(validDisplay) ||
               !Number.isInteger(selected) ||
               selected < 0 ||
               (this.kind === 'desktop' &&
-                selected >= (response.peerInfo.displays?.length || 0))
+                rawDisplays.length > 0 &&
+                selected >= rawDisplays.length)
             )
               throw new SessionError('protocol');
+            const winSessions = parseWindowsSessions(
+              response.peerInfo.windowsSessions,
+            );
             clearTimeout(this.authTimer);
             this.twoFactorAttempts = 0;
-            this.displays = response.peerInfo.displays || [];
+            this.displays = rawDisplays;
             this.displayCatalog.updatePeer(response.peerInfo);
-            this.videoDisplay = selected;
+            this.videoDisplay = rawDisplays.length > 0 ? selected : 0;
             this.sasEnabled = !!response.peerInfo.sasEnabled;
             this.supportedPrivacyImpls = parseSupportedPrivacyImpls(
               response.peerInfo.platformAdditions,
@@ -974,15 +1063,32 @@ export class RemoteSession {
               );
             this.events.permissions({ ...this.permissions });
             await this.events.message(message);
-            // Since native 1.2.4, a versioned client explicitly subscribes displays.
-            if (this.kind === 'desktop')
-              this.send({
-                misc: {
-                  captureDisplays: {
-                    set: [selected],
+            if (generation !== this.generation) return;
+            // Native 1.2.4+ pauses stream/dir listing until selected_sid is confirmed
+            // when multiple Windows sessions (e.g. Console + RDP) are active.
+            if (this.kind === 'file') {
+              if (winSessions) {
+                this.sendConnected({
+                  misc: { selectedSid: winSessions.currentSid },
+                });
+              }
+            } else if (this.kind === 'desktop') {
+              if (winSessions) {
+                this.windowsSessions = winSessions;
+                this.events.windowsSessions?.(winSessions);
+              } else if (rawDisplays.length === 0) {
+                this.armEmptyDisplayGrace(generation);
+              } else {
+                // Since native 1.2.4, a versioned client explicitly subscribes displays.
+                this.send({
+                  misc: {
+                    captureDisplays: {
+                      set: [selected],
+                    },
                   },
-                },
-              });
+                });
+              }
+            }
           } else throw new SessionError('protocol');
         } else if (message.testDelay && !message.testDelay.fromClient) {
           this.testDelayReceived = Math.min(
@@ -1051,17 +1157,52 @@ export class RemoteSession {
         } else if (this.state === 'connected') {
           if (message.peerInfo) {
             const peer = message.peerInfo;
+            const peerDisplays = peer.displays || [];
+            if (peerDisplays.length === 0) {
+              if (this.kind !== 'desktop' || this.mode !== 'desktop')
+                throw new SessionError('protocol');
+              if (this.permissions.keyboard) {
+                for (const release of this.takeInputReleases())
+                  if (!this.sendConnected(release)) return;
+              }
+              this.displays = [];
+              this.displayCatalog.updatePeer(peer);
+              if (!this.updateEncoding(peer.encoding)) return;
+              if (Object.hasOwn(peer, 'sasEnabled'))
+                this.sasEnabled = !!peer.sasEnabled;
+              if (peer.platformAdditions) {
+                this.supportedPrivacyImpls = parseSupportedPrivacyImpls(
+                  peer.platformAdditions,
+                );
+              }
+              const winSessions = parseWindowsSessions(peer.windowsSessions);
+              if (winSessions) {
+                this.clearEmptyDisplayGrace(true);
+                this.windowsSessions = winSessions;
+                this.events.windowsSessions?.(winSessions);
+              } else {
+                this.armEmptyDisplayGrace(generation);
+              }
+              await this.events.message(message);
+              continue;
+            }
             if (
-              !peer.displays?.length ||
-              peer.displays.length > DISPLAY_LIMITS.count ||
-              !peer.displays.every(validDisplay) ||
+              peerDisplays.length > DISPLAY_LIMITS.count ||
+              !peerDisplays.every(validDisplay) ||
               !Number.isInteger(peer.currentDisplay ?? 0) ||
               (peer.currentDisplay ?? 0) < 0 ||
-              (peer.currentDisplay ?? 0) >= peer.displays.length
+              (peer.currentDisplay ?? 0) >= peerDisplays.length
             )
               throw new SessionError('protocol');
-            this.displays = peer.displays;
+            const hadDisplays = this.displays.length > 0;
+            const wasTransitioning = this.displayTransitioning;
+            this.clearEmptyDisplayGrace(true);
+            this.displays = peerDisplays;
             this.displayCatalog.updatePeer(peer);
+            this.videoDisplay =
+              hadDisplays && peerDisplays[this.videoDisplay]
+                ? this.videoDisplay
+                : (peer.currentDisplay ?? 0);
             if (!this.updateEncoding(peer.encoding)) return;
             if (Object.hasOwn(peer, 'sasEnabled'))
               this.sasEnabled = !!peer.sasEnabled;
@@ -1070,21 +1211,47 @@ export class RemoteSession {
                 peer.platformAdditions,
               );
             }
+            const winSessions = parseWindowsSessions(peer.windowsSessions);
+            if (winSessions) {
+              this.windowsSessions = winSessions;
+              this.events.windowsSessions?.(winSessions);
+            }
+            if (
+              wasTransitioning &&
+              this.kind === 'desktop' &&
+              !this.sendConnected({
+                misc: {
+                  captureDisplays: {
+                    set: [this.videoDisplay],
+                  },
+                },
+              })
+            ) {
+              return;
+            }
           }
           if (
             message.misc?.supportedEncoding &&
             !this.updateEncoding(message.misc.supportedEncoding)
           )
             return;
-          if (
-            message.misc?.switchDisplay &&
-            (!validDisplay(message.misc.switchDisplay) ||
+          if (message.misc?.switchDisplay) {
+            const index = message.misc.switchDisplay.display ?? -1;
+            if (
+              !validDisplay(message.misc.switchDisplay) ||
               !Number.isInteger(message.misc.switchDisplay.display) ||
-              (message.misc.switchDisplay.display ?? -1) < 0 ||
-              (message.misc.switchDisplay.display ?? DISPLAY_LIMITS.count) >=
-                this.displays.length)
-          )
-            throw new SessionError('protocol');
+              index < 0 ||
+              index >= DISPLAY_LIMITS.count
+            )
+              throw new SessionError('protocol');
+            if (
+              this.displays.length === 0 &&
+              (this.displayTransitioning || !!this.windowsSessions)
+            )
+              continue;
+            if (index >= this.displays.length)
+              throw new SessionError('protocol');
+          }
           if (
             (message.peerInfo || message.misc?.switchDisplay) &&
             this.permissions.keyboard
@@ -1481,6 +1648,33 @@ export class RemoteSession {
       !this.clipboardEnabled
     )
       throw new SessionError('cancelled');
+  }
+
+  selectWindowsSession(sid: number): { sent: boolean; switching: boolean } {
+    if (
+      this.state !== 'connected' ||
+      !this.windowsSessions ||
+      !Number.isInteger(sid) ||
+      !this.windowsSessions.sessions.some((item) => item.sid === sid)
+    )
+      return { sent: false, switching: false };
+    const switching = sid !== this.windowsSessions.currentSid;
+    if (!this.sendConnected({ misc: { selectedSid: sid } })) {
+      return { sent: false, switching: false };
+    }
+    this.windowsSessions = undefined;
+    this.events.windowsSessions?.(undefined);
+    if (!switching && this.kind === 'desktop') {
+      if (this.displays.length > 0) {
+        this.sendConnected({
+          misc: { captureDisplays: { set: [this.videoDisplay] } },
+        });
+        this.refreshVideo();
+      } else if (this.mode === 'desktop') {
+        this.armEmptyDisplayGrace(this.generation);
+      }
+    }
+    return { sent: true, switching };
   }
 
   selectDisplay(index: number) {
@@ -1942,6 +2136,10 @@ export class RemoteSession {
     this.rememberedUsed = false;
     this.peerKey = '';
     clearTimeout(this.authTimer);
+    clearTimeout(this.emptyDisplayTimer);
+    this.emptyDisplayTimer = undefined;
+    this.displayTransitioning = false;
+    this.windowsSessions = undefined;
     const releases = this.takeInputReleases();
     if (this.state === 'connected' && this.permissions.keyboard) {
       try {

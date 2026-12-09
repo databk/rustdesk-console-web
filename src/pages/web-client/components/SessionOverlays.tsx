@@ -1,22 +1,28 @@
 import { CopyOutlined, DownloadOutlined } from '@ant-design/icons';
-import { Alert, Button, Modal } from 'antd';
+import { Alert, Button } from 'antd';
 import React from 'react';
 import type { AdvancedTools } from '../advanced-tools';
 import { type FilePanelStatus, fileErrorMessage } from '../files';
 import type { ScreenshotToastState } from '../hooks/useSessionDisplayMedia';
+import type { StickyModifierKey } from '../hooks/useSessionInputClipboard';
 import { triggerScreenshotDownload } from '../screenshot';
 import styles from '../styles/workspace.less';
 import type { TextFn } from '../types';
 
+const STICKY_BADGE_LABELS: Record<StickyModifierKey, string> = {
+  Control: 'Ctrl',
+  Alt: 'Alt',
+  Meta: 'Win',
+  Shift: 'Shift',
+};
+
 export function SessionOverlays({
   activeSession,
   connected,
-  generation,
-  surfaceRef,
   shortcutGuide,
-  shortcutGuideOwner,
-  afterShortcutGuideClose,
   onDismissShortcutGuide,
+  stickyModifiers = [],
+  onClearStickyModifiers,
   screenshotToast,
   onClearScreenshotToast,
   clipboardEnabled,
@@ -38,12 +44,14 @@ export function SessionOverlays({
 }: {
   activeSession: boolean;
   connected: boolean;
-  generation: number;
-  surfaceRef: React.RefObject<HTMLElement | null>;
   shortcutGuide?: number;
-  shortcutGuideOwner?: number;
-  afterShortcutGuideClose: () => void;
-  onDismissShortcutGuide: (owner: number, enterFullscreen?: boolean) => void;
+  onDismissShortcutGuide: (
+    owner: number,
+    enterFullscreen?: boolean,
+    rememberDismiss?: boolean,
+  ) => void;
+  stickyModifiers?: StickyModifierKey[];
+  onClearStickyModifiers?: () => void;
   screenshotToast?: ScreenshotToastState;
   onClearScreenshotToast: () => void;
   clipboardEnabled: boolean;
@@ -65,65 +73,80 @@ export function SessionOverlays({
 }) {
   return (
     <>
-      <Modal
-        open={shortcutGuide !== undefined}
-        title={text('shortcutGuideTitle', 'Use shortcuts in fullscreen')}
-        getContainer={false}
-        centered
-        width={440}
-        closable={false}
-        maskClosable={false}
-        focusTriggerAfterClose={false}
-        rootClassName={styles.shortcutGuideRoot}
-        afterClose={afterShortcutGuideClose}
-        afterOpenChange={(open) => {
-          if (open && shortcutGuideOwner === generation) {
-            (
-              surfaceRef.current?.querySelector(
-                '[data-shortcut-guide-close]',
-              ) as HTMLElement | undefined
-            )?.focus({ preventScroll: true });
-          }
-        }}
-        onCancel={() => {
-          if (shortcutGuide !== undefined)
-            onDismissShortcutGuide(shortcutGuide);
-        }}
-        footer={
-          <>
-            <Button
-              data-shortcut-guide-close
-              onClick={() => {
-                if (shortcutGuide !== undefined)
-                  onDismissShortcutGuide(shortcutGuide);
-              }}
-            >
-              {text('shortcutGuideClose', 'Close')}
-            </Button>
-            <Button
-              type="primary"
-              onClick={() => {
-                if (shortcutGuide !== undefined)
-                  onDismissShortcutGuide(shortcutGuide, true);
-              }}
-            >
-              {text('shortcutGuideFullscreen', 'Go fullscreen')}
-            </Button>
-          </>
-        }
-      >
-        <p className={styles.shortcutGuideBody}>
-          {text(
-            'shortcutGuideBody',
-            'Fullscreen can enable shortcut capture and reduce local responses. Some system shortcuts may still be handled on this computer.',
-          )}
-        </p>
-        <p className={styles.shortcutGuideHint}>
-          {text('shortcutGuideHint', 'Shown once per connection.')}
-        </p>
-      </Modal>
-
       <div className={styles.toastStack}>
+        {connected && stickyModifiers.length > 0 && (
+          <div
+            className={styles.toastCard}
+            role="status"
+            data-sticky-modifiers-toast
+          >
+            <div className={styles.toastMeta}>
+              <strong>
+                {stickyModifiers.map((k) => STICKY_BADGE_LABELS[k]).join(' + ')}{' '}
+                + …
+              </strong>
+              <span>
+                {text(
+                  'stickyActiveHint',
+                  'Press a physical key to send the combo',
+                )}
+              </span>
+            </div>
+            {onClearStickyModifiers && (
+              <div className={styles.toastActions}>
+                <button type="button" onClick={onClearStickyModifiers}>
+                  {text('stickyClear', 'Clear')}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {connected && shortcutGuide !== undefined && (
+          <div
+            className={`${styles.toastCard} ${styles.shortcutToastCard}`}
+            role="status"
+            data-shortcut-guide
+          >
+            <div className={styles.toastMeta}>
+              <strong>
+                {text('shortcutGuideTitle', 'Use shortcuts in fullscreen')}
+              </strong>
+              <span>
+                {text(
+                  'shortcutGuideToastBody',
+                  'Sent to remote. For system keys like Win, Alt+Tab, or Ctrl+W, switch to fullscreen.',
+                )}
+              </span>
+            </div>
+            <div className={styles.toastActions}>
+              <button
+                type="button"
+                data-shortcut-guide-fullscreen
+                onClick={() => onDismissShortcutGuide(shortcutGuide, true)}
+              >
+                {text('shortcutGuideFullscreen', 'Go fullscreen')}
+              </button>
+              <button
+                type="button"
+                data-shortcut-guide-never
+                onClick={() =>
+                  onDismissShortcutGuide(shortcutGuide, false, true)
+                }
+              >
+                {text('shortcutGuideDontRemind', "Don't remind")}
+              </button>
+              <button
+                type="button"
+                data-shortcut-guide-close
+                onClick={() => onDismissShortcutGuide(shortcutGuide)}
+              >
+                {text('shortcutGuideClose', 'Close')}
+              </button>
+            </div>
+          </div>
+        )}
+
         {screenshotToast && (
           <div className={styles.toastCard} role="status" data-screenshot-toast>
             <img

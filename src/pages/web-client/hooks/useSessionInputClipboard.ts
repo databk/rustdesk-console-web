@@ -16,6 +16,7 @@ import {
 import {
   DEFAULT_INPUT_MAPPING,
   type InputMapping,
+  mapControlKey,
 } from '@/features/web-client/input/mapping';
 import { shouldGuideShortcut } from '@/features/web-client/input/shortcut-guide';
 import {
@@ -24,6 +25,7 @@ import {
   type Viewport,
 } from '@/features/web-client/input/touch';
 import type { RemoteCursor } from '@/features/web-client/media/cursor';
+import { hbb } from '@/features/web-client/protocol';
 import type {
   SessionCommand,
   WorkerEvent,
@@ -35,6 +37,36 @@ import {
   requestWorkspaceFullscreen,
   resolveInputCaptureInfo,
 } from './session-control-feedback';
+
+export type StickyModifierKey = 'Control' | 'Alt' | 'Meta' | 'Shift';
+
+const STICKY_TO_CONTROL_KEY: Record<StickyModifierKey, hbb.ControlKey> = {
+  Control: hbb.ControlKey.Control,
+  Alt: hbb.ControlKey.Alt,
+  Meta: hbb.ControlKey.Meta,
+  Shift: hbb.ControlKey.Shift,
+};
+
+export const SHORTCUT_HINT_DISMISSED_KEY = 'webClient.shortcutHintDismissed';
+const SHORTCUT_HINT_AUTO_DISMISS_MS = 8000;
+
+function readShortcutHintDismissed(): boolean {
+  try {
+    return (
+      globalThis.localStorage?.getItem(SHORTCUT_HINT_DISMISSED_KEY) === '1'
+    );
+  } catch {
+    return false;
+  }
+}
+
+function writeShortcutHintDismissed(): void {
+  try {
+    globalThis.localStorage?.setItem(SHORTCUT_HINT_DISMISSED_KEY, '1');
+  } catch {
+    // Ignore restricted storage environments.
+  }
+}
 
 export function useSessionInputClipboard({
   post,
@@ -89,11 +121,18 @@ export function useSessionInputClipboard({
     useState<KeyboardLockState>('idle');
   const keyboardLock = useRef<RemoteKeyboardLock | undefined>(undefined);
   const keyboardCaptureEnabledRef = useRef(false);
+  const wasFullscreenRef = useRef(false);
   const [shortcutGuide, setShortcutGuide] = useState<number>();
   const shortcutGuideOwner = useRef<number | undefined>(undefined);
   const shortcutGuideShown = useRef<number | undefined>(undefined);
-  const shortcutGuideClosing = useRef(false);
-  const shortcutGuideFocus = useRef<(() => void) | undefined>(undefined);
+  const shortcutGuideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+  const [stickyModifiers, setStickyModifiers] = useState<StickyModifierKey[]>(
+    [],
+  );
+  const stickyModifiersRef = useRef<StickyModifierKey[]>([]);
+  stickyModifiersRef.current = stickyModifiers;
 
   const [clipboardFallback, setClipboardFallback] = useState(false);
   const [pasteStatus, setPasteStatus] = useState('');
@@ -140,10 +179,36 @@ export function useSessionInputClipboard({
       setClipboardFallback,
     );
   }
-  const releaseModifiers = useCallback(
+  const clearStickyModifiers = useCallback(() => {
+    stickyModifiersRef.current = [];
+    setStickyModifiers([]);
+  }, []);
+
+  const toggleStickyModifier = useCallback(
+    (modifier: StickyModifierKey, refocusCanvas = false) => {
+      setStickyModifiers((prev) => {
+        const next = prev.includes(modifier)
+          ? prev.filter((item) => item !== modifier)
+          : [...prev, modifier];
+        stickyModifiersRef.current = next;
+        return next;
+      });
+      if (refocusCanvas && canvas.current && !document.hidden) {
+        canvas.current.focus({ preventScroll: true });
+      }
+    },
+    [canvas],
+  );
+
+  const releaseVirtualKeyboard = useCallback(
     () => screenKeyboardRef.current?.release(),
     [screenKeyboardRef],
   );
+
+  const releaseModifiers = useCallback(() => {
+    screenKeyboardRef.current?.release();
+    clearStickyModifiers();
+  }, [clearStickyModifiers, screenKeyboardRef]);
   const releaseInput = useCallback(() => input.current?.release(), []);
   const cancelTouch = useCallback(() => touch.current?.cancel(), []);
   const syncTouchViewport = useCallback(
@@ -168,19 +233,10 @@ export function useSessionInputClipboard({
   }, [post, updatePasteStatus]);
 
   const closeShortcutGuide = useCallback(() => {
-    if (shortcutGuideOwner.current !== undefined)
-      shortcutGuideClosing.current = true;
-    shortcutGuideFocus.current = undefined;
+    clearTimeout(shortcutGuideTimer.current);
+    shortcutGuideTimer.current = undefined;
     shortcutGuideOwner.current = undefined;
     setShortcutGuide(undefined);
-  }, []);
-
-  const afterShortcutGuideClose = useCallback(() => {
-    if (shortcutGuideOwner.current !== undefined) return;
-    shortcutGuideClosing.current = false;
-    const restore = shortcutGuideFocus.current;
-    shortcutGuideFocus.current = undefined;
-    restore?.();
   }, []);
 
   const releaseKeyboardCapture = useCallback(() => {
@@ -214,13 +270,32 @@ export function useSessionInputClipboard({
       display,
       (value) => post({ type: 'input', input: value }),
       () => cursorRenderer.current?.localActivity(),
+      undefined,
+      {
+        get: () =>
+          stickyModifiersRef.current.map((key) =>
+            mapControlKey(
+              STICKY_TO_CONTROL_KEY[key],
+              inputMappingRef.current.swapControlCommand,
+            ),
+          ),
+        clear: clearStickyModifiers,
+      },
     );
     input.current = handler;
     return () => {
       handler.dispose();
       input.current = undefined;
     };
-  }, [connected, visible, inputAllowed, displayReady, display, post]);
+  }, [
+    connected,
+    visible,
+    inputAllowed,
+    displayReady,
+    display,
+    post,
+    clearStickyModifiers,
+  ]);
 
   useEffect(() => {
     const element = canvas.current;
@@ -233,6 +308,7 @@ export function useSessionInputClipboard({
       !element
     ) {
       closeShortcutGuide();
+      clearStickyModifiers();
       return;
     }
     const current = generation.current;
@@ -245,26 +321,41 @@ export function useSessionInputClipboard({
         document.activeElement !== element
       )
         return;
-      if (shortcutGuideOwner.current === current) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        return;
-      }
       if (
         document.fullscreenElement === surfaceRef.current ||
         shortcutGuideShown.current === current ||
+        readShortcutHintDismissed() ||
         !shouldGuideShortcut(event)
       )
         return;
+      // Forward the shortcut to the remote desktop without swallowing it;
+      // surface a non-blocking, non-focus-stealing corner hint once per connection.
       shortcutGuideShown.current = current;
       shortcutGuideOwner.current = current;
-      input.current?.release();
-      releaseModifiers();
-      cancelPaste();
-      onCloseTool();
-      event.preventDefault();
-      event.stopImmediatePropagation();
       setShortcutGuide(current);
+      clearTimeout(shortcutGuideTimer.current);
+      shortcutGuideTimer.current = setTimeout(() => {
+        if (shortcutGuideOwner.current !== current) return;
+        const ownedFocus =
+          document.activeElement instanceof Element &&
+          !!document.activeElement.closest('[data-shortcut-guide]');
+        const handler = input.current;
+        closeShortcutGuide();
+        if (ownedFocus) {
+          queueMicrotask(() => {
+            if (
+              current === generation.current &&
+              input.current === handler &&
+              handler &&
+              !document.hidden &&
+              document.hasFocus() &&
+              shortcutGuideOwner.current === undefined
+            ) {
+              canvas.current?.focus({ preventScroll: true });
+            }
+          });
+        }
+      }, SHORTCUT_HINT_AUTO_DISMISS_MS);
     };
     element.addEventListener('keydown', onKey, true);
     return () => element.removeEventListener('keydown', onKey, true);
@@ -276,9 +367,45 @@ export function useSessionInputClipboard({
     display,
     surfaceRef,
     closeShortcutGuide,
-    releaseModifiers,
-    cancelPaste,
+    clearStickyModifiers,
   ]);
+
+  useEffect(() => {
+    const onFullscreenChange = () => {
+      const workspace = surfaceRef.current;
+      const isFullscreen =
+        !!workspace && document.fullscreenElement === workspace;
+      const wasFullscreen = wasFullscreenRef.current;
+      wasFullscreenRef.current = isFullscreen;
+      if (isFullscreen && !wasFullscreen) {
+        closeShortcutGuide();
+        if (
+          connected &&
+          visibleRef.current &&
+          inputAllowed &&
+          displayReady &&
+          !workspace.querySelector('[data-tool-open="true"]')
+        ) {
+          const api = (
+            navigator as Navigator & {
+              keyboard?: { lock?: unknown; unlock?: unknown };
+            }
+          ).keyboard;
+          if (api?.lock && api.unlock) {
+            keyboardCaptureEnabledRef.current = true;
+            keyboardLock.current?.activate();
+          }
+        }
+      } else if (!isFullscreen && wasFullscreen) {
+        keyboardCaptureEnabledRef.current = false;
+      }
+    };
+    wasFullscreenRef.current =
+      !!surfaceRef.current && document.fullscreenElement === surfaceRef.current;
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    return () =>
+      document.removeEventListener('fullscreenchange', onFullscreenChange);
+  }, [connected, inputAllowed, displayReady, surfaceRef, closeShortcutGuide]);
 
   useEffect(() => {
     if (
@@ -294,7 +421,12 @@ export function useSessionInputClipboard({
       canvas.current,
       surfaceRef.current,
       () => keyboardCaptureEnabledRef.current,
-      setKeyboardLockState,
+      (nextState) => {
+        if (nextState === 'denied' || nextState === 'unsupported') {
+          keyboardCaptureEnabledRef.current = false;
+        }
+        setKeyboardLockState(nextState);
+      },
     );
     keyboardLock.current = lock;
     return () => {
@@ -483,8 +615,8 @@ export function useSessionInputClipboard({
       setKeyboardLockState('unsupported');
       return;
     }
-    keyboardCaptureEnabledRef.current = true;
     keyboardLock.current?.release();
+    keyboardCaptureEnabledRef.current = true;
     onCloseTool();
     input.current?.release();
     const current = generation.current;
@@ -494,10 +626,6 @@ export function useSessionInputClipboard({
     if (!workspace || !owner) return;
     const focus = () => {
       if (current !== generation.current || input.current !== owner) return;
-      if (shortcutGuideClosing.current) {
-        shortcutGuideFocus.current = focus;
-        return;
-      }
       const active = document.activeElement;
       if (
         current !== generation.current ||
@@ -505,7 +633,6 @@ export function useSessionInputClipboard({
         !document.hasFocus() ||
         document.fullscreenElement !== workspace ||
         input.current !== owner ||
-        shortcutGuideOwner.current !== undefined ||
         workspace.querySelector('[data-tool-open="true"]') ||
         (active !== activationFocus &&
           active !== canvas.current &&
@@ -533,7 +660,11 @@ export function useSessionInputClipboard({
     }
   };
 
-  const dismissShortcutGuide = (owner: number, enterFullscreen = false) => {
+  const dismissShortcutGuide = (
+    owner: number,
+    enterFullscreen = false,
+    rememberDismiss = false,
+  ) => {
     if (
       owner !== generation.current ||
       shortcutGuideOwner.current !== owner ||
@@ -542,6 +673,7 @@ export function useSessionInputClipboard({
       !displayReady
     )
       return;
+    if (rememberDismiss) writeShortcutHintDismissed();
     const active = document.activeElement;
     const handler = input.current;
     closeShortcutGuide();
@@ -549,7 +681,7 @@ export function useSessionInputClipboard({
       captureShortcuts(true);
       return;
     }
-    const restore = () => {
+    queueMicrotask(() => {
       if (
         owner !== generation.current ||
         input.current !== handler ||
@@ -564,9 +696,7 @@ export function useSessionInputClipboard({
         document.activeElement === document.body
       )
         canvas.current?.focus({ preventScroll: true });
-    };
-    if (shortcutGuideClosing.current) shortcutGuideFocus.current = restore;
-    else queueMicrotask(restore);
+    });
   };
 
   const toggleClipboard = (enabled: boolean) => {
@@ -653,7 +783,17 @@ export function useSessionInputClipboard({
         !!handler,
       onFocusReady: () => {
         canvas.current?.focus({ preventScroll: true });
-        keyboardLock.current?.activate();
+        if (inputAllowed) {
+          const api = (
+            navigator as Navigator & {
+              keyboard?: { lock?: unknown; unlock?: unknown };
+            }
+          ).keyboard;
+          if (api?.lock && api.unlock) {
+            keyboardCaptureEnabledRef.current = true;
+            keyboardLock.current?.activate();
+          }
+        }
       },
       onError: () => {
         if (current === generation.current) setError('fullscreen');
@@ -704,13 +844,16 @@ export function useSessionInputClipboard({
     shortcutGuide,
     shortcutGuideOwner,
     closeShortcutGuide,
-    afterShortcutGuideClose,
     dismissShortcutGuide,
     captureShortcuts,
     toggleFullscreen,
     releaseKeyboardCapture,
     releaseInput,
     releaseModifiers,
+    releaseVirtualKeyboard,
+    stickyModifiers,
+    toggleStickyModifier,
+    clearStickyModifiers,
     cancelTouch,
     syncTouchViewport,
     resetClipboard,
@@ -731,14 +874,17 @@ export function useSessionInputClipboard({
     },
     resetShortcutGuideForConnect: () => {
       closeShortcutGuide();
+      clearStickyModifiers();
       shortcutGuideShown.current = undefined;
-      shortcutGuideClosing.current = false;
       setKeyboardOpen(false);
       keyboardCaptureEnabledRef.current = false;
     },
     toggleCapture: () => {
-      if (captureState === 'locked') releaseKeyboardCapture();
-      else captureShortcuts();
+      if (captureState === 'locked') {
+        releaseKeyboardCapture();
+      } else {
+        captureShortcuts();
+      }
     },
   };
 }

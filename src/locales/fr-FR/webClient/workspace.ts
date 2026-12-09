@@ -70,4 +70,39 @@ export default {
   'webClient.toolClipboard': 'Presse-papiers',
   'webClient.unblockInputFailed':
     'Impossible de rétablir les entrées distantes.',
+  'webClient.error.displayTransition':
+    "L'affichage distant n'est pas revenu après le changement de session. Reconnectez-vous pour continuer.",
+  'webClient.displayTransitionTitle': 'Basculement du bureau distant',
+  'webClient.displayTransitionHint':
+    "L'affichage distant bascule (par exemple lors d'une reprise RDP ou d'un changement de bureau). En attente du retour de l'image…",
+  'webClient.windowsSessionTitle': 'Choisir une session Windows',
+  'webClient.windowsSessionHint':
+    'Plusieurs sessions Windows sont actives sur cet appareil. Choisissez-en une pour continuer.',
+  'webClient.windowsSessionCurrent': 'Actuelle',
+  'webClient.reconnectingTitle': 'Reconnexion ({attempt}/{max})',
+  'webClient.reconnectingWindowsSessionHint':
+    'Basculement vers la session Windows choisie. Reconnexion dans {seconds}s…',
+  'webClient.reconnectingRdpHint':
+    "Le bureau distant s'est déconnecté lors d'un changement de session ou RDP. Reconnexion automatique dans {seconds}s…",
+  'webClient.reconnectingNetworkHint':
+    'La connexion a été interrompue de manière inattendue. Reconnexion automatique dans {seconds}s…',
+  'webClient.reconnectNow': 'Reconnecter maintenant',
+  'webClient.cancelReconnect': 'Annuler la reconnexion',
+  'webClient.macroWinKey': 'Touche Win',
+  'webClient.macroFileExplorer': 'Explorateur de fichiers',
+  'webClient.macroCloseWindow': 'Fermer la fenêtre',
+  'webClient.macroCloseTab': "Fermer l'onglet",
+  'webClient.macroNewTab': 'Nouvel onglet',
+  'webClient.stickyModifiers': 'Modificateurs rémanents',
+  'webClient.stickyModifiersHint':
+    'Activez un modificateur puis appuyez sur une touche physique (ex. Win + E). Relâché automatiquement après envoi.',
+  'webClient.stickyActiveHint':
+    'Appuyez sur une touche physique pour envoyer la combinaison',
+  'webClient.stickyClear': 'Effacer',
+  'webClient.stickyFocusCanvas': 'Cibler le bureau',
+  'webClient.windowsSessionMismatch':
+    'Impossible de confirmer la session Windows SID {expected} (actuellement connecté à SID {current}). Choisissez une session pour continuer.',
+  'webClient.shortcutGuideToastBody':
+    'Envoyé au poste distant. Pour les raccourcis système comme Win, Alt+Tab ou Ctrl+W, passez en plein écran.',
+  'webClient.shortcutGuideDontRemind': 'Ne plus rappeler',
 };

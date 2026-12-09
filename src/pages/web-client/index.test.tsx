@@ -83,19 +83,31 @@ const mockCreateWorker = jest.fn<() => Promise<Worker>>();
 const mockDraw = jest.fn();
 const mockClear = jest.fn();
 const mockRemoteInputRelease = jest.fn<() => void>();
+let mockLastStickyModifiers: unknown;
 let mockDelayModalClose = false;
 let mockFinishModalClose: (() => void) | undefined;
 let mockTranslations: Record<string, string> = {};
 let mockNavTheme: 'light' | 'realDark' = 'light';
 jest.mock('@umijs/max', () => ({
   useIntl: () => ({
-    formatMessage: ({
-      id,
-      defaultMessage,
-    }: {
-      id: string;
-      defaultMessage: string;
-    }) => mockTranslations[id] ?? defaultMessage,
+    formatMessage: (
+      {
+        id,
+        defaultMessage,
+      }: {
+        id: string;
+        defaultMessage: string;
+      },
+      values?: Record<string, string | number>,
+    ) => {
+      let result = mockTranslations[id] ?? defaultMessage;
+      if (values) {
+        for (const [key, value] of Object.entries(values)) {
+          result = result.replaceAll(`{${key}}`, String(value));
+        }
+      }
+      return result;
+    },
   }),
   useLocation: () => ({ search: mockSearch }),
   useModel: (name: string) =>
@@ -238,6 +250,9 @@ jest.mock('@/features/web-client/worker/create-worker', () => ({
 }));
 jest.mock('@/features/web-client/input/input', () => ({
   RemoteInput: class {
+    constructor(...args: unknown[]) {
+      mockLastStickyModifiers = args[5];
+    }
     release() {
       mockRemoteInputRelease();
     }
@@ -690,7 +705,10 @@ function guideKey(
   fireEvent(desktop, event);
   return event;
 }
-test('非全屏快捷键引导只提示一次、消费触发组合并释放已发修饰和待粘贴；关闭后不重放', async () => {
+test('非全屏快捷键直接放行不吃键、不抢焦点，仅弹出角落轻提示且支持不再提示', async () => {
+  try {
+    window.localStorage?.removeItem('webClient.shortcutHintDismissed');
+  } catch {}
   const desktop = (await readyDesktop()) as HTMLCanvasElement;
   const actual = jest.requireActual<
     typeof import('@/features/web-client/input/input')
@@ -704,94 +722,136 @@ test('非全屏快捷键引导只提示一次、消费触发组合并释放已�
   mockRemoteInputRelease.mockImplementation(native.release);
   try {
     guideKey(desktop, { code: 'ControlLeft', key: 'Control', ctrlKey: true });
-    const event = guideKey(desktop);
-    expect(event.defaultPrevented).toBe(true);
-    const dialog = screen.getByRole('dialog', {
-      name: 'Use shortcuts in fullscreen',
-    });
-    expect(screen.getByLabelText('Web Client').contains(dialog)).toBe(true);
-    expect(screen.getByText('Shown once per connection.')).toBeTruthy();
-    expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: 'Close' }),
-    );
+    guideKey(desktop);
+    // 非阻塞角落提示，不抢画布焦点，且第一次快捷键组合直接送达远端
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const toast = document.querySelector('[data-shortcut-guide]');
+    expect(toast).toBeTruthy();
+    expect(screen.getByLabelText('Web Client').contains(toast)).toBe(true);
+    expect(document.activeElement).toBe(desktop);
     expect(sent.map((message) => message.keyEvent)).toMatchObject([
       { controlKey: hbb.ControlKey.Control, down: true },
-      { controlKey: hbb.ControlKey.Control, down: false },
+      { chr: 116, down: true, modifiers: [hbb.ControlKey.Control] },
     ]);
-    expect(worker.postMessage).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'cancel-paste' }),
-    );
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(document.activeElement).toBe(desktop);
-    // 被消费的T松开不发送；下一次明确按下正常转发，而非自动补放。
-    fireEvent.keyUp(desktop, { code: 'KeyT', key: 't', ctrlKey: true });
-    expect(sent).toHaveLength(2);
+    expect(document.querySelector('[data-shortcut-guide]')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(desktop));
+    // 同连接后续快捷键不再重复弹出轻提示
     guideKey(desktop);
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(sent.at(-1)?.keyEvent).toMatchObject({ chr: 116, down: true });
+    expect(document.querySelector('[data-shortcut-guide]')).toBeNull();
   } finally {
     native.dispose();
   }
 });
 
-test('引导关闭后切屏和权限/输入实例重建不重置，新连接才再次提示', async () => {
-  let desktop = await readyDesktop();
-  guideKey(desktop, { code: 'F5', key: 'F5' });
-  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-  worker.emit({
-    type: 'peer',
-    peer: { displays: [{ width: 1024, height: 768 }], currentDisplay: 0 },
-    generation: worker.generation,
-  });
-  worker.emit({
-    type: 'permissions',
-    permissions: { keyboard: false, clipboard: true, audio: true, file: true },
-    generation: worker.generation,
-  });
-  worker.emit({
-    type: 'permissions',
-    permissions: { keyboard: true, clipboard: true, audio: true, file: true },
-    generation: worker.generation,
-  });
-  guideKey(desktop, { code: 'F5', key: 'F5' });
-  expect(screen.queryByRole('dialog')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
-  await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
-  });
-  worker.emit({
-    type: 'state',
-    state: 'connected',
-    generation: worker.generation,
-  });
-  worker.emit({
-    type: 'peer',
-    peer: { displays: [{ width: 800, height: 600 }], currentDisplay: 0 },
-    generation: worker.generation,
-  });
-  worker.emit({
-    type: 'frame',
-    frame: { displayWidth: 800, displayHeight: 600, close: jest.fn() },
-    displayGeneration: 0,
-    generation: worker.generation,
-  });
-  desktop = screen.getByLabelText(
-    'Remote desktop. Focus to send keyboard and mouse input.',
-  );
-  guideKey(desktop, { code: 'F5', key: 'F5' });
-  expect(
-    screen.getByRole('dialog', { name: 'Use shortcuts in fullscreen' }),
-  ).toBeTruthy();
+test('引导关闭后切屏和权限/输入实例重建不重置，新连接才再次提示，勾选不再提示跨连接生效', async () => {
+  try {
+    window.localStorage?.removeItem('webClient.shortcutHintDismissed');
+  } catch {}
+  try {
+    let desktop = await readyDesktop();
+    guideKey(desktop, { code: 'F5', key: 'F5' });
+    expect(document.querySelector('[data-shortcut-guide]')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    worker.emit({
+      type: 'peer',
+      peer: { displays: [{ width: 1024, height: 768 }], currentDisplay: 0 },
+      generation: worker.generation,
+    });
+    worker.emit({
+      type: 'permissions',
+      permissions: {
+        keyboard: false,
+        clipboard: true,
+        audio: true,
+        file: true,
+      },
+      generation: worker.generation,
+    });
+    worker.emit({
+      type: 'permissions',
+      permissions: { keyboard: true, clipboard: true, audio: true, file: true },
+      generation: worker.generation,
+    });
+    worker.emit({
+      type: 'frame',
+      frame: { displayWidth: 1024, displayHeight: 768, close: jest.fn() },
+      displayGeneration: 0,
+      generation: worker.generation,
+    });
+    expect(screen.queryByText('Waiting for the desktop')).toBeNull();
+    guideKey(desktop, { code: 'F5', key: 'F5' });
+    expect(document.querySelector('[data-shortcut-guide]')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    });
+    worker.emit({
+      type: 'state',
+      state: 'connected',
+      generation: worker.generation,
+    });
+    worker.emit({
+      type: 'peer',
+      peer: { displays: [{ width: 800, height: 600 }], currentDisplay: 0 },
+      generation: worker.generation,
+    });
+    worker.emit({
+      type: 'frame',
+      frame: { displayWidth: 800, displayHeight: 600, close: jest.fn() },
+      displayGeneration: 0,
+      generation: worker.generation,
+    });
+    desktop = screen.getByLabelText(
+      'Remote desktop. Focus to send keyboard and mouse input.',
+    );
+    guideKey(desktop, { code: 'F5', key: 'F5' });
+    expect(document.querySelector('[data-shortcut-guide]')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: "Don't remind" }));
+    expect(document.querySelector('[data-shortcut-guide]')).toBeNull();
+    openTool('Session');
+    fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    });
+    worker.emit({
+      type: 'state',
+      state: 'connected',
+      generation: worker.generation,
+    });
+    worker.emit({
+      type: 'peer',
+      peer: { displays: [{ width: 800, height: 600 }], currentDisplay: 0 },
+      generation: worker.generation,
+    });
+    worker.emit({
+      type: 'frame',
+      frame: { displayWidth: 800, displayHeight: 600, close: jest.fn() },
+      displayGeneration: 0,
+      generation: worker.generation,
+    });
+    desktop = screen.getByLabelText(
+      'Remote desktop. Focus to send keyboard and mouse input.',
+    );
+    guideKey(desktop, { code: 'F5', key: 'F5' });
+    expect(document.querySelector('[data-shortcut-guide]')).toBeNull();
+  } finally {
+    try {
+      window.localStorage?.removeItem('webClient.shortcutHintDismissed');
+    } catch {}
+  }
 });
 
 test('只读、未就绪和已工作区全屏不提示；表单、输入法和普通剪贴板不受引导影响', async () => {
+  try {
+    window.localStorage?.removeItem('webClient.shortcutHintDismissed');
+  } catch {}
   await start();
   const desktop = screen.getByLabelText(
     'Remote desktop. Focus to send keyboard and mouse input.',
   );
   guideKey(desktop);
-  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(document.querySelector('[data-shortcut-guide]')).toBeNull();
   worker.emit({
     type: 'peer',
     peer: { displays: [{ width: 800, height: 600 }], currentDisplay: 0 },
@@ -824,7 +884,7 @@ test('只读、未就绪和已工作区全屏不提示；表单、输入法和�
     value: (name: string) => name === 'AltGraph',
   });
   fireEvent(desktop, altGraph);
-  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(document.querySelector('[data-shortcut-guide]')).toBeNull();
   fireEvent.paste(desktop, {
     clipboardData: { items: [], getData: () => 'clipboard preserved' },
   });
@@ -840,7 +900,7 @@ test('只读、未就绪和已工作区全屏不提示；表单、输入法和�
     document.body.append(field);
     act(() => field.focus());
     fireEvent.keyDown(field, { code: 'KeyT', key: 't', ctrlKey: true });
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.querySelector('[data-shortcut-guide]')).toBeNull();
     field.remove();
   }
   worker.emit({
@@ -849,7 +909,7 @@ test('只读、未就绪和已工作区全屏不提示；表单、输入法和�
     generation: worker.generation,
   });
   guideKey(desktop);
-  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(document.querySelector('[data-shortcut-guide]')).toBeNull();
   worker.emit({
     type: 'permissions',
     permissions: { keyboard: true, clipboard: true, audio: true, file: true },
@@ -865,13 +925,13 @@ test('只读、未就绪和已工作区全屏不提示；表单、输入法和�
       value: screen.getByLabelText('Web Client'),
     });
     guideKey(desktop);
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.querySelector('[data-shortcut-guide]')).toBeNull();
     Object.defineProperty(document, 'fullscreenElement', {
       configurable: true,
       value: null,
     });
     guideKey(desktop);
-    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(document.querySelector('[data-shortcut-guide]')).toBeTruthy();
   } finally {
     if (original)
       Object.defineProperty(document, 'fullscreenElement', original);
@@ -882,6 +942,9 @@ test('只读、未就绪和已工作区全屏不提示；表单、输入法和�
 test.each(['closed', 'failed', 'revoked', 'account', 'configuration'])(
   '引导遇到%s立即清理；旧全屏按钮不能作用于新会话',
   async (action) => {
+    try {
+      window.localStorage?.removeItem('webClient.shortcutHintDismissed');
+    } catch {}
     const view = await start();
     worker.emit({
       type: 'peer',
@@ -926,7 +989,7 @@ test.each(['closed', 'failed', 'revoked', 'account', 'configuration'])(
         state: action,
         generation: worker.generation,
       });
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.querySelector('[data-shortcut-guide]')).toBeNull();
     fireEvent.click(oldButton);
     expect(surface.requestFullscreen).not.toHaveBeenCalled();
   },
@@ -1080,8 +1143,11 @@ test('引导全屏请求失败如实提示，迟到成功跨重连不抢焦点�
 });
 
 test.each(['ready', 'new-focus', 'disconnect'])(
-  '引导关闭动画延迟且%s，提前完成全屏不锁键，afterClose仍核对当前资格',
+  '轻提示一键全屏在异步完成前遇到%s时仍核对当前资格，避免误抢焦点或锁键',
   async (boundary) => {
+    try {
+      window.localStorage?.removeItem('webClient.shortcutHintDismissed');
+    } catch {}
     const originalKeyboard = Object.getOwnPropertyDescriptor(
       navigator,
       'keyboard',
@@ -1098,29 +1164,28 @@ test.each(['ready', 'new-focus', 'disconnect'])(
       configurable: true,
       value: keyboard,
     });
-    mockDelayModalClose = true;
     try {
       const desktop = await readyDesktop();
       const surface = screen.getByLabelText('Web Client');
+      let resolveFullscreen!: () => void;
       surface.requestFullscreen = jest
         .fn<() => Promise<void>>()
-        .mockImplementation(async () => {
-          Object.defineProperty(document, 'fullscreenElement', {
-            configurable: true,
-            value: surface,
-          });
-          document.dispatchEvent(new Event('fullscreenchange'));
-        });
+        .mockImplementation(
+          () =>
+            new Promise((resolve) => {
+              resolveFullscreen = () => {
+                Object.defineProperty(document, 'fullscreenElement', {
+                  configurable: true,
+                  value: surface,
+                });
+                resolve();
+              };
+            }),
+        );
       guideKey(desktop);
       fireEvent.click(screen.getByRole('button', { name: 'Go fullscreen' }));
-      await act(async () => {
-        await Promise.resolve();
-      });
       expect(surface.requestFullscreen).toHaveBeenCalledTimes(1);
       expect(keyboard.lock).not.toHaveBeenCalled();
-      expect(document.activeElement).not.toBe(desktop);
-      const complete = mockFinishModalClose;
-      if (!complete) throw new Error('Missing delayed afterClose');
       if (boundary === 'disconnect')
         fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
       if (boundary !== 'ready') {
@@ -1130,7 +1195,7 @@ test.each(['ready', 'new-focus', 'disconnect'])(
       }
       const active = document.activeElement;
       await act(async () => {
-        complete();
+        resolveFullscreen();
         await Promise.resolve();
       });
       if (boundary === 'ready') {
@@ -4344,4 +4409,527 @@ test('回归守护：账号切换清理多标签、主会话失败保留重连�
   view.rerender(React.createElement(WebClientPage));
   await waitFor(() => expect(secondWorker.terminate).toHaveBeenCalledTimes(1));
   expect(screen.queryByRole('tablist', { name: 'Remote sessions' })).toBeNull();
+});
+
+test('进入全屏自动开启 Keyboard Lock；打开键鼠暂停或被拒绝后失焦重聚不循环重试', async () => {
+  const originalKeyboard = Object.getOwnPropertyDescriptor(
+    navigator,
+    'keyboard',
+  );
+  const originalFullscreen = Object.getOwnPropertyDescriptor(
+    document,
+    'fullscreenElement',
+  );
+  const keyboard = {
+    lock: jest
+      .fn<() => Promise<void>>()
+      .mockResolvedValueOnce()
+      .mockRejectedValueOnce(new Error('denied')),
+    unlock: jest.fn(),
+  };
+  Object.defineProperty(navigator, 'keyboard', {
+    configurable: true,
+    value: keyboard,
+  });
+  jest.spyOn(document, 'hasFocus').mockReturnValue(true);
+  try {
+    const desktop = await readyDesktop();
+    const surface = screen.getByLabelText('Web Client');
+    surface.requestFullscreen = jest
+      .fn<() => Promise<void>>()
+      .mockImplementation(async () => {
+        Object.defineProperty(document, 'fullscreenElement', {
+          configurable: true,
+          value: surface,
+        });
+        document.dispatchEvent(new Event('fullscreenchange'));
+      });
+    fireEvent.click(screen.getByRole('button', { name: 'Fullscreen' }));
+    await waitFor(() => expect(keyboard.lock).toHaveBeenCalledTimes(1));
+    expect(document.activeElement).toBe(desktop);
+
+    // Opening Keyboard panel pauses capture; returning focus does not auto re-lock
+    openTool('Keyboard');
+    fireEvent.click(screen.getByRole('button', { name: 'Show session menu' }));
+    act(() => desktop.focus());
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(keyboard.lock).toHaveBeenCalledTimes(1);
+
+    // Exit & re-enter fullscreen when keyboard.lock rejects -> blur/focus must NOT retry loop
+    act(() => {
+      Object.defineProperty(document, 'fullscreenElement', {
+        configurable: true,
+        value: null,
+      });
+      document.dispatchEvent(new Event('fullscreenchange'));
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Show session menu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fullscreen' }));
+    await waitFor(() => expect(keyboard.lock).toHaveBeenCalledTimes(2));
+    fireEvent.blur(desktop);
+    act(() => desktop.focus());
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(keyboard.lock).toHaveBeenCalledTimes(2);
+  } finally {
+    if (originalKeyboard)
+      Object.defineProperty(navigator, 'keyboard', originalKeyboard);
+    else Reflect.deleteProperty(navigator, 'keyboard');
+    if (originalFullscreen)
+      Object.defineProperty(document, 'fullscreenElement', originalFullscreen);
+    else Reflect.deleteProperty(document, 'fullscreenElement');
+  }
+});
+
+test('远端显示切换缓冲、Windows 多会话切换 closed 自动重连保留界面并支持取消', async () => {
+  await readyDesktop();
+  // 1. Mid-session display transition overlay and seamless recovery
+  worker.emit({
+    type: 'display-transition',
+    active: true,
+    generation: worker.generation,
+  });
+  expect(screen.getByText('Remote desktop is switching')).toBeTruthy();
+  worker.emit({
+    type: 'peer',
+    peer: {
+      platform: 'Windows',
+      displays: [{ width: 1280, height: 720 }],
+      currentDisplay: 0,
+    },
+    generation: worker.generation,
+  });
+  worker.emit({
+    type: 'frame',
+    frame: { displayWidth: 1280, displayHeight: 720, close: jest.fn() },
+    displayGeneration: 0,
+    generation: worker.generation,
+  });
+  expect(screen.queryByText('Remote desktop is switching')).toBeNull();
+
+  // 2. Multi-Windows session prompt -> selecting another SID + closed keeps ConnectionStage visible with header & Cancel button
+  worker.emit({
+    type: 'windows-sessions',
+    info: {
+      currentSid: 1,
+      sessions: [
+        { sid: 1, name: 'Console' },
+        { sid: 2, name: 'RDP-Tcp#1' },
+      ],
+    },
+    generation: worker.generation,
+  });
+  expect(screen.getByText('Select Windows session')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /RDP-Tcp#1/ }));
+  expect(worker.postMessage).toHaveBeenCalledWith(
+    expect.objectContaining({ type: 'select-windows-session', sid: 2 }),
+  );
+  worker.emit({
+    type: 'windows-session-switching',
+    sid: 2,
+    generation: worker.generation,
+  });
+
+  jest.useFakeTimers();
+  try {
+    worker.emit({
+      type: 'state',
+      state: 'closed',
+      generation: worker.generation,
+    });
+    expect(screen.getByText('Reconnecting (1/3)')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Cancel reconnect' }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel reconnect' }));
+    expect(screen.queryByText('Reconnecting (1/3)')).toBeNull();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test('面板粘滞修饰键点亮后在角落提示且可一键清除，开启 Swap Ctrl/Command 时仍保持远端 Win 语义', async () => {
+  const actual = jest.requireActual<
+    typeof import('@/features/web-client/input/input')
+  >('@/features/web-client/input/input');
+  const { mapInput } = jest.requireActual<
+    typeof import('@/features/web-client/input/mapping')
+  >('@/features/web-client/input/mapping');
+  const desktop = (await readyDesktop()) as HTMLCanvasElement;
+  openTool('Keyboard');
+  fireEvent.click(screen.getByRole('switch', { name: 'Swap Ctrl/Command' }));
+  const winBtn = document.querySelector(
+    '[data-sticky-modifier="Meta"]',
+  ) as HTMLButtonElement;
+  expect(winBtn).toBeTruthy();
+  fireEvent.click(winBtn);
+  expect(winBtn.getAttribute('aria-pressed')).toBe('true');
+  const focusDesktopBtn = screen.getByRole('button', { name: 'Focus desktop' });
+  fireEvent.click(focusDesktopBtn);
+  expect(document.activeElement).toBe(desktop);
+  const stickyToast = document.querySelector('[data-sticky-modifiers-toast]');
+  expect(stickyToast?.textContent).toContain('Win + …');
+
+  // Verify pre-inverted sticky Meta passes through swapControlCommand as canonical remote Meta (Win)
+  const sent: InputMessage[] = [];
+  const stickySource = mockLastStickyModifiers as ConstructorParameters<
+    typeof actual.RemoteInput
+  >[5];
+  expect(stickySource).toBeTruthy();
+  const realInput = new actual.RemoteInput(
+    desktop,
+    { x: 0, y: 0, width: 800, height: 600 },
+    (msg) =>
+      sent.push(
+        mapInput(msg, {
+          reverseWheel: false,
+          swapButtons: false,
+          swapControlCommand: true,
+        }),
+      ),
+    undefined,
+    'MacIntel',
+    stickySource,
+  );
+  try {
+    desktop.dispatchEvent(
+      new KeyboardEvent('keydown', { code: 'KeyE', key: 'e' }),
+    );
+    expect(sent.map((m) => m.keyEvent)).toMatchObject([
+      { controlKey: hbb.ControlKey.Meta, down: true },
+      { chr: 'e'.codePointAt(0), down: true, modifiers: [hbb.ControlKey.Meta] },
+    ]);
+  } finally {
+    realInput.dispose();
+  }
+  await waitFor(() =>
+    expect(document.querySelector('[data-sticky-modifiers-toast]')).toBeNull(),
+  );
+});
+
+test('Windows 会话切换重连后按目标 SID 自动确认；SID 不匹配时保留选择器并告警', async () => {
+  const sessions = [
+    { sid: 1, name: 'Console' },
+    { sid: 2, name: 'RDP-Tcp#1' },
+  ];
+  await readyDesktop();
+  worker.emit({
+    type: 'windows-sessions',
+    info: { currentSid: 1, sessions },
+    generation: worker.generation,
+  });
+  fireEvent.click(screen.getByRole('button', { name: /RDP-Tcp#1/ }));
+  worker.emit({
+    type: 'windows-session-switching',
+    sid: 2,
+    generation: worker.generation,
+  });
+  worker.emit({
+    type: 'state',
+    state: 'closed',
+    generation: worker.generation,
+  });
+  expect(screen.getByText('Reconnecting (1/3)')).toBeTruthy();
+
+  worker.postMessage.mockClear();
+  fireEvent.click(screen.getByRole('button', { name: 'Reconnect now' }));
+  await waitFor(() =>
+    expect(worker.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'connect' }),
+    ),
+  );
+  worker.emit({
+    type: 'state',
+    state: 'connected',
+    generation: worker.generation,
+  });
+  worker.emit({
+    type: 'windows-sessions',
+    info: { currentSid: 2, sessions },
+    generation: worker.generation,
+  });
+  expect(worker.postMessage).toHaveBeenCalledWith(
+    expect.objectContaining({
+      type: 'select-windows-session',
+      sid: 2,
+      generation: worker.generation,
+    }),
+  );
+  expect(screen.queryByText('Select Windows session')).toBeNull();
+  worker.emit({
+    type: 'peer',
+    peer: {
+      platform: 'Windows',
+      displays: [{ width: 800, height: 600 }],
+      currentDisplay: 0,
+    },
+    generation: worker.generation,
+  });
+  worker.emit({
+    type: 'frame',
+    frame: { displayWidth: 800, displayHeight: 600, close: jest.fn() },
+    displayGeneration: 0,
+    generation: worker.generation,
+  });
+
+  // Trigger a second switch where the peer remains on SID 1 after reconnect
+  worker.emit({
+    type: 'windows-sessions',
+    info: { currentSid: 1, sessions },
+    generation: worker.generation,
+  });
+  fireEvent.click(screen.getByRole('button', { name: /RDP-Tcp#1/ }));
+  worker.emit({
+    type: 'windows-session-switching',
+    sid: 2,
+    generation: worker.generation,
+  });
+  worker.emit({
+    type: 'state',
+    state: 'closed',
+    generation: worker.generation,
+  });
+  worker.postMessage.mockClear();
+  fireEvent.click(screen.getByRole('button', { name: 'Reconnect now' }));
+  await waitFor(() =>
+    expect(worker.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'connect' }),
+    ),
+  );
+  worker.emit({
+    type: 'state',
+    state: 'connected',
+    generation: worker.generation,
+  });
+  worker.emit({
+    type: 'windows-sessions',
+    info: { currentSid: 1, sessions },
+    generation: worker.generation,
+  });
+  expect(worker.postMessage).not.toHaveBeenCalledWith(
+    expect.objectContaining({ type: 'select-windows-session' }),
+  );
+  expect(screen.getByText('Select Windows session')).toBeTruthy();
+  expect(screen.getByRole('alert').textContent).toContain('SID 2');
+  expect(screen.getByRole('alert').textContent).toContain('SID 1');
+});
+
+test('自动重连保留仅查看状态，且首帧前反复掉线不重置重试次数直至达到上限', async () => {
+  await readyDesktop();
+  mode(true);
+  expect(
+    screen
+      .getByRole('button', { name: 'View only' })
+      .getAttribute('aria-pressed'),
+  ).toBe('true');
+
+  // Drop 1 -> Reconnecting (1/3)
+  worker.emit({
+    type: 'state',
+    state: 'failed',
+    generation: worker.generation,
+  });
+  worker.emit({
+    type: 'error',
+    code: 'transport',
+    generation: worker.generation,
+  });
+  expect(screen.getByText('Reconnecting (1/3)')).toBeTruthy();
+
+  // Attempt 1 & Attempt 2 receive connected + non-empty peer, but drop before any frame
+  for (const expectedNext of ['Reconnecting (2/3)', 'Reconnecting (3/3)']) {
+    worker.postMessage.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Reconnect now' }));
+    await waitFor(() =>
+      expect(worker.postMessage).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'connect', readOnly: true }),
+      ),
+    );
+    worker.emit({
+      type: 'state',
+      state: 'connected',
+      generation: worker.generation,
+    });
+    worker.emit({
+      type: 'peer',
+      peer: {
+        platform: 'Windows',
+        displays: [{ width: 800, height: 600 }],
+        currentDisplay: 0,
+      },
+      generation: worker.generation,
+    });
+    worker.emit({
+      type: 'state',
+      state: 'failed',
+      generation: worker.generation,
+    });
+    worker.emit({
+      type: 'error',
+      code: 'transport',
+      generation: worker.generation,
+    });
+    expect(screen.getByText(expectedNext)).toBeTruthy();
+  }
+
+  // Attempt 3 drops before frame -> exhausted, no longer reconnecting
+  worker.postMessage.mockClear();
+  fireEvent.click(screen.getByRole('button', { name: 'Reconnect now' }));
+  await waitFor(() =>
+    expect(worker.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'connect', readOnly: true }),
+    ),
+  );
+  worker.emit({
+    type: 'state',
+    state: 'connected',
+    generation: worker.generation,
+  });
+  worker.emit({
+    type: 'peer',
+    peer: {
+      platform: 'Windows',
+      displays: [{ width: 800, height: 600 }],
+      currentDisplay: 0,
+    },
+    generation: worker.generation,
+  });
+  // Verify View only stayed active on the recovered connected pane
+  openTool('Session');
+  expect(
+    screen
+      .getByRole('button', { name: 'View only' })
+      .getAttribute('aria-pressed'),
+  ).toBe('true');
+  worker.emit({
+    type: 'state',
+    state: 'failed',
+    generation: worker.generation,
+  });
+  worker.emit({
+    type: 'error',
+    code: 'transport',
+    generation: worker.generation,
+  });
+  expect(screen.queryByText(/Reconnecting \(/)).toBeNull();
+});
+
+test('重连倒计时期间返回大厅重新打开同一设备会聚焦原标签，不会创建第二个 Worker', async () => {
+  await readyDesktop();
+  const initialConnect = worker.postMessage.mock.calls
+    .map((args) => args[0])
+    .find((cmd) => cmd?.type === 'connect');
+  expect(initialConnect?.id).toBeTruthy();
+  if (!initialConnect?.id) throw new Error('Expected connect command');
+  const createdBefore = mockCreateWorker.mock.calls.length;
+
+  worker.emit({
+    type: 'state',
+    state: 'failed',
+    generation: worker.generation,
+  });
+  worker.emit({
+    type: 'error',
+    code: 'transport',
+    generation: worker.generation,
+  });
+  expect(screen.getByText('Reconnecting (1/3)')).toBeTruthy();
+
+  openTool('New session');
+  fireEvent.change(screen.getByLabelText('Remote ID'), {
+    target: { value: initialConnect.id },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+
+  expect(mockCreateWorker).toHaveBeenCalledTimes(createdBefore);
+  expect(screen.getByText('Reconnecting (1/3)')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel reconnect' }));
+});
+
+test('Windows 会话切换忽略旧桌面残帧、固定 15 秒首帧超时且不重复计次，遇到 unsupported 时取消重连', async () => {
+  const sessions = [
+    { sid: 1, name: 'Console' },
+    { sid: 2, name: 'RDP-Tcp#1' },
+  ];
+  await readyDesktop();
+  worker.emit({
+    type: 'windows-sessions',
+    info: { currentSid: 1, sessions },
+    generation: worker.generation,
+  });
+  fireEvent.click(screen.getByRole('button', { name: /RDP-Tcp#1/ }));
+
+  jest.useFakeTimers();
+  try {
+    worker.emit({
+      type: 'windows-session-switching',
+      sid: 2,
+      generation: worker.generation,
+    });
+    // Old-desktop queued frame on the outgoing generation must NOT clear target SID or deadline
+    worker.emit({
+      type: 'frame',
+      frame: { displayWidth: 800, displayHeight: 600, close: jest.fn() },
+      displayGeneration: 0,
+      generation: worker.generation,
+    });
+    // Repeated peer geometry at 10s must NOT reset the 15s deadline
+    act(() => {
+      jest.advanceTimersByTime(10_000);
+    });
+    worker.emit({
+      type: 'peer',
+      peer: {
+        platform: 'Windows',
+        displays: [{ width: 1024, height: 768 }],
+        currentDisplay: 0,
+      },
+      generation: worker.generation,
+    });
+    act(() => {
+      jest.advanceTimersByTime(5_000);
+    });
+    expect(screen.getByText('Reconnecting (1/3)')).toBeTruthy();
+
+    // Synthetic closed acknowledgment adopting the timeout disconnect generation must NOT double-count
+    worker.emit({
+      type: 'state',
+      state: 'closed',
+      generation: worker.generation,
+    });
+    expect(screen.getByText('Reconnecting (1/3)')).toBeTruthy();
+
+    // Advance to reconnect attempt 1 and emit closed + non-recoverable error: unsupported -> cancels retry
+    worker.postMessage.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Reconnect now' }));
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(worker.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'connect' }),
+    );
+    worker.emit({
+      type: 'state',
+      state: 'connected',
+      generation: worker.generation,
+    });
+    worker.emit({
+      type: 'state',
+      state: 'closed',
+      generation: worker.generation,
+    });
+    expect(screen.getByText('Reconnecting (2/3)')).toBeTruthy();
+    worker.emit({
+      type: 'error',
+      code: 'unsupported',
+      generation: worker.generation,
+    });
+    expect(screen.queryByText(/Reconnecting \(/)).toBeNull();
+  } finally {
+    jest.useRealTimers();
+  }
 });

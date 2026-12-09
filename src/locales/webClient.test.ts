@@ -134,6 +134,7 @@ test('会话、权限、粘贴和文件的动态状态也都有翻译', () => {
     'password',
     'twoFactor',
     'denied',
+    'displayTransition',
     'offline',
     'timeout',
     'transport',

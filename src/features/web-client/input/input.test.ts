@@ -307,3 +307,200 @@ test('maps extended system control keys PrintScreen, Pause, ScrollLock, NumLock,
     });
   }
 });
+
+test('sticky modifiers combine with the next physical key press and auto-release cleanly on keyup or blur', () => {
+  const canvas = document.createElement('canvas');
+  canvas.getBoundingClientRect = () =>
+    ({ left: 0, top: 0, width: 1000, height: 500 }) as DOMRect;
+  canvas.setPointerCapture = jest.fn();
+  canvas.releasePointerCapture = jest.fn();
+  canvas.hasPointerCapture = jest.fn(() => false);
+  const sent: { keyEvent?: hbb.IKeyEvent; mouseEvent?: hbb.IMouseEvent }[] = [];
+  let latched: hbb.ControlKey[] = [hbb.ControlKey.Meta];
+  const handler = new RemoteInput(
+    canvas,
+    { x: 0, y: 0, width: 1920, height: 1080 },
+    (input) => sent.push(input),
+    undefined,
+    'Win32',
+    {
+      get: () => latched,
+      clear: () => {
+        latched = [];
+      },
+    },
+  );
+  try {
+    canvas.dispatchEvent(
+      new KeyboardEvent('keydown', { code: 'KeyE', key: 'e' }),
+    );
+    expect(latched).toEqual([]);
+    expect(sent.map((m) => m.keyEvent)).toMatchObject([
+      { controlKey: hbb.ControlKey.Meta, down: true },
+      { chr: 'e'.codePointAt(0), down: true, modifiers: [hbb.ControlKey.Meta] },
+    ]);
+    canvas.dispatchEvent(
+      new KeyboardEvent('keyup', { code: 'KeyE', key: 'e' }),
+    );
+    expect(sent.slice(2).map((m) => m.keyEvent)).toMatchObject([
+      {
+        chr: 'e'.codePointAt(0),
+        down: false,
+        modifiers: [hbb.ControlKey.Meta],
+      },
+      { controlKey: hbb.ControlKey.Meta, down: false },
+    ]);
+
+    sent.length = 0;
+    latched = [hbb.ControlKey.Control, hbb.ControlKey.Shift];
+    canvas.dispatchEvent(
+      new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape' }),
+    );
+    window.dispatchEvent(new Event('blur'));
+    expect(
+      sent.filter((m) => m.keyEvent?.down === false).map((m) => m.keyEvent),
+    ).toMatchObject([
+      { controlKey: hbb.ControlKey.Escape, down: false },
+      { controlKey: hbb.ControlKey.Shift, down: false },
+      { controlKey: hbb.ControlKey.Control, down: false },
+    ]);
+  } finally {
+    handler.dispose();
+  }
+});
+
+test('sticky Shift preserves keyboard layout and uppercase letters without shortcut mode, and stacked sticky modifiers carry progressive modifier lists', () => {
+  const canvas = document.createElement('canvas');
+  canvas.getBoundingClientRect = () =>
+    ({ left: 0, top: 0, width: 1000, height: 500 }) as DOMRect;
+  const sent: { keyEvent?: hbb.IKeyEvent; mouseEvent?: hbb.IMouseEvent }[] = [];
+  let latched: hbb.ControlKey[] = [];
+  const handler = new RemoteInput(
+    canvas,
+    { x: 0, y: 0, width: 1920, height: 1080 },
+    (input) => sent.push(input),
+    undefined,
+    'Win32',
+    {
+      get: () => latched,
+      clear: () => {
+        latched = [];
+      },
+    },
+  );
+  try {
+    latched = [hbb.ControlKey.Shift];
+    canvas.dispatchEvent(
+      new KeyboardEvent('keydown', { code: 'KeyA', key: 'a' }),
+    );
+    expect(sent.map((m) => m.keyEvent)).toMatchObject([
+      { controlKey: hbb.ControlKey.Shift, down: true, modifiers: [] },
+      {
+        chr: 'A'.codePointAt(0),
+        down: true,
+        modifiers: [hbb.ControlKey.Shift],
+      },
+    ]);
+    canvas.dispatchEvent(
+      new KeyboardEvent('keyup', { code: 'KeyA', key: 'a' }),
+    );
+
+    sent.length = 0;
+    latched = [hbb.ControlKey.Shift];
+    canvas.dispatchEvent(
+      new KeyboardEvent('keydown', { code: 'KeyA', key: 'q' }),
+    );
+    expect(sent[1]?.keyEvent).toMatchObject({
+      chr: 'Q'.codePointAt(0),
+      down: true,
+      modifiers: [hbb.ControlKey.Shift],
+    });
+    canvas.dispatchEvent(
+      new KeyboardEvent('keyup', { code: 'KeyA', key: 'q' }),
+    );
+
+    sent.length = 0;
+    latched = [hbb.ControlKey.Meta, hbb.ControlKey.Shift];
+    canvas.dispatchEvent(
+      new KeyboardEvent('keydown', { code: 'KeyS', key: 's' }),
+    );
+    canvas.dispatchEvent(
+      new KeyboardEvent('keyup', { code: 'KeyS', key: 's' }),
+    );
+    expect(sent.map((m) => m.keyEvent)).toEqual([
+      {
+        controlKey: hbb.ControlKey.Meta,
+        down: true,
+        mode: hbb.KeyboardMode.Legacy,
+        modifiers: [],
+      },
+      {
+        controlKey: hbb.ControlKey.Shift,
+        down: true,
+        mode: hbb.KeyboardMode.Legacy,
+        modifiers: [hbb.ControlKey.Meta],
+      },
+      {
+        chr: 's'.codePointAt(0),
+        down: true,
+        mode: hbb.KeyboardMode.Legacy,
+        modifiers: [hbb.ControlKey.Meta, hbb.ControlKey.Shift],
+      },
+      {
+        chr: 's'.codePointAt(0),
+        down: false,
+        mode: hbb.KeyboardMode.Legacy,
+        modifiers: [hbb.ControlKey.Meta, hbb.ControlKey.Shift],
+      },
+      {
+        controlKey: hbb.ControlKey.Shift,
+        down: false,
+        mode: hbb.KeyboardMode.Legacy,
+        modifiers: [hbb.ControlKey.Meta],
+      },
+      {
+        controlKey: hbb.ControlKey.Meta,
+        down: false,
+        mode: hbb.KeyboardMode.Legacy,
+        modifiers: [],
+      },
+    ]);
+
+    // Multi-code-point uppercase expansion (German ß -> SS) falls back to the original char
+    sent.length = 0;
+    latched = [hbb.ControlKey.Shift];
+    canvas.dispatchEvent(
+      new KeyboardEvent('keydown', { code: 'Minus', key: 'ß' }),
+    );
+    expect(latched).toEqual([]);
+    expect(sent[1]?.keyEvent).toMatchObject({
+      chr: 'ß'.codePointAt(0),
+      down: true,
+      modifiers: [hbb.ControlKey.Shift],
+    });
+    canvas.dispatchEvent(
+      new KeyboardEvent('keyup', { code: 'Minus', key: 'ß' }),
+    );
+
+    // Sticky modifier whose physical counterpart is now held must not emit synthetic keyup
+    sent.length = 0;
+    latched = [hbb.ControlKey.Alt];
+    canvas.dispatchEvent(
+      new KeyboardEvent('keydown', { code: 'Tab', key: 'Tab' }),
+    );
+    sent.length = 0;
+    canvas.dispatchEvent(
+      new KeyboardEvent('keyup', { code: 'Tab', key: 'Tab', altKey: true }),
+    );
+    expect(sent.map((m) => m.keyEvent)).toEqual([
+      {
+        controlKey: hbb.ControlKey.Tab,
+        down: false,
+        mode: hbb.KeyboardMode.Legacy,
+        modifiers: [hbb.ControlKey.Alt],
+      },
+    ]);
+  } finally {
+    handler.dispose();
+  }
+});

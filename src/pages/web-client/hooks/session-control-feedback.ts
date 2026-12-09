@@ -21,6 +21,7 @@ export interface SessionLifecycleBridge {
   handleClipboardEvent(message: WorkerEvent): boolean;
   setAudioSupported(supported: boolean): void;
   applyPeerDisplay(peer: hbb.IPeerInfo): boolean;
+  enterDisplayTransition(): void;
   setClipboardConnected(connected: boolean): void;
   setClipboardAllowedFromPermissions(permitted: boolean): void;
   getClipboardGenerationAndEnabled(): {
