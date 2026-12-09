@@ -48,6 +48,8 @@ export function useSessionDisplayMedia({
   onBeforeDisplayAction,
   onReleaseInputForSwitch,
   onFrameRendered,
+  pollMetrics = true,
+  skipHiddenDraw = false,
 }: {
   post: (command: SessionCommand, owner?: number) => void;
   generation: React.MutableRefObject<number>;
@@ -61,6 +63,8 @@ export function useSessionDisplayMedia({
   onBeforeDisplayAction: () => void;
   onReleaseInputForSwitch: () => void;
   onFrameRendered?: () => void;
+  pollMetrics?: boolean;
+  skipHiddenDraw?: boolean;
 }) {
   const [audioSupported, setAudioSupported] = useState(false);
   const [audioEnabled, setAudioEnabled] = useState(false);
@@ -107,6 +111,8 @@ export function useSessionDisplayMedia({
   const screenshotEpoch = useRef(0);
   const switchingDisplay = useRef(false);
   const mountedRef = useRef(true);
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
 
   const canvas = useRef<HTMLCanvasElement>(null);
   const pointer = useRef<HTMLDivElement>(null);
@@ -192,7 +198,7 @@ export function useSessionDisplayMedia({
   ]);
 
   useEffect(() => {
-    if (!connected || !configurationEnabled) {
+    if (!pollMetrics || !connected || !configurationEnabled) {
       resetQuality();
       return;
     }
@@ -215,7 +221,7 @@ export function useSessionDisplayMedia({
       document.removeEventListener('visibilitychange', visibleCheck);
       resetQuality();
     };
-  }, [connected, configurationEnabled, post, resetQuality]);
+  }, [pollMetrics, connected, configurationEnabled, post, resetQuality]);
 
   const toggleAudio = async () => {
     if (audioEnabled) {
@@ -516,19 +522,23 @@ export function useSessionDisplayMedia({
         return true;
       }
       setDisplayReady(true);
+      const skippedHidden =
+        skipHiddenDraw && (!visibleRef.current || document.hidden);
       try {
-        const element = canvas.current;
-        if (element) {
-          if (element.width !== frame.displayWidth)
-            element.width = frame.displayWidth;
-          if (element.height !== frame.displayHeight)
-            element.height = frame.displayHeight;
-          const context = element.getContext('2d', { alpha: false });
-          if (context) {
-            context.drawImage(frame, 0, 0);
-            drawn = true;
-            if (drawnFrames.current < Number.MAX_SAFE_INTEGER)
-              ++drawnFrames.current;
+        if (!skippedHidden) {
+          const element = canvas.current;
+          if (element) {
+            if (element.width !== frame.displayWidth)
+              element.width = frame.displayWidth;
+            if (element.height !== frame.displayHeight)
+              element.height = frame.displayHeight;
+            const context = element.getContext('2d', { alpha: false });
+            if (context) {
+              context.drawImage(frame, 0, 0);
+              drawn = true;
+              if (drawnFrames.current < Number.MAX_SAFE_INTEGER)
+                ++drawnFrames.current;
+            }
           }
         }
       } finally {
@@ -540,7 +550,7 @@ export function useSessionDisplayMedia({
           drawn,
         });
       }
-      if (drawn) onFrameRendered?.();
+      if (drawn || skippedHidden) onFrameRendered?.();
       return true;
     }
     if (message.type === 'cursor') {

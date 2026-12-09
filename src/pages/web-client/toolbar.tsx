@@ -29,11 +29,37 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import type { hbb } from '@/features/web-client/protocol';
 import styles from './styles/workspace.less';
 import type { TransportHudBadge } from './transport-display';
-import { formatDuration, type IslandDockEdge, type ToolName } from './types';
+import {
+  type FloatingCameraStatus,
+  formatDuration,
+  getFloatingCameraStatusLabel,
+  type IslandDockEdge,
+  type ToolName,
+} from './types';
 import { useIslandDock } from './use-island-dock';
 
 export { FileDialog } from './components/FileDialog';
 export type { ToolName };
+
+function WebcamIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="12" cy="10" r="6" />
+      <circle cx="12" cy="10" r="2.2" />
+      <path d="M8.5 19.5h7M12 16v3.5" />
+    </svg>
+  );
+}
 
 function KeyboardIcon() {
   return (
@@ -83,6 +109,11 @@ export function SessionToolbar({
   readOnly = false,
   privacyMode = false,
   fileOpen = false,
+  cameraOpen = false,
+  cameraStatus = 'idle',
+  onCamera,
+  onShowCamera,
+  onDisconnectCamera,
   chatOpen = false,
   callOpen = false,
   qualityOpen = false,
@@ -135,6 +166,11 @@ export function SessionToolbar({
   readOnly?: boolean;
   privacyMode?: boolean;
   fileOpen?: boolean;
+  cameraOpen?: boolean;
+  cameraStatus?: FloatingCameraStatus;
+  onCamera?: () => void;
+  onShowCamera?: () => void;
+  onDisconnectCamera?: () => void;
   chatOpen?: boolean;
   callOpen?: boolean;
   qualityOpen?: boolean;
@@ -311,6 +347,22 @@ export function SessionToolbar({
           .filter(Boolean)
           .join(' · ')
       : '';
+  const cameraStatusLabel =
+    cameraStatus !== 'idle'
+      ? getFloatingCameraStatusLabel(cameraStatus, text)
+      : '';
+  const cameraChipTone =
+    cameraStatus === 'live'
+      ? 'success'
+      : cameraStatus === 'awaitingAuth'
+        ? 'warning'
+        : 'info';
+  const cameraDotTone =
+    cameraStatus === 'awaitingAuth'
+      ? 'warning'
+      : cameraStatus === 'connecting'
+        ? 'accent'
+        : undefined;
 
   return (
     <>
@@ -442,6 +494,51 @@ export function SessionToolbar({
               <span>{text('callActive', 'Call active')}</span>
             </button>
           )}
+          {connected && cameraStatus !== 'idle' && (
+            <span
+              className={styles.islandCameraGroup}
+              data-camera-pill
+              data-camera-status={cameraStatus}
+            >
+              <button
+                type="button"
+                className={styles.islandMicroChip}
+                data-tone={cameraChipTone}
+                aria-label={`${cameraStatusLabel} · ${text('floatingCameraRestore', 'Show camera window')}`}
+                title={`${cameraStatusLabel} · ${text('floatingCameraRestore', 'Show camera window')}`}
+                onClick={onShowCamera ?? onCamera}
+              >
+                <WebcamIcon />
+                <span>{cameraStatusLabel}</span>
+              </button>
+              {onDisconnectCamera && (
+                <button
+                  type="button"
+                  className={`${styles.islandMicroChip} ${styles.islandMicroChipClose}`}
+                  data-tone={cameraChipTone}
+                  aria-label={text(
+                    'floatingCameraDisconnect',
+                    'Disconnect camera',
+                  )}
+                  title={text('floatingCameraDisconnect', 'Disconnect camera')}
+                  onClick={onDisconnectCamera}
+                >
+                  <DisconnectOutlined />
+                </button>
+              )}
+            </span>
+          )}
+          <span
+            className={styles.srOnly}
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+            data-camera-live-status
+          >
+            {active && connected && !cameraOpen && cameraStatusLabel
+              ? cameraStatusLabel
+              : ''}
+          </span>
           {connected && privacyMode && (
             <span
               className={styles.islandMicroChip}
@@ -608,6 +705,21 @@ export function SessionToolbar({
                 },
                 false,
                 !connected,
+              )}
+            {onCamera &&
+              button(
+                text('floatingCamera', 'Remote camera'),
+                <WebcamIcon />,
+                onCamera,
+                cameraOpen,
+                !connected,
+                cameraStatus !== 'idle' && (
+                  <i
+                    className={styles.toolbarDot}
+                    data-tone={cameraDotTone}
+                    title={cameraStatusLabel}
+                  />
+                ),
               )}
             {button(
               text('qualityMonitor', 'Quality monitor'),

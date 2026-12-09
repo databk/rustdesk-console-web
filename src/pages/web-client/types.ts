@@ -22,6 +22,25 @@ export type ToolName =
 
 export type SessionMode = 'desktop' | 'camera';
 
+export type FloatingCameraStatus =
+  | 'idle'
+  | 'connecting'
+  | 'awaitingAuth'
+  | 'live';
+
+export function getFloatingCameraStatusLabel(
+  status: Exclude<FloatingCameraStatus, 'idle'>,
+  text: TextFn,
+): string {
+  if (status === 'live') {
+    return text('floatingCameraLive', 'Camera live');
+  }
+  if (status === 'awaitingAuth') {
+    return text('floatingCameraAwaitingAuth', 'Camera awaiting auth');
+  }
+  return text('floatingCameraConnecting', 'Camera connecting');
+}
+
 export interface SessionTab {
   key: string;
   targetId: string;
@@ -30,6 +49,7 @@ export interface SessionTab {
   createdAt: number;
   forceRelay?: boolean;
   mode?: SessionMode;
+  canViewCamera?: boolean;
   /** Primary tab slot reuses the pre-warmed worker created on page mount. */
   isPrimary?: boolean;
   /** Incrementing nonce to force reconnect in place when retrying. */
@@ -54,6 +74,7 @@ export interface SessionTabSummary {
   privacyMode: boolean;
   hasError: boolean;
   reconnecting?: boolean;
+  cameraStatus?: FloatingCameraStatus;
 }
 
 export function isSessionSummaryActive(summary?: SessionTabSummary): boolean {

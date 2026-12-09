@@ -32,6 +32,7 @@ import { ScreenKeyboard, type ScreenKeyboardHandle } from '../screen-keyboard';
 import styles from '../styles/workspace.less';
 import { FileDialog } from '../toolbar';
 import type {
+  FloatingCameraStatus,
   IslandDockEdge,
   SessionTabSummary,
   TextFn,
@@ -39,6 +40,10 @@ import type {
 } from '../types';
 import { readIslandDock } from '../use-island-dock';
 import { ConnectionStage } from './ConnectionStage';
+import {
+  FloatingCameraDialog,
+  type FloatingCameraDialogHandle,
+} from './FloatingCameraDialog';
 import { RestartConfirmModal } from './RestartConfirmModal';
 import { SessionDockTools } from './SessionDockTools';
 import { SessionOverlays } from './SessionOverlays';
@@ -75,6 +80,7 @@ export const RemoteSessionPane = forwardRef<
     canConnect: boolean;
     canFileTransfer: boolean;
     canViewCamera?: boolean;
+    deviceCanViewCamera?: boolean;
     preferWebRtc: boolean;
     surfaceRef: React.RefObject<HTMLElement | null>;
     fullscreen: boolean;
@@ -101,6 +107,7 @@ export const RemoteSessionPane = forwardRef<
     canConnect,
     canFileTransfer,
     canViewCamera = false,
+    deviceCanViewCamera,
     preferWebRtc,
     surfaceRef,
     fullscreen,
@@ -120,6 +127,9 @@ export const RemoteSessionPane = forwardRef<
     () => readIslandDock().edge,
   );
   const [fileOpen, setFileOpen] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraStatus, setCameraStatus] =
+    useState<FloatingCameraStatus>('idle');
   const [noticesOpen, setNoticesOpen] = useState(false);
   const [fileStatus, setFileStatus] = useState<FilePanelStatus>({
     state: 'idle',
@@ -130,6 +140,7 @@ export const RemoteSessionPane = forwardRef<
 
   const noticesElement = useRef<HTMLDivElement>(null);
   const files = useRef<FilePanelHandle>(null);
+  const cameraDialogRef = useRef<FloatingCameraDialogHandle>(null);
   const screenKeyboard = useRef<ScreenKeyboardHandle>(null);
   const workerRef = useRef<Worker | undefined>(undefined);
   const internalGeneration = useRef(0);
@@ -307,10 +318,14 @@ export const RemoteSessionPane = forwardRef<
       setTool(undefined);
       setNoticesOpen(false);
       setFileOpen(false);
+      setCameraOpen(false);
+      setCameraStatus('idle');
     },
     clearUiOnConnect: () => {
       setTool(undefined);
       setFileOpen(false);
+      setCameraOpen(false);
+      setCameraStatus('idle');
       setNoticesOpen(false);
     },
     openNotices: () => setNoticesOpen(true),
@@ -358,6 +373,7 @@ export const RemoteSessionPane = forwardRef<
       privacyMode: lifecycle.privacyMode,
       hasError: !!lifecycle.error,
       reconnecting: lifecycle.reconnectState.active,
+      cameraStatus,
     });
   }, [
     lifecycle.state,
@@ -379,6 +395,7 @@ export const RemoteSessionPane = forwardRef<
     lifecycle.privacyMode,
     lifecycle.error,
     lifecycle.reconnectState.active,
+    cameraStatus,
     onSummaryChange,
   ]);
 
@@ -435,8 +452,47 @@ export const RemoteSessionPane = forwardRef<
     }
   };
 
+  const canOpenFloatingCamera = Boolean(
+    canViewCamera &&
+      deviceCanViewCamera !== false &&
+      (sessionModeRef.current ?? sessionMode) !== 'camera',
+  );
+
+  useEffect(() => {
+    if (!canOpenFloatingCamera || !lifecycle.connected) {
+      setCameraOpen(false);
+      setCameraStatus('idle');
+    }
+  }, [canOpenFloatingCamera, lifecycle.connected]);
+
+  const showCamera = () => {
+    if (!lifecycle.connected || !canOpenFloatingCamera) return;
+    chooseTool(undefined);
+    setCameraOpen(true);
+  };
+
+  const toggleCamera = () => {
+    if (!lifecycle.connected || !canOpenFloatingCamera) return;
+    if (!cameraOpen) {
+      showCamera();
+    } else {
+      setCameraOpen(false);
+    }
+  };
+
+  const disconnectCamera = () => {
+    cameraDialogRef.current?.disconnect();
+    setCameraOpen(false);
+    setCameraStatus('idle');
+  };
+
   const closeFiles = (ownedFocus: boolean) => {
     setFileOpen(false);
+    restoreCanvas(ownedFocus);
+  };
+
+  const closeCamera = (ownedFocus: boolean) => {
+    setCameraOpen(false);
     restoreCanvas(ownedFocus);
   };
 
@@ -582,6 +638,11 @@ export const RemoteSessionPane = forwardRef<
         onSelectTool={chooseTool}
         onCloseTool={closeTool}
         onOpenFiles={openFiles}
+        onToggleCamera={canOpenFloatingCamera ? toggleCamera : undefined}
+        onShowCamera={canOpenFloatingCamera ? showCamera : undefined}
+        onDisconnectCamera={
+          canOpenFloatingCamera ? disconnectCamera : undefined
+        }
         onOpenScreenKeyboard={() => {
           chooseTool(undefined);
           inputClipboard.setKeyboardOpen(true);
@@ -598,6 +659,8 @@ export const RemoteSessionPane = forwardRef<
         canFileTransfer={canFileTransfer}
         fileOpen={fileOpen}
         fileStatus={fileStatus}
+        cameraOpen={cameraOpen}
+        cameraStatus={cameraStatus}
         noticesOpen={noticesOpen}
         hasNotices={hasNotices}
         noticeHasError={noticeHasError}
@@ -635,6 +698,24 @@ export const RemoteSessionPane = forwardRef<
           onStatusChange={setFileStatus}
         />
       </FileDialog>
+
+      {canOpenFloatingCamera && lifecycle.connected && (
+        <FloatingCameraDialog
+          key={`camera-${generation.current}`}
+          ref={cameraDialogRef}
+          open={cameraOpen}
+          visible={visible}
+          targetId={lifecycle.id}
+          deviceName={lifecycle.deviceName || lifecycle.peerHostname}
+          configuration={configuration}
+          account={account}
+          onMinimize={closeCamera}
+          onClose={closeCamera}
+          onRestoreFocus={() => restoreCanvas(true)}
+          onStatusChange={setCameraStatus}
+          text={text}
+        />
+      )}
 
       <ScreenKeyboard
         ref={screenKeyboard}

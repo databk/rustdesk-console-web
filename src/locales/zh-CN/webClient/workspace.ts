@@ -100,4 +100,21 @@ export default {
   'webClient.shortcutGuideToastBody':
     '快捷键已发送至远端；如需发送 Win、Alt+Tab、Ctrl+W 等系统热键，请切换全屏。',
   'webClient.shortcutGuideDontRemind': '不再提示',
+  'webClient.floatingCamera': '远端摄像头',
+  'webClient.floatingCameraMove': '移动摄像头窗口',
+  'webClient.floatingCameraResize': '调整摄像头窗口大小',
+  'webClient.floatingCameraConnect': '连接摄像头',
+  'webClient.floatingCameraDisconnect': '断开摄像头',
+  'webClient.floatingCameraMinimize': '收起摄像头窗口',
+  'webClient.floatingCameraClose': '关闭摄像头窗口',
+  'webClient.floatingCameraSelect': '选择摄像头',
+  'webClient.floatingCameraIdleHint':
+    '将通过独立的加密中继通道预览远端摄像头画面，不影响当前桌面控制。',
+  'webClient.error.sessionLimit':
+    '已达到并发会话上限。请关闭已有会话或后台摄像头后重试。',
+  'webClient.floatingCameraStarting': '正在启动摄像头会话…',
+  'webClient.floatingCameraConnecting': '摄像头连接中',
+  'webClient.floatingCameraAwaitingAuth': '摄像头待认证',
+  'webClient.floatingCameraLive': '摄像头预览中',
+  'webClient.floatingCameraRestore': '显示摄像头窗口',
 };

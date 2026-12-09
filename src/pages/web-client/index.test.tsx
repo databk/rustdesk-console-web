@@ -51,6 +51,11 @@ const mockGrant = () => ({
   tickets: { rendezvous: 'ticket-r', relay: 'ticket-l' },
   expiresAt: new Date(Date.now() + 60000).toISOString(),
 });
+const mockGetDevices = jest
+  .fn<
+    (...args: unknown[]) => Promise<{ data: API.DeviceItem[]; total: number }>
+  >()
+  .mockResolvedValue({ data: [], total: 0 });
 const mockAuthorize =
   jest.fn<(...args: unknown[]) => Promise<ReturnType<typeof mockGrant>>>();
 const mockFileAuthorize =
@@ -65,7 +70,7 @@ const mockGetSessionStatus =
     ) => Promise<{ active: true; transport: 'webrtc' | 'relay' }>
   >();
 jest.mock('@/services/rustdesk-console/webClient', () => ({
-  getWebClientDevices: async () => ({ data: [], total: 0 }),
+  getWebClientDevices: (...args: unknown[]) => mockGetDevices(...args),
   getWebClientDeviceGroups: async () => ({ data: [] }),
   createWebClientSession: (...args: unknown[]) => mockAuthorize(...args),
   createWebClientFileSession: (...args: unknown[]) =>
@@ -403,6 +408,7 @@ beforeEach(() => {
   mockConfiguration = profile;
   mockAccount = 'fixture-account';
   mockPermissions = ['web_client.connect', 'web_client.file_transfer'];
+  mockGetDevices.mockReset().mockResolvedValue({ data: [], total: 0 });
   mockAuthorize.mockReset().mockResolvedValue(mockGrant());
   mockFileAuthorize
     .mockReset()
@@ -4932,4 +4938,349 @@ test('Windows 会话切换忽略旧桌面残帧、固定 15 秒首帧超时且�
   } finally {
     jest.useRealTimers();
   }
+});
+
+test('桌面会话工具栏按权限展示悬浮摄像头入口，打开默认空闲且仅点击弹窗内连接后启动独立 camera Worker，断开桌面即回收', async () => {
+  await readyDesktop();
+  expect(screen.queryByRole('button', { name: 'Remote camera' })).toBeNull();
+
+  cleanup();
+  mockConfiguration = { ...profile, cameraSupported: true };
+  mockPermissions = [
+    'web_client.connect',
+    'web_client.file_transfer',
+    'web_client.view_camera',
+  ];
+
+  await readyDesktop();
+  const createdBefore = mockCreateWorker.mock.calls.length;
+  const cameraBtn = screen.getByRole('button', { name: 'Remote camera' });
+  fireEvent.click(cameraBtn);
+  const dialog = screen.getByRole('dialog');
+  expect(dialog.hasAttribute('data-camera-dialog')).toBe(true);
+  expect(dialog.hidden).toBe(false);
+  expect(mockCreateWorker).toHaveBeenCalledTimes(createdBefore);
+
+  const camWorker = new TestWorker();
+  mockCreateWorker.mockResolvedValueOnce(camWorker as unknown as Worker);
+  mockAuthorize.mockResolvedValueOnce({
+    ...mockGrant(),
+    sessionGuid: 'floating-cam-grant',
+    kind: 'camera',
+  } as ReturnType<typeof mockGrant>);
+  const connectButtons = screen.getAllByRole('button', {
+    name: 'Connect camera',
+  });
+  fireEvent.click(connectButtons[connectButtons.length - 1]);
+  await waitFor(() => expect(camWorker.onmessage).toBeDefined());
+  camWorker.emit({
+    type: 'ready',
+    secureContext: true,
+    videoDecoder: true,
+    generation: 0,
+  });
+  await waitFor(() =>
+    expect(camWorker.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'connect', mode: 'camera' }),
+    ),
+  );
+
+  // Disconnecting parent desktop session shuts down the floating camera worker
+  fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
+  expect(camWorker.postMessage).toHaveBeenCalledWith(
+    expect.objectContaining({ type: 'shutdown' }),
+  );
+  expect(document.querySelector('[data-camera-dialog]')).toBeNull();
+});
+
+test('独立 camera 标签不展示悬浮摄像头按钮；桌面会话中撤销 view_camera 权限仅清理悬浮摄像头而不踢断桌面', async () => {
+  mockConfiguration = { ...profile, cameraSupported: true };
+  mockPermissions = [
+    'web_client.connect',
+    'web_client.file_transfer',
+    'web_client.view_camera',
+  ];
+  mockSearch = '?id=123456789&mode=camera';
+  await readyDesktop();
+  expect(screen.queryByRole('button', { name: 'Remote camera' })).toBeNull();
+
+  cleanup();
+  mockSearch = '?id=123456789';
+  worker = new TestWorker();
+  mockCreateWorker.mockResolvedValue(worker as unknown as Worker);
+  const view = await start();
+  worker.emit({
+    type: 'peer',
+    peer: { displays: [{ width: 800, height: 600 }], currentDisplay: 0 },
+    generation: worker.generation,
+  });
+  worker.emit({
+    type: 'frame',
+    frame: { displayWidth: 800, displayHeight: 600, close: jest.fn() },
+    displayGeneration: 0,
+    generation: worker.generation,
+  });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Remote camera' }));
+  const camWorker = new TestWorker();
+  mockCreateWorker.mockResolvedValueOnce(camWorker as unknown as Worker);
+  mockAuthorize.mockResolvedValueOnce({
+    ...mockGrant(),
+    sessionGuid: 'floating-cam-revoke-grant',
+    kind: 'camera',
+  } as ReturnType<typeof mockGrant>);
+  const connectButtons = screen.getAllByRole('button', {
+    name: 'Connect camera',
+  });
+  fireEvent.click(connectButtons[connectButtons.length - 1]);
+  await waitFor(() => expect(camWorker.onmessage).toBeDefined());
+  camWorker.emit({
+    type: 'ready',
+    secureContext: true,
+    videoDecoder: true,
+    generation: 0,
+  });
+  await waitFor(() =>
+    expect(camWorker.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'connect', mode: 'camera' }),
+    ),
+  );
+
+  // Revoking web_client.view_camera tears down the floating camera while keeping desktop alive
+  mockPermissions = ['web_client.connect', 'web_client.file_transfer'];
+  view.rerender(React.createElement(WebClientPage));
+  expect(camWorker.postMessage).toHaveBeenCalledWith(
+    expect.objectContaining({ type: 'shutdown' }),
+  );
+  await waitFor(() =>
+    expect(mockEnd).toHaveBeenCalledWith('floating-cam-revoke-grant'),
+  );
+  expect(document.querySelector('[data-camera-dialog]')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Remote camera' })).toBeNull();
+  expect(
+    worker.postMessage.mock.calls.some(([m]) => m.type === 'disconnect'),
+  ).toBe(false);
+});
+
+test('后台摄像头在工具栏折叠后保留常驻恢复与断开控件，切标签后在原标签区分等待认证与已开始预览', async () => {
+  mockConfiguration = { ...profile, cameraSupported: true };
+  mockPermissions = [
+    'web_client.connect',
+    'web_client.file_transfer',
+    'web_client.view_camera',
+  ];
+  mockSearch = '?id=123456789';
+  worker = new TestWorker();
+  mockCreateWorker.mockResolvedValue(worker as unknown as Worker);
+  await start();
+  worker.emit({
+    type: 'peer',
+    peer: { displays: [{ width: 800, height: 600 }], currentDisplay: 0 },
+    generation: worker.generation,
+  });
+  worker.emit({
+    type: 'frame',
+    frame: { displayWidth: 800, displayHeight: 600, close: jest.fn() },
+    displayGeneration: 0,
+    generation: worker.generation,
+  });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Remote camera' }));
+  const camWorker = new TestWorker();
+  mockCreateWorker.mockResolvedValueOnce(camWorker as unknown as Worker);
+  mockAuthorize.mockResolvedValueOnce({
+    ...mockGrant(),
+    sessionGuid: 'floating-cam-bg-grant',
+    kind: 'camera',
+  } as ReturnType<typeof mockGrant>);
+  const connectButtons = screen.getAllByRole('button', {
+    name: 'Connect camera',
+  });
+  fireEvent.click(connectButtons[connectButtons.length - 1]);
+  await waitFor(() => expect(camWorker.onmessage).toBeDefined());
+  camWorker.emit({
+    type: 'ready',
+    secureContext: true,
+    videoDecoder: true,
+    generation: 0,
+  });
+  await waitFor(() =>
+    expect(camWorker.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'connect', mode: 'camera' }),
+    ),
+  );
+  camWorker.emit({
+    type: 'state',
+    state: 'authenticating',
+    generation: camWorker.generation,
+  });
+
+  // Minimize camera window and collapse toolbar; persistent status pill stays visible outside hidden menu
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Minimize camera window' }),
+  );
+  expect(
+    document.querySelector('[data-camera-dialog]')?.hasAttribute('hidden'),
+  ).toBe(true);
+  const toolbar = document.querySelector('[data-session-toolbar]');
+  expect(toolbar).toBeTruthy();
+  if (toolbar?.getAttribute('data-expanded') === 'true') {
+    fireEvent.click(screen.getByRole('button', { name: 'Show session menu' }));
+  }
+  expect(toolbar?.getAttribute('data-expanded')).toBe('false');
+  const pill = document.querySelector('[data-camera-pill]');
+  expect(pill?.getAttribute('data-camera-status')).toBe('awaitingAuth');
+  expect(pill?.closest('[hidden]')).toBeNull();
+  const toolbarLiveStatus = document.querySelector('[data-camera-live-status]');
+  expect(toolbarLiveStatus?.getAttribute('aria-live')).toBe('polite');
+  expect(toolbarLiveStatus?.textContent).toBe('Camera awaiting auth');
+
+  // Open a second desktop tab and verify lobby + tab 1 announce awaitingAuth, then transition to live
+  fireEvent.click(screen.getByRole('button', { name: 'Show session menu' }));
+  const tab2Worker = new TestWorker();
+  mockCreateWorker.mockResolvedValueOnce(tab2Worker as unknown as Worker);
+  mockAuthorize.mockResolvedValueOnce({
+    ...mockGrant(),
+    sessionGuid: 'desktop-tab2-grant',
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'New session' }));
+  const lobbyLiveStatus = document.querySelector(
+    '[data-lobby-camera-live-status]',
+  );
+  expect(lobbyLiveStatus?.getAttribute('aria-live')).toBe('polite');
+  expect(lobbyLiveStatus?.textContent).toBe('123456789: Camera awaiting auth');
+  const idInput = screen.getByLabelText('Remote ID');
+  fireEvent.change(idInput, { target: { value: '987654321' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+  await waitFor(() => expect(tab2Worker.onmessage).toBeDefined());
+  tab2Worker.emit({
+    type: 'ready',
+    secureContext: true,
+    videoDecoder: true,
+    generation: 0,
+  });
+
+  const tab1Item = document.querySelector('[data-session-tab="123456789"]');
+  expect(tab1Item?.getAttribute('data-camera-status')).toBe('awaitingAuth');
+  expect(
+    tab1Item
+      ?.querySelector('[data-camera-status="awaitingAuth"]')
+      ?.getAttribute('aria-label'),
+  ).toBe('Camera awaiting auth');
+
+  camWorker.emit({
+    type: 'state',
+    state: 'connected',
+    generation: camWorker.generation,
+  });
+  camWorker.emit({
+    type: 'frame',
+    frame: { displayWidth: 640, displayHeight: 480, close: jest.fn() },
+    displayGeneration: 0,
+    generation: camWorker.generation,
+  });
+  expect(tab1Item?.getAttribute('data-camera-status')).toBe('live');
+  expect(
+    tab1Item
+      ?.querySelector('[data-camera-status="live"]')
+      ?.getAttribute('aria-label'),
+  ).toBe('Camera live');
+
+  // Switch back to tab 1, restore from persistent pill, then disconnect from persistent pill
+  const tab1Btn = tab1Item?.querySelector('[role="tab"]');
+  expect(tab1Btn).toBeTruthy();
+  if (tab1Btn) fireEvent.click(tab1Btn);
+  expect(toolbarLiveStatus?.textContent).toBe('Camera live');
+  fireEvent.click(
+    screen.getByRole('button', { name: /Camera live.*Show camera window/ }),
+  );
+  expect(
+    document.querySelector('[data-camera-dialog]')?.hasAttribute('hidden'),
+  ).toBe(false);
+  expect(toolbarLiveStatus?.textContent).toBe('');
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Minimize camera window' }),
+  );
+  const disconnectPillBtn = document.querySelector(
+    '[data-camera-pill] [aria-label="Disconnect camera"]',
+  );
+  expect(disconnectPillBtn).toBeTruthy();
+  if (disconnectPillBtn) fireEvent.click(disconnectPillBtn);
+  expect(camWorker.postMessage).toHaveBeenCalledWith(
+    expect.objectContaining({ type: 'shutdown' }),
+  );
+  await waitFor(() =>
+    expect(mockEnd).toHaveBeenCalledWith('floating-cam-bg-grant'),
+  );
+  expect(document.querySelector('[data-camera-pill]')).toBeNull();
+  expect(tab1Item?.getAttribute('data-camera-status')).toBeNull();
+});
+
+test('复用已有桌面标签时应用最新显式 can_view_camera 布尔值并在元数据缺失时保留原值', async () => {
+  mockConfiguration = { ...profile, cameraSupported: true };
+  mockPermissions = [
+    'web_client.connect',
+    'web_client.file_transfer',
+    'web_client.view_camera',
+  ];
+  mockSearch = '?id=123456789';
+  let deviceCameraAllowed = false;
+  mockGetDevices.mockImplementation(async () => ({
+    data: [
+      {
+        guid: 'dev-1',
+        id: '123456789',
+        is_online: true,
+        info: { device_name: 'Office PC', os: 'Windows' },
+        can_view_camera: deviceCameraAllowed,
+      } as API.DeviceItem,
+    ],
+    total: 1,
+  }));
+
+  worker = new TestWorker();
+  mockCreateWorker.mockResolvedValue(worker as unknown as Worker);
+  await start();
+  worker.emit({
+    type: 'peer',
+    peer: { displays: [{ width: 800, height: 600 }], currentDisplay: 0 },
+    generation: worker.generation,
+  });
+  worker.emit({
+    type: 'frame',
+    frame: { displayWidth: 800, displayHeight: 600, close: jest.fn() },
+    displayGeneration: 0,
+    generation: worker.generation,
+  });
+
+  // Pin menu so the 1.6s auto-collapse timer never hides toolbar buttons during async device list reloads
+  fireEvent.click(screen.getByRole('button', { name: 'Pin menu' }));
+  // Manual ID connect initially shows floating camera button
+  expect(screen.getByRole('button', { name: 'Remote camera' })).toBeTruthy();
+  const authorizeCallsBefore = mockAuthorize.mock.calls.length;
+
+  // Return to lobby and click the same device whose API row says can_view_camera: false
+  fireEvent.click(screen.getByRole('button', { name: 'New session' }));
+  const connectDeviceBtn = await screen.findByRole('button', {
+    name: /Connect.*Office PC/,
+  });
+  fireEvent.click(connectDeviceBtn);
+  expect(mockAuthorize).toHaveBeenCalledTimes(authorizeCallsBefore);
+  expect(screen.queryByRole('button', { name: 'Remote camera' })).toBeNull();
+
+  // Re-entering via manual ID (missing canViewCamera metadata) preserves false
+  fireEvent.click(screen.getByRole('button', { name: 'New session' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+  expect(mockAuthorize).toHaveBeenCalledTimes(authorizeCallsBefore);
+  expect(screen.queryByRole('button', { name: 'Remote camera' })).toBeNull();
+
+  // Device list now explicitly grants can_view_camera: true -> reused tab shows camera button
+  deviceCameraAllowed = true;
+  fireEvent.click(screen.getByRole('button', { name: 'New session' }));
+  const connectAllowedBtn = await screen.findByRole('button', {
+    name: /Connect.*Office PC/,
+  });
+  fireEvent.click(connectAllowedBtn);
+  expect(mockAuthorize).toHaveBeenCalledTimes(authorizeCallsBefore);
+  expect(screen.getByRole('button', { name: 'Remote camera' })).toBeTruthy();
 });

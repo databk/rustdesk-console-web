@@ -12,7 +12,13 @@ import {
   formatTransportFallback,
   formatTransportHudBadge,
 } from '../transport-display';
-import type { IslandDockEdge, SessionMode, TextFn, ToolName } from '../types';
+import type {
+  FloatingCameraStatus,
+  IslandDockEdge,
+  SessionMode,
+  TextFn,
+  ToolName,
+} from '../types';
 import { IslandPanels } from './IslandPanels';
 
 export function SessionDockTools({
@@ -24,6 +30,9 @@ export function SessionDockTools({
   onSelectTool,
   onCloseTool,
   onOpenFiles,
+  onToggleCamera,
+  onShowCamera,
+  onDisconnectCamera,
   onOpenScreenKeyboard,
   onOpenRestartModal,
   onToggleFullscreen,
@@ -34,6 +43,8 @@ export function SessionDockTools({
   canFileTransfer,
   fileOpen,
   fileStatus,
+  cameraOpen,
+  cameraStatus,
   noticesOpen,
   hasNotices,
   noticeHasError,
@@ -56,6 +67,9 @@ export function SessionDockTools({
   onSelectTool: (tool?: ToolName) => void;
   onCloseTool: () => void;
   onOpenFiles: () => void;
+  onToggleCamera?: () => void;
+  onShowCamera?: () => void;
+  onDisconnectCamera?: () => void;
   onOpenScreenKeyboard: () => void;
   onOpenRestartModal: () => void;
   onToggleFullscreen: () => void;
@@ -66,6 +80,8 @@ export function SessionDockTools({
   canFileTransfer: boolean;
   fileOpen: boolean;
   fileStatus: FilePanelStatus;
+  cameraOpen: boolean;
+  cameraStatus: FloatingCameraStatus;
   noticesOpen: boolean;
   hasNotices: boolean;
   noticeHasError: boolean;
@@ -108,6 +124,11 @@ export function SessionDockTools({
       readOnly={!lifecycle.inputAllowed}
       privacyMode={lifecycle.privacyMode}
       fileOpen={fileOpen}
+      cameraOpen={cameraOpen}
+      cameraStatus={cameraStatus}
+      onCamera={onToggleCamera}
+      onShowCamera={onShowCamera}
+      onDisconnectCamera={onDisconnectCamera}
       chatOpen={advanced.chatOpen}
       callOpen={advanced.callOpen}
       qualityOpen={displayMedia.qualityEnabled}

@@ -16,6 +16,7 @@ export interface DeviceMeta {
   os?: string;
   group?: string;
   mode?: SessionMode;
+  canViewCamera?: boolean;
 }
 
 export function toDeviceMeta(device: API.DeviceItem): DeviceMeta {
@@ -24,6 +25,9 @@ export function toDeviceMeta(device: API.DeviceItem): DeviceMeta {
     name: device.info?.device_name || undefined,
     os: device.info?.os || undefined,
     group: device.device_group_name || undefined,
+    ...(typeof device.can_view_camera === 'boolean'
+      ? { canViewCamera: device.can_view_camera }
+      : {}),
   };
 }
 

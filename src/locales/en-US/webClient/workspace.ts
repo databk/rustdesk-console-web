@@ -102,4 +102,21 @@ export default {
   'webClient.shortcutGuideToastBody':
     'Sent to remote. For system keys like Win, Alt+Tab, or Ctrl+W, switch to fullscreen.',
   'webClient.shortcutGuideDontRemind': "Don't remind",
+  'webClient.floatingCamera': 'Remote camera',
+  'webClient.floatingCameraMove': 'Move camera window',
+  'webClient.floatingCameraResize': 'Resize camera window',
+  'webClient.floatingCameraConnect': 'Connect camera',
+  'webClient.floatingCameraDisconnect': 'Disconnect camera',
+  'webClient.floatingCameraMinimize': 'Minimize camera window',
+  'webClient.floatingCameraClose': 'Close camera window',
+  'webClient.floatingCameraSelect': 'Select camera',
+  'webClient.floatingCameraIdleHint':
+    'Connect over an independent encrypted relay channel to preview the remote camera without interrupting desktop control.',
+  'webClient.error.sessionLimit':
+    'Concurrent session limit reached. Close an existing session or background camera, then try again.',
+  'webClient.floatingCameraStarting': 'Starting camera session…',
+  'webClient.floatingCameraConnecting': 'Camera connecting',
+  'webClient.floatingCameraAwaitingAuth': 'Camera awaiting auth',
+  'webClient.floatingCameraLive': 'Camera live',
+  'webClient.floatingCameraRestore': 'Show camera window',
 };

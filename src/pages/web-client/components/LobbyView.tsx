@@ -14,6 +14,7 @@ import React from 'react';
 import { DevicePicker } from '../devices';
 import styles from '../styles/lobby.less';
 import {
+  getFloatingCameraStatusLabel,
   MAX_CONCURRENT_TABS,
   type SessionMode,
   type SessionTab,
@@ -81,6 +82,7 @@ export function LobbyView({
     os?: string;
     group?: string;
     mode?: SessionMode;
+    canViewCamera?: boolean;
   }) => void;
   activeTabs?: SessionTab[];
   tabSummaries?: Record<string, SessionTabSummary | undefined>;
@@ -91,6 +93,22 @@ export function LobbyView({
   text: (key: string, fallback: string) => string;
 }) {
   const blocked = !ready || activeSession || connectDisabled;
+  const backgroundCameraSummary =
+    !hidden && activeTabs?.length
+      ? activeTabs
+          .map((tab) => {
+            if (tab.mode === 'camera') return '';
+            const camStatus = tabSummaries?.[tab.key]?.cameraStatus;
+            if (!camStatus || camStatus === 'idle') return '';
+            const name =
+              tabSummaries?.[tab.key]?.deviceName ||
+              tab.deviceName ||
+              tab.targetId;
+            return `${name}: ${getFloatingCameraStatusLabel(camStatus, text)}`;
+          })
+          .filter(Boolean)
+          .join('; ')
+      : '';
   return (
     <section
       className={styles.lobbyShell}
@@ -115,6 +133,11 @@ export function LobbyView({
               const isCamera = tab.mode === 'camera';
               const baseLabel =
                 sum?.deviceName || tab.deviceName || tab.targetId;
+              const cameraStatus = !isCamera ? sum?.cameraStatus : undefined;
+              const cameraLabel =
+                cameraStatus && cameraStatus !== 'idle'
+                  ? getFloatingCameraStatusLabel(cameraStatus, text)
+                  : '';
               const label = isCamera
                 ? `${baseLabel} · ${text('modeCamera', 'Camera')}`
                 : baseLabel;
@@ -135,6 +158,17 @@ export function LobbyView({
                       data-failed={failed}
                     />
                     {isCamera && <CameraOutlined aria-hidden="true" />}
+                    {cameraLabel && cameraStatus && cameraStatus !== 'idle' && (
+                      <span
+                        className={styles.activeSessionCamera}
+                        role="img"
+                        data-camera-status={cameraStatus}
+                        aria-label={cameraLabel}
+                        title={cameraLabel}
+                      >
+                        <CameraOutlined aria-hidden="true" />
+                      </span>
+                    )}
                     <span>{label}</span>
                   </button>
                   <button
@@ -151,6 +185,15 @@ export function LobbyView({
           </div>
         </section>
       )}
+      <span
+        className={styles.srOnly}
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        data-lobby-camera-live-status
+      >
+        {backgroundCameraSummary}
+      </span>
 
       {!hidden && errorCode && (
         <Alert

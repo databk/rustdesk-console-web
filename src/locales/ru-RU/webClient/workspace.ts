@@ -104,4 +104,21 @@ export default {
   'webClient.shortcutGuideToastBody':
     'Отправлено на удалённый ПК. Для системных сочетаний (Win, Alt+Tab, Ctrl+W) перейдите в полноэкранный режим.',
   'webClient.shortcutGuideDontRemind': 'Больше не напоминать',
+  'webClient.floatingCamera': 'Удалённая камера',
+  'webClient.floatingCameraMove': 'Переместить окно камеры',
+  'webClient.floatingCameraResize': 'Изменить размер окна камеры',
+  'webClient.floatingCameraConnect': 'Подключить камеру',
+  'webClient.floatingCameraDisconnect': 'Отключить камеру',
+  'webClient.floatingCameraMinimize': 'Свернуть окно камеры',
+  'webClient.floatingCameraClose': 'Закрыть окно камеры',
+  'webClient.floatingCameraSelect': 'Выбрать камеру',
+  'webClient.floatingCameraIdleHint':
+    'Подключитесь по отдельному зашифрованному релейному каналу для просмотра удалённой камеры без прерывания управления рабочим столом.',
+  'webClient.error.sessionLimit':
+    'Достигнут лимит одновременных сеансов. Закройте существующий сеанс или фоновую камеру и повторите попытку.',
+  'webClient.floatingCameraStarting': 'Запуск сеанса камеры…',
+  'webClient.floatingCameraConnecting': 'Подключение камеры',
+  'webClient.floatingCameraAwaitingAuth': 'Камера ждёт подтверждения',
+  'webClient.floatingCameraLive': 'Камера активна',
+  'webClient.floatingCameraRestore': 'Показать окно камеры',
 };

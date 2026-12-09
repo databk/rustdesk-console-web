@@ -273,6 +273,11 @@ test('独立文件授权拒绝不会建立连接或显示假已连接', async ()
   expect(status).toHaveBeenLastCalledWith(
     expect.objectContaining({ state: 'failed', error: 'authorization' }),
   );
+  mockAuthorizeFile.mockRejectedValueOnce({ response: { status: 429 } });
+  await act(async () => ref.current?.connect());
+  expect(status).toHaveBeenLastCalledWith(
+    expect.objectContaining({ state: 'failed', error: 'sessionLimit' }),
+  );
 });
 test('文件申请等待时取消，旧授权到达后结束，不能复活文件会话', async () => {
   act(() => ref.current?.disconnect());

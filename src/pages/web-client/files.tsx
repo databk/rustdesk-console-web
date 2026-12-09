@@ -464,7 +464,9 @@ export const FilePanel = forwardRef<
           ? 'authorization'
           : webClientHttpStatus(cause) === 401
             ? 'sessionExpired'
-            : 'files',
+            : webClientHttpStatus(cause) === 429
+              ? 'sessionLimit'
+              : 'files',
       );
     }
   };

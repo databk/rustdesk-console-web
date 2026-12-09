@@ -45,3 +45,22 @@ test.each([zh, en, pt, ru])(
     expect(locale['webClient.legacyCompatibility']).toContain('nightly');
   },
 );
+
+test('在阻断 pointerdown 冒泡的浮窗容器内点击外部时可收起已固定的旧版加密说明', () => {
+  const text = (key: string, fallback: string) =>
+    en[`webClient.${key}` as keyof typeof en] || fallback;
+  render(
+    <div onPointerDown={(event) => event.stopPropagation()}>
+      <LegacyEncryptionNotice text={text} context="desktop" />
+      <button type="button">Outside inside tool window</button>
+    </div>,
+  );
+  fireEvent.click(
+    screen.getByRole('button', { name: en['webClient.legacyBadge'] }),
+  );
+  expect(screen.getByRole('note')).toBeTruthy();
+  fireEvent.pointerDown(
+    screen.getByRole('button', { name: 'Outside inside tool window' }),
+  );
+  expect(screen.queryByRole('note')).toBeNull();
+});

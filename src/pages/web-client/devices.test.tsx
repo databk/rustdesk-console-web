@@ -464,6 +464,7 @@ test('摄像头快捷按钮按逐设备 can_view_camera 门控，在网格和列
     name: '办公室',
     os: 'Windows',
     group: undefined,
+    canViewCamera: true,
     mode: 'camera',
   });
 
@@ -479,6 +480,18 @@ test('摄像头快捷按钮按逐设备 can_view_camera 门控，在网格和列
     name: '办公室',
     os: 'Windows',
     group: undefined,
+    canViewCamera: true,
     mode: 'camera',
   });
+
+  // Desktop launch carries canViewCamera: false for unauthorized devices so in-session camera popup stays hidden
+  onConnectWithMeta.mockClear();
+  fireEvent.click(screen.getByRole('button', { name: /实验室/ }));
+  expect(onConnectWithMeta).toHaveBeenCalledWith(
+    expect.objectContaining({
+      id: '987654321',
+      mode: 'desktop',
+      canViewCamera: false,
+    }),
+  );
 });

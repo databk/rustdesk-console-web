@@ -1,0 +1,232 @@
+.cameraDialog {
+  top: 96px;
+  right: 16px;
+  width: 480px;
+  height: 340px;
+
+  > .header {
+    gap: 4px;
+
+    > button:not(.dragHandle) {
+      flex-shrink: 0;
+    }
+
+    > .dragHandle {
+      flex: 1 1 0;
+      min-width: 0;
+      overflow: hidden;
+    }
+  }
+}
+
+.dragHandle {
+  > strong {
+    flex-shrink: 0;
+  }
+
+  > small {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
+
+.subbar {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 10px;
+  background: var(--wc-chrome-hover);
+  border-bottom: 1px solid var(--wc-chrome-divider);
+
+  [data-legacy-notice] {
+    position: static;
+
+    [role="note"] {
+      top: calc(100% + 4px);
+      right: 8px;
+      left: 8px;
+      width: auto;
+      max-width: none;
+      max-height: 132px;
+      overflow-y: auto;
+    }
+  }
+}
+
+.cameraSelect {
+  flex: 0 1 140px;
+  min-width: 0;
+  max-width: 160px;
+  height: 24px;
+  padding: 0 6px;
+  color: var(--wc-chrome-text);
+  font-size: 12px;
+  background: var(--wc-control-bg);
+  border: 1px solid var(--wc-chrome-border);
+  border-radius: 6px;
+}
+
+.statusChip {
+  flex-shrink: 0;
+  max-width: 100%;
+  padding: 2px 7px;
+  overflow: hidden;
+  color: var(--wc-chrome-muted);
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  background: var(--wc-control-bg);
+  border: 1px solid var(--wc-chrome-border);
+  border-radius: 999px;
+
+  &[data-connected="true"] {
+    color: var(--wc-success);
+    background: var(--wc-success-bg);
+    border-color: var(--wc-success-border);
+  }
+}
+
+.viewport {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #0b0f17;
+}
+
+.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.overlayInner {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  max-width: 300px;
+  margin: auto;
+  color: #f1f5f9;
+  text-align: center;
+}
+
+.idleIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  color: #93c5fd;
+  font-size: 20px;
+  background: rgba(59, 130, 246, 0.16);
+  border: 1px solid rgba(96, 165, 250, 0.3);
+  border-radius: 12px;
+}
+
+.titleText {
+  margin: 0;
+  color: #f8fafc;
+  font-weight: 500;
+  font-size: 13px;
+}
+
+.hintText {
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.relayBadge {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  margin: 0;
+  padding: 2px 8px;
+  color: #cbd5e1;
+  font-size: 11px;
+  background: rgba(148, 163, 184, 0.14);
+  border-radius: 999px;
+}
+
+.errorText {
+  margin: 0;
+  color: #fca5a5;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.authForm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+}
+
+.rememberCheck {
+  color: #cbd5e1;
+  font-size: 12px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 2px;
+}
+
+.sessionList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.sessionBtn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 10px;
+  color: #f8fafc;
+  font-size: 12px;
+  background: rgba(148, 163, 184, 0.14);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 8px;
+  cursor: pointer;
+
+  &:hover {
+    background: rgba(59, 130, 246, 0.24);
+    border-color: rgba(96, 165, 250, 0.55);
+  }
+}
