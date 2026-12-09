@@ -1119,7 +1119,23 @@ globalThis.onmessage = (event: MessageEvent<Command>) => {
       post({ type: 'error', code: 'configuration' });
       return;
     }
-    void session.connect(command.profile, command.id, undefined, command.mode);
+    if (
+      command.grant.kind === 'file' ||
+      (command.grant.kind &&
+        command.mode &&
+        command.grant.kind !== command.mode)
+    ) {
+      post({ type: 'error', code: 'authorization' });
+      post({ type: 'state', state: 'failed' });
+      return;
+    }
+    const effectiveMode: 'desktop' | 'camera' =
+      command.grant.kind === 'camera'
+        ? 'camera'
+        : command.grant.kind === 'desktop'
+          ? 'desktop'
+          : (command.mode ?? 'desktop');
+    void session.connect(command.profile, command.id, undefined, effectiveMode);
   } else if (command.type === 'change-resolution') {
     if (
       !Number.isSafeInteger(command.request) ||

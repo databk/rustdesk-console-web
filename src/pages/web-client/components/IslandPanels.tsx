@@ -13,7 +13,7 @@ import type { hbb } from '@/features/web-client/protocol';
 import type { SessionCommand } from '@/features/web-client/worker/contract';
 import type { WebRtcRouteInfo } from '@/features/web-client/worker/webrtc-bridge';
 import type { AdvancedTools } from '../advanced-tools';
-import type { IslandDockEdge, TextFn, ToolName } from '../types';
+import type { IslandDockEdge, SessionMode, TextFn, ToolName } from '../types';
 import { AudioIslandPanel } from './panels/AudioIslandPanel';
 import { ClipboardIslandPanel } from './panels/ClipboardIslandPanel';
 import { DisplayIslandPanel } from './panels/DisplayIslandPanel';
@@ -22,6 +22,7 @@ import { SessionIslandPanel } from './panels/SessionIslandPanel';
 
 export interface IslandPanelsProps {
   tool?: ToolName;
+  sessionMode?: SessionMode;
   onClose?: () => void;
   text: TextFn;
   id: string;
@@ -151,6 +152,7 @@ export function IslandPanels(props: IslandPanelsProps) {
       />
       <DisplayIslandPanel
         open={tool === 'display'}
+        sessionMode={props.sessionMode}
         onClose={props.onClose}
         text={props.text}
         connected={props.connected}

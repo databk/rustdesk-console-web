@@ -14,6 +14,8 @@ export default {
     'Utilisez « Saisir au clavier » pour les écrans de connexion bloquant le collage.',
   'webClient.clipboardWorkbench': 'Envoyer du texte à distance',
   'webClient.closeTab': 'Fermer la session',
+  'webClient.connectCamera': 'Voir la caméra',
+  'webClient.connectionMode': 'Mode de connexion',
   'webClient.dockDragHandle': 'Glisser pour déplacer ou ancrer la barre',
   'webClient.dockLeft': 'Gauche',
   'webClient.dockPosition': 'Ancrage de la barre',
@@ -27,6 +29,8 @@ export default {
   'webClient.macroRunDialog': 'Boîte Exécuter',
   'webClient.macroShowDesktop': 'Afficher le bureau',
   'webClient.macroTaskManager': 'Gestionnaire des tâches',
+  'webClient.modeCamera': 'Caméra',
+  'webClient.modeDesktop': 'Bureau',
   'webClient.newSessionTab': 'Nouvelle session',
   'webClient.privacyMode': 'Mode confidentialité',
   'webClient.privacyModeExitedByPeer':

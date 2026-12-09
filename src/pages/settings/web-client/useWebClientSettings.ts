@@ -726,6 +726,7 @@ export function useWebClientSettings() {
   const fallbackViewer: API.WebClientViewerPermissions = {
     canConnect: access.canWebClientConnect,
     canFileTransfer: access.canWebClientFileTransfer,
+    canViewCamera: access.canWebClientViewCamera,
     canManageRoles: access.isSuperAdmin,
   };
   const viewer: API.WebClientViewerPermissions =

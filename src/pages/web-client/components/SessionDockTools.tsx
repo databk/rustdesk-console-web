@@ -12,13 +12,14 @@ import {
   formatTransportFallback,
   formatTransportHudBadge,
 } from '../transport-display';
-import type { IslandDockEdge, TextFn, ToolName } from '../types';
+import type { IslandDockEdge, SessionMode, TextFn, ToolName } from '../types';
 import { IslandPanels } from './IslandPanels';
 
 export function SessionDockTools({
   generationKey,
   noticesId,
   visible,
+  sessionMode,
   tool,
   onSelectTool,
   onCloseTool,
@@ -49,6 +50,7 @@ export function SessionDockTools({
   generationKey: number;
   noticesId: string;
   visible: boolean;
+  sessionMode?: SessionMode;
   tool?: ToolName;
   onSelectTool: (tool?: ToolName) => void;
   onCloseTool: () => void;
@@ -164,6 +166,7 @@ export function SessionDockTools({
     >
       <IslandPanels
         tool={tool}
+        sessionMode={sessionMode}
         onClose={onCloseTool}
         text={text}
         id={lifecycle.id}

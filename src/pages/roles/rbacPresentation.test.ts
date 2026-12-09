@@ -50,6 +50,7 @@ const PERMISSION_CODES = [
   'roles.delete',
   'web_client.connect',
   'web_client.file_transfer',
+  'web_client.view_camera',
 ] as const;
 
 const RESOURCE_CODES = [

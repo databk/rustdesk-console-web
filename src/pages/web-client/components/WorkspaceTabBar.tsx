@@ -1,4 +1,5 @@
 import {
+  CameraOutlined,
   CloseOutlined,
   DesktopOutlined,
   PlusOutlined,
@@ -51,6 +52,10 @@ export function WorkspaceTabBar({
               ? 'failed'
               : 'connecting';
           const title = summary?.deviceName || tab.deviceName || tab.targetId;
+          const isCamera = tab.mode === 'camera';
+          const accessibleTitle = isCamera
+            ? `${title} · ${text('modeCamera', 'Camera')}`
+            : title;
           return (
             <div
               key={tab.key}
@@ -63,11 +68,15 @@ export function WorkspaceTabBar({
                 role="tab"
                 aria-selected={isActive}
                 className={styles.tabSelectBtn}
-                title={`${title} (${tab.targetId})`}
+                title={`${accessibleTitle} (${tab.targetId})`}
                 onClick={() => onSelect(tab.key)}
               >
                 <i className={styles.tabDot} data-state={dotState} />
-                <DesktopOutlined />
+                {isCamera ? (
+                  <CameraOutlined aria-hidden="true" />
+                ) : (
+                  <DesktopOutlined aria-hidden="true" />
+                )}
                 <span>{title}</span>
                 {summary?.recording && <i className={styles.tabRecDot} />}
                 {(summary?.unread ?? 0) > 0 && (
@@ -77,7 +86,7 @@ export function WorkspaceTabBar({
               <button
                 type="button"
                 className={styles.tabCloseBtn}
-                aria-label={`${text('closeTab', 'Close session')} ${title}`}
+                aria-label={`${text('closeTab', 'Close session')} ${accessibleTitle}`}
                 title={text('disconnect', 'Disconnect')}
                 onClick={() => onClose(tab.key)}
               >

@@ -420,6 +420,7 @@ declare namespace API {
     status?: PeerStatus;
     is_online?: boolean;
     last_online?: string | null;
+    can_view_camera?: boolean;
     info?: DeviceSysInfo;
     presence?: DevicePresence;
     created_at?: string;
@@ -1121,6 +1122,7 @@ declare namespace API {
   type WebClientViewerPermissions = {
     canConnect: boolean;
     canFileTransfer: boolean;
+    canViewCamera?: boolean;
     canManageRoles: boolean;
   };
 

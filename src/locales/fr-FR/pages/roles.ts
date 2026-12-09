@@ -4,6 +4,8 @@ export default {
     'Connexion aux appareils distants',
   'pages.roles.permission.web_client.file_transfer':
     'Utiliser le canal de fichiers web',
+  'pages.roles.permission.web_client.view_camera':
+    'Afficher les caméras distantes',
   'pages.roles.list': 'Liste des rôles',
   'pages.roles.name': 'Nom du rôle',
   'pages.roles.note': 'Note',

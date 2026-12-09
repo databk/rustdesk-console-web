@@ -127,6 +127,14 @@ export default {
   'webClient.error.password':
     'The remote device rejected this password. Please try again.',
   'webClient.error.denied': 'The remote device rejected or ended the session.',
+  'webClient.error.noCamera':
+    'No available camera was detected on the remote device.',
+  'webClient.error.cameraDenied':
+    'Camera viewing is disabled on the remote device. Enable camera permission in remote RustDesk security settings.',
+  'webClient.error.cameraUnsupported':
+    'The remote device does not support viewing the camera. Upgrade remote RustDesk to a supported version.',
+  'webClient.error.cameraServerUnsupported':
+    'This Console server version does not support viewing cameras. Upgrade the Console backend to a supported version.',
   'webClient.error.offline':
     'The remote ID is unavailable or offline on this server.',
   'webClient.error.timeout':

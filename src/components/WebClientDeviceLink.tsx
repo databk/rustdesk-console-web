@@ -6,15 +6,25 @@ export default function WebClientDeviceLink({
   id,
   autoConnect = false,
   mode = 'desktop',
+  allowed = true,
 }: {
   id: string;
   autoConnect?: boolean;
   mode?: 'desktop' | 'camera';
+  allowed?: boolean;
 }) {
   const { configuration } = useModel('webClient');
   const access = useAccess();
   const intl = useIntl();
-  if (!configuration?.enabled || !access.canWebClientConnect) return null;
+  if (
+    !configuration?.enabled ||
+    !access.canWebClientConnect ||
+    (mode === 'camera' &&
+      (!configuration.cameraSupported ||
+        !access.canWebClientViewCamera ||
+        !allowed))
+  )
+    return null;
   const label = intl.formatMessage({
     id:
       mode === 'camera' ? 'pages.devices.connectViewCamera' : 'webClient.open',

@@ -1,5 +1,6 @@
 import {
   ArrowRightOutlined,
+  CameraOutlined,
   CloseOutlined,
   DesktopOutlined,
   SafetyCertificateOutlined,
@@ -14,6 +15,7 @@ import { DevicePicker } from '../devices';
 import styles from '../styles/lobby.less';
 import {
   MAX_CONCURRENT_TABS,
+  type SessionMode,
   type SessionTab,
   type SessionTabSummary,
 } from '../types';
@@ -29,6 +31,9 @@ export function LobbyView({
   connected,
   targetId,
   onTargetIdChange,
+  canViewCamera = false,
+  connectMode = 'desktop',
+  onConnectModeChange,
   webrtcEnabled,
   preferWebRtc,
   onPreferWebRtcChange,
@@ -54,6 +59,9 @@ export function LobbyView({
   connected: boolean;
   targetId: string;
   onTargetIdChange: (value: string) => void;
+  canViewCamera?: boolean;
+  connectMode?: SessionMode;
+  onConnectModeChange?: (mode: SessionMode) => void;
   webrtcEnabled: boolean;
   preferWebRtc: boolean;
   onPreferWebRtcChange: (checked: boolean) => void;
@@ -72,6 +80,7 @@ export function LobbyView({
     name?: string;
     os?: string;
     group?: string;
+    mode?: SessionMode;
   }) => void;
   activeTabs?: SessionTab[];
   tabSummaries?: Record<string, SessionTabSummary | undefined>;
@@ -103,7 +112,12 @@ export function LobbyView({
             {activeTabs.map((tab) => {
               const sum = tabSummaries?.[tab.key];
               const failed = sum?.state === 'failed';
-              const label = sum?.deviceName || tab.deviceName || tab.targetId;
+              const isCamera = tab.mode === 'camera';
+              const baseLabel =
+                sum?.deviceName || tab.deviceName || tab.targetId;
+              const label = isCamera
+                ? `${baseLabel} · ${text('modeCamera', 'Camera')}`
+                : baseLabel;
               return (
                 <span
                   key={tab.key}
@@ -120,6 +134,7 @@ export function LobbyView({
                       data-connected={!!sum?.connected}
                       data-failed={failed}
                     />
+                    {isCamera && <CameraOutlined aria-hidden="true" />}
                     <span>{label}</span>
                   </button>
                   <button
@@ -205,7 +220,33 @@ export function LobbyView({
             />
           </div>
 
-          {webrtcEnabled && (
+          {canViewCamera && onConnectModeChange && (
+            <fieldset
+              className={styles.modeSegment}
+              aria-label={text('connectionMode', 'Connection mode')}
+            >
+              <button
+                type="button"
+                aria-pressed={connectMode === 'desktop'}
+                disabled={activeSession}
+                onClick={() => onConnectModeChange('desktop')}
+              >
+                <DesktopOutlined aria-hidden="true" />
+                <span>{text('modeDesktop', 'Desktop')}</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={connectMode === 'camera'}
+                disabled={activeSession}
+                onClick={() => onConnectModeChange('camera')}
+              >
+                <CameraOutlined aria-hidden="true" />
+                <span>{text('modeCamera', 'Camera')}</span>
+              </button>
+            </fieldset>
+          )}
+
+          {webrtcEnabled && connectMode !== 'camera' && (
             <div className={styles.webrtcTogglePill}>
               <label htmlFor="web-client-prefer-webrtc">
                 {preferWebRtc ? <ThunderboltOutlined /> : <SwapOutlined />}
@@ -241,7 +282,7 @@ export function LobbyView({
               'The remote device must approve the connection, or you can use its password.',
             )}
           </span>
-          {webrtcEnabled && (
+          {webrtcEnabled && connectMode !== 'camera' && (
             <span>
               {preferWebRtc
                 ? text(
@@ -317,6 +358,7 @@ export function LobbyView({
       {!activeSession && (
         <DevicePicker
           disabled={!ready || connectDisabled}
+          canViewCamera={canViewCamera}
           onConnect={(id) => onConnect(id)}
           onConnectWithMeta={onConnectWithMeta}
           onToggleFavorite={onToggleFavorite}

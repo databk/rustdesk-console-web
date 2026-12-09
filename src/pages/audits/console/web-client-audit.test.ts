@@ -46,6 +46,23 @@ test('网页审计只翻译固定操作，明确浏览器报告来源', () => {
     webClientAuditContext({
       guid: 'a',
       target_type: 'web_client_session',
+      after_state: {
+        source: 'server',
+        targetId: '123',
+        kind: 'camera',
+        event: 'request_allowed',
+      },
+    }),
+  ).toEqual({
+    source: 'server',
+    targetId: '123',
+    kind: 'camera',
+    event: 'request_allowed',
+  });
+  expect(
+    webClientAuditContext({
+      guid: 'a',
+      target_type: 'web_client_session',
       after_state: JSON.stringify({
         source: 'server',
         targetId: '123',

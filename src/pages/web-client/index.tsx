@@ -21,6 +21,7 @@ import workspaceStyles from './styles/workspace.less';
 import { readPreferWebRtc, writePreferWebRtc } from './transport-display';
 import {
   MAX_CONCURRENT_TABS,
+  type SessionMode,
   type SessionTab,
   type SessionTabSummary,
 } from './types';
@@ -45,6 +46,12 @@ export default function WebClientPage() {
   const account = initialState?.currentUser?.guid;
   const access = createAccess(initialState);
   const canConnect = !!account && access.canWebClientConnect;
+  const canViewCamera = Boolean(
+    account &&
+      configuration?.enabled &&
+      configuration.cameraSupported &&
+      access.canWebClientViewCamera,
+  );
 
   const isDark =
     initialState?.settings?.navTheme === 'realDark' ||
@@ -57,6 +64,11 @@ export default function WebClientPage() {
   );
 
   const [id, setId] = useState(() => queryParams.get('id') || '');
+  const [connectMode, setConnectMode] = useState<SessionMode>(() =>
+    canViewCamera && queryParams.get('mode') === 'camera'
+      ? 'camera'
+      : 'desktop',
+  );
   const [preferWebRtc, setPreferWebRtc] = useState<boolean>(() =>
     readPreferWebRtc(),
   );
@@ -68,6 +80,9 @@ export default function WebClientPage() {
   const primaryGeneration = useRef(0);
   const tabSeq = useRef(0);
   const prevSearchRef = useRef(location.search);
+  const modeSyncedSearchRef = useRef<string | undefined>(
+    canViewCamera ? location.search : undefined,
+  );
   const prevAccountRef = useRef(account);
 
   const [primaryReady, setPrimaryReady] = useState(false);
@@ -222,8 +237,27 @@ export default function WebClientPage() {
     };
     const nextParams = new URLSearchParams(location.search);
     setId(nextParams.get('id') || '');
+    modeSyncedSearchRef.current = canViewCamera ? location.search : undefined;
+    setConnectMode(
+      canViewCamera && nextParams.get('mode') === 'camera'
+        ? 'camera'
+        : 'desktop',
+    );
     resetAllSessions();
-  }, [location.search, account, resetAllSessions]);
+  }, [location.search, account, canViewCamera, resetAllSessions]);
+
+  useEffect(() => {
+    if (!canViewCamera) {
+      if (connectMode === 'camera') setConnectMode('desktop');
+      return;
+    }
+    if (modeSyncedSearchRef.current !== location.search) {
+      modeSyncedSearchRef.current = location.search;
+      if (new URLSearchParams(location.search).get('mode') === 'camera') {
+        setConnectMode('camera');
+      }
+    }
+  }, [canViewCamera, connectMode, location.search]);
 
   useEffect(() => {
     if (!configuration?.enabled || !canConnect) {
@@ -322,8 +356,17 @@ export default function WebClientPage() {
       if (!configuration?.enabled || !canConnect) return;
       const trimmed = targetId.trim();
       if (!trimmed) return;
+      const desiredMode: SessionMode = meta?.mode ?? connectMode;
       automaticConnection.current.attempted = true;
       setId(trimmed);
+      if (desiredMode === 'camera' && !canViewCamera) {
+        setPrimaryError(
+          configuration.cameraSupported
+            ? 'authorization'
+            : 'cameraServerUnsupported',
+        );
+        return;
+      }
 
       const currentTabsState = tabsStateRef.current;
       const currentAllTabs = currentTabsState.primaryTab
@@ -335,6 +378,7 @@ export default function WebClientPage() {
         const alive = !sum || !['closed', 'failed'].includes(sum.state);
         return (
           alive &&
+          (tab.mode ?? 'desktop') === desiredMode &&
           tab.targetId.replace(/\s+/g, '') === trimmed.replace(/\s+/g, '')
         );
       });
@@ -366,7 +410,7 @@ export default function WebClientPage() {
           os: meta?.os,
           createdAt: Date.now(),
           forceRelay: meta?.forceRelay,
-          mode: meta?.mode,
+          mode: desiredMode,
           isPrimary: true,
         };
         const nextSummaries = { ...currentTabsState.summaries };
@@ -383,7 +427,7 @@ export default function WebClientPage() {
         void primaryRef.current?.connect(trimmed, {
           deviceName: meta?.name,
           forceRelay: meta?.forceRelay,
-          mode: meta?.mode,
+          mode: desiredMode,
         });
         return;
       }
@@ -396,7 +440,7 @@ export default function WebClientPage() {
         os: meta?.os,
         createdAt: Date.now(),
         forceRelay: meta?.forceRelay,
-        mode: meta?.mode,
+        mode: desiredMode,
       };
       tabsStateRef.current = {
         ...currentTabsState,
@@ -405,7 +449,14 @@ export default function WebClientPage() {
       setExtraTabs((prev) => [...prev, nextTab]);
       setActiveTabKey(key);
     },
-    [configuration, canConnect, recent, primaryReady],
+    [
+      configuration,
+      canConnect,
+      canViewCamera,
+      connectMode,
+      recent,
+      primaryReady,
+    ],
   );
 
   useEffect(() => {
@@ -426,9 +477,9 @@ export default function WebClientPage() {
     )
       return;
     request.attempted = true;
-    const requestedMode =
-      query.get('mode') === 'camera' ? ('camera' as const) : undefined;
-    launchSession(target, requestedMode ? { mode: requestedMode } : undefined);
+    const requestedMode: SessionMode =
+      query.get('mode') === 'camera' ? 'camera' : 'desktop';
+    launchSession(target, { mode: requestedMode });
   }, [
     location.search,
     account,
@@ -518,13 +569,6 @@ export default function WebClientPage() {
   );
 
   const lobbyStateLabel = primarySummary?.state ?? 'idle';
-  const resolveLobbyMode = (target: string) => {
-    const query = new URLSearchParams(location.search);
-    return query.get('mode') === 'camera' &&
-      query.get('id')?.replace(/\s+/g, '') === target.trim().replace(/\s+/g, '')
-      ? ('camera' as const)
-      : undefined;
-  };
 
   return (
     <PageContainer title={false}>
@@ -599,6 +643,7 @@ export default function WebClientPage() {
               account={account}
               canConnect={canConnect}
               canFileTransfer={access.canWebClientFileTransfer}
+              canViewCamera={canViewCamera}
               preferWebRtc={preferWebRtc}
               surfaceRef={surface}
               fullscreen={fullscreen}
@@ -641,6 +686,7 @@ export default function WebClientPage() {
                   account={account}
                   canConnect={canConnect}
                   canFileTransfer={access.canWebClientFileTransfer}
+                  canViewCamera={canViewCamera}
                   preferWebRtc={preferWebRtc}
                   surfaceRef={surface}
                   fullscreen={fullscreen}
@@ -678,6 +724,9 @@ export default function WebClientPage() {
             connected={!!primarySummary?.connected}
             targetId={id}
             onTargetIdChange={setId}
+            canViewCamera={canViewCamera}
+            connectMode={connectMode}
+            onConnectModeChange={setConnectMode}
             webrtcEnabled={!!configuration.webrtcEnabled}
             preferWebRtc={preferWebRtc}
             onPreferWebRtcChange={(checked) => {
@@ -688,20 +737,15 @@ export default function WebClientPage() {
             onToggleFavorite={recent.toggleFavorite}
             onRemoveRecent={recent.removeRecent}
             isFavorite={recent.isFavorite}
-            onConnect={(targetId) => {
-              const target = targetId ?? id;
-              const mode = resolveLobbyMode(target);
-              launchSession(target, mode ? { mode } : undefined);
-            }}
-            onConnectWithMeta={(device) => {
-              const mode = resolveLobbyMode(device.id);
+            onConnect={(targetId) => launchSession(targetId ?? id)}
+            onConnectWithMeta={(device) =>
               launchSession(device.id, {
                 name: device.name,
                 os: device.os,
                 group: device.group,
-                ...(mode ? { mode } : {}),
-              });
-            }}
+                ...(device.mode ? { mode: device.mode } : {}),
+              })
+            }
             activeTabs={allTabs}
             tabSummaries={summaries}
             onSelectTab={setActiveTabKey}

@@ -115,6 +115,13 @@ export default {
   'webClient.error.encryption': '安全会话初始化或消息验证失败。',
   'webClient.error.password': '被控设备拒绝了该密码，请重试。',
   'webClient.error.denied': '被控端拒绝或结束了本次会话。',
+  'webClient.error.noCamera': '远端设备未检测到可用摄像头。',
+  'webClient.error.cameraDenied':
+    '远端未开启摄像头访问权限，请在被控端 RustDesk 安全设置中允许查看摄像头。',
+  'webClient.error.cameraUnsupported':
+    '远端设备不支持查看摄像头，请将被控端 RustDesk 升级至支持摄像头的版本。',
+  'webClient.error.cameraServerUnsupported':
+    '当前 Console 服务端版本不支持查看摄像头，请升级 Console 后端。',
   'webClient.error.offline': '该服务器上的设备 ID 不存在或已离线。',
   'webClient.error.timeout': '连接超时，请断开后重试。',
   'webClient.error.transport': '网络连接已中断。',

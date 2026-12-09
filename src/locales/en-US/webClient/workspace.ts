@@ -14,6 +14,8 @@ export default {
     'Use "Type as keystrokes" for login screens or password fields that block paste.',
   'webClient.clipboardWorkbench': 'Send text to remote',
   'webClient.closeTab': 'Close session',
+  'webClient.connectCamera': 'View camera',
+  'webClient.connectionMode': 'Connection mode',
   'webClient.dockDragHandle': 'Drag to move or dock toolbar',
   'webClient.dockLeft': 'Left',
   'webClient.dockPosition': 'Toolbar dock position',
@@ -27,6 +29,8 @@ export default {
   'webClient.macroRunDialog': 'Run dialog',
   'webClient.macroShowDesktop': 'Show desktop',
   'webClient.macroTaskManager': 'Task Manager',
+  'webClient.modeCamera': 'Camera',
+  'webClient.modeDesktop': 'Desktop',
   'webClient.newSessionTab': 'New session',
   'webClient.privacyMode': 'Privacy mode',
   'webClient.privacyModeExitedByPeer':

@@ -337,6 +337,16 @@ function parseSupportedPrivacyImpls(
   }
 }
 
+function parseSupportsViewCamera(platformAdditions?: string | null): boolean {
+  if (!platformAdditions) return false;
+  try {
+    const parsed = JSON.parse(platformAdditions) as Record<string, unknown>;
+    return parsed?.support_view_camera === true;
+  } catch {
+    return false;
+  }
+}
+
 export class RemoteSession {
   private generation = 0;
   private state: SessionState = 'idle';
@@ -432,15 +442,16 @@ export class RemoteSession {
     this.mode = mode ?? 'desktop';
     const generation = this.generation;
     this.transition('connecting');
+    const isCamera = this.mode === 'camera';
     this.permissions = {
-      keyboard: true,
-      clipboard: true,
+      keyboard: !isCamera,
+      clipboard: !isCamera,
       audio: true,
-      file: true,
+      file: !isCamera,
       recording: true,
-      restart: true,
-      blockInput: true,
-      privacyMode: true,
+      restart: !isCamera,
+      blockInput: !isCamera,
+      privacyMode: !isCamera,
     };
     this.attempts = 0;
     this.twoFactorAttempts = 0;
@@ -461,15 +472,18 @@ export class RemoteSession {
       }
       this.sessionId = this.reuse?.sessionId ?? randomSessionId();
       // WebRTC offerer: browser P2P over ICE, optional and best-effort.
-      // File transfer channels stay on Controlled Relay so password reuse and
-      // server-side file grant lifecycles stay intact.
+      // File transfer channels and camera sessions stay on Controlled Relay so
+      // server-side revocation and grant lifecycles remain enforced in the data plane.
       let offerer: WebRtcOfferer | undefined;
       let webrtcSdpOffer = '';
-      let preRaceFallback: WebRtcFallbackReason | undefined =
-        this.kind === 'desktop' && profile.iceServers?.length
-          ? undefined
-          : 'disabled';
-      if (this.kind === 'desktop' && profile.iceServers?.length) {
+      const allowWebRtc =
+        this.kind === 'desktop' &&
+        this.mode !== 'camera' &&
+        Boolean(profile.iceServers?.length);
+      let preRaceFallback: WebRtcFallbackReason | undefined = allowWebRtc
+        ? undefined
+        : 'disabled';
+      if (allowWebRtc && profile.iceServers?.length) {
         try {
           offerer = new WebRtcOfferer(profile.iceServers, this.rtcFactory);
           this.offerer = offerer;
@@ -891,7 +905,9 @@ export class RemoteSession {
               this.events.authentication?.(false);
             if (this.rememberedUsed) {
               this.rememberedUsed = false;
-              void this.credentials?.forget();
+              if (response.error === 'Wrong Password') {
+                void this.credentials?.forget();
+              }
             }
             ++this.authenticationRequest;
             this.clearPassword();
@@ -903,9 +919,24 @@ export class RemoteSession {
               // Native click-only approval keeps this encrypted session open.
               // Repeated notices must not extend the authentication deadline.
               this.transition('awaitingApproval');
+            } else if (
+              this.mode === 'camera' &&
+              response.error === 'No permission of viewing camera'
+            ) {
+              throw new SessionError('cameraDenied');
             } else throw new SessionError('denied');
           } else if (response.peerInfo) {
             const selected = response.peerInfo.currentDisplay ?? 0;
+            if (this.kind === 'desktop' && this.mode === 'camera') {
+              if (
+                !parseSupportsViewCamera(response.peerInfo.platformAdditions)
+              ) {
+                throw new SessionError('cameraUnsupported');
+              }
+              if (!response.peerInfo.displays?.length) {
+                throw new SessionError('noCamera');
+              }
+            }
             if (
               (this.kind === 'desktop' &&
                 !response.peerInfo.displays?.length) ||
@@ -984,9 +1015,11 @@ export class RemoteSession {
           throw new SessionError('denied');
         } else if (message.misc?.permissionInfo) {
           const info = message.misc.permissionInfo;
+          const isCamera = this.mode === 'camera';
           if (info.permission === hbb.PermissionInfo.Permission.Keyboard) {
-            const restored = !this.permissions.keyboard && !!info.enabled;
-            this.permissions.keyboard = !!info.enabled;
+            const nextKeyboard = !isCamera && !!info.enabled;
+            const restored = !this.permissions.keyboard && nextKeyboard;
+            this.permissions.keyboard = nextKeyboard;
             // Revoked input stays blocked, including releases. Once restored,
             // release only previously sent holds before enabling the UI again.
             if (restored)
@@ -994,20 +1027,20 @@ export class RemoteSession {
                 this.send(release);
           }
           if (info.permission === hbb.PermissionInfo.Permission.Clipboard)
-            this.permissions.clipboard = !!info.enabled;
+            this.permissions.clipboard = !isCamera && !!info.enabled;
           if (info.permission === hbb.PermissionInfo.Permission.Audio)
             this.permissions.audio = !!info.enabled;
           if (info.permission === hbb.PermissionInfo.Permission.Recording)
             this.permissions.recording = !!info.enabled;
           if (info.permission === hbb.PermissionInfo.Permission.Restart)
-            this.permissions.restart = !!info.enabled;
+            this.permissions.restart = !isCamera && !!info.enabled;
           if (info.permission === hbb.PermissionInfo.Permission.BlockInput)
-            this.permissions.blockInput = !!info.enabled;
+            this.permissions.blockInput = !isCamera && !!info.enabled;
           if (info.permission === hbb.PermissionInfo.Permission.PrivacyMode)
-            this.permissions.privacyMode = !!info.enabled;
+            this.permissions.privacyMode = !isCamera && !!info.enabled;
           if (!this.permissions.audio) this.closeVoiceCall();
           if (info.permission === hbb.PermissionInfo.Permission.File) {
-            this.permissions.file = !!info.enabled;
+            this.permissions.file = !isCamera && !!info.enabled;
             if (!this.permissions.file) {
               ++this.credentialEpoch;
               if (!this.remember) this.clearPassword();
@@ -1262,24 +1295,34 @@ export class RemoteSession {
           option:
             this.kind === 'file'
               ? undefined
-              : {
-                  disableAudio: hbb.OptionMessage.BoolOption.Yes,
-                  disableClipboard: this.clipboardEnabled
-                    ? hbb.OptionMessage.BoolOption.No
-                    : hbb.OptionMessage.BoolOption.Yes,
-                  enableFileTransfer: hbb.OptionMessage.BoolOption.No,
-                  imageQuality: hbb.ImageQuality.Balanced,
-                  showRemoteCursor:
-                    this.mode === 'camera'
+              : this.mode === 'camera'
+                ? {
+                    // RustDesk 1.4.9+/1.5.x scoped_view_camera_option rejects desktop-only BoolOptions
+                    // (disableClipboard, enableFileTransfer, showRemoteCursor) in VIEW_CAMERA sessions.
+                    disableAudio: hbb.OptionMessage.BoolOption.Yes,
+                    imageQuality: hbb.ImageQuality.Balanced,
+                    customFps: 30,
+                    supportedDecoding: decodingOptions(
+                      this.capabilities,
+                      this.codecPreference,
+                      this.trueColor,
+                    ),
+                  }
+                : {
+                    disableAudio: hbb.OptionMessage.BoolOption.Yes,
+                    disableClipboard: this.clipboardEnabled
                       ? hbb.OptionMessage.BoolOption.No
                       : hbb.OptionMessage.BoolOption.Yes,
-                  customFps: 30,
-                  supportedDecoding: decodingOptions(
-                    this.capabilities,
-                    this.codecPreference,
-                    this.trueColor,
-                  ),
-                },
+                    enableFileTransfer: hbb.OptionMessage.BoolOption.No,
+                    imageQuality: hbb.ImageQuality.Balanced,
+                    showRemoteCursor: hbb.OptionMessage.BoolOption.Yes,
+                    customFps: 30,
+                    supportedDecoding: decodingOptions(
+                      this.capabilities,
+                      this.codecPreference,
+                      this.trueColor,
+                    ),
+                  },
         },
       });
       if (
@@ -1319,6 +1362,7 @@ export class RemoteSession {
   sendInput(input: { keyEvent?: hbb.IKeyEvent; mouseEvent?: hbb.IMouseEvent }) {
     if (
       this.kind !== 'desktop' ||
+      this.mode === 'camera' ||
       this.state !== 'connected' ||
       !this.permissions.keyboard ||
       this.readOnly ||
@@ -1653,7 +1697,12 @@ export class RemoteSession {
   }
 
   setClipboardEnabled(enabled: boolean) {
-    if (this.kind !== 'desktop' || typeof enabled !== 'boolean') return false;
+    if (
+      this.kind !== 'desktop' ||
+      this.mode === 'camera' ||
+      typeof enabled !== 'boolean'
+    )
+      return false;
     this.clipboardEnabled = enabled;
     if (this.state !== 'connected') return true;
     return this.sendConnected({
@@ -1818,10 +1867,13 @@ export class RemoteSession {
             ? { customImageQuality: (options.customQuality ?? 50) << 8 }
             : {}),
           customFps: options.fps,
-          showRemoteCursor:
-            this.mode !== 'camera' && options.remoteCursor
-              ? hbb.OptionMessage.BoolOption.Yes
-              : hbb.OptionMessage.BoolOption.No,
+          ...(this.mode === 'camera'
+            ? {}
+            : {
+                showRemoteCursor: options.remoteCursor
+                  ? hbb.OptionMessage.BoolOption.Yes
+                  : hbb.OptionMessage.BoolOption.No,
+              }),
         },
       },
     });
@@ -1907,6 +1959,7 @@ export class RemoteSession {
     this.clearReuse();
     this.profile = undefined;
     this.sessionId = undefined;
+    this.mode = 'desktop';
     this.readOnly = false;
     this.sasEnabled = false;
     this.supportedPrivacyImpls = [];

@@ -74,6 +74,7 @@ export const RemoteSessionPane = forwardRef<
     account?: string;
     canConnect: boolean;
     canFileTransfer: boolean;
+    canViewCamera?: boolean;
     preferWebRtc: boolean;
     surfaceRef: React.RefObject<HTMLElement | null>;
     fullscreen: boolean;
@@ -99,6 +100,7 @@ export const RemoteSessionPane = forwardRef<
     account,
     canConnect,
     canFileTransfer,
+    canViewCamera = false,
     preferWebRtc,
     surfaceRef,
     fullscreen,
@@ -177,6 +179,7 @@ export const RemoteSessionPane = forwardRef<
     configuration,
     account,
     canConnect,
+    canViewCamera,
     preferWebRtc,
     onDisconnected,
     text,
@@ -496,6 +499,7 @@ export const RemoteSessionPane = forwardRef<
           <ConnectionStage
             id={lifecycle.id}
             deviceName={lifecycle.deviceName || lifecycle.peerHostname}
+            mode={sessionModeRef.current ?? sessionMode}
             state={lifecycle.state}
             activeSession={lifecycle.activeSession}
             displayReady={displayMedia.displayReady}
@@ -526,7 +530,9 @@ export const RemoteSessionPane = forwardRef<
                 : undefined
             }
             onRetryRelay={
-              lifecycle.id && configuration.webrtcEnabled
+              lifecycle.id &&
+              configuration.webrtcEnabled &&
+              (sessionModeRef.current ?? sessionMode) !== 'camera'
                 ? () =>
                     void lifecycle.connect(lifecycle.id, {
                       deviceName: lifecycle.deviceName,
@@ -556,6 +562,7 @@ export const RemoteSessionPane = forwardRef<
         generationKey={generation.current}
         noticesId={noticesId}
         visible={visible}
+        sessionMode={sessionModeRef.current ?? sessionMode}
         tool={tool}
         onSelectTool={chooseTool}
         onCloseTool={closeTool}
