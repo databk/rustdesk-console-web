@@ -81,7 +81,7 @@ export default {
   'pages.webClientSettings.tab.relay': 'Controlled Relay',
   'pages.webClientSettings.tab.defaultTag': 'Default',
   'pages.webClientSettings.tab.webrtc': 'WebRTC P2P Acceleration',
-  'pages.webClientSettings.tab.plannedTag': 'Stage 3 Plan',
+  'pages.webClientSettings.tab.plannedTag': 'Planned',
   'pages.webClientSettings.tab.enabledTag': 'Enabled',
   'pages.webClientSettings.tab.disabledTag': 'Off',
 
@@ -118,7 +118,7 @@ export default {
   'pages.webClientSettings.topo.rtcIceSub': 'NAT discovery & hole-punch',
   'pages.webClientSettings.topo.rtcIceInvalid': 'Invalid URI',
   'pages.webClientSettings.topo.rtcIceOff': 'Off',
-  'pages.webClientSettings.topo.rtcIcePlanned': 'Stage 3 Plan',
+  'pages.webClientSettings.topo.rtcIcePlanned': 'Planned',
   'pages.webClientSettings.topo.signaling': 'Signaling',
   'pages.webClientSettings.topo.p2pRailDisabled':
     'WebRTC P2P Disabled · All sessions use Controlled Relay',
@@ -126,8 +126,7 @@ export default {
     'WebRTC P2P Ready · Auto-fallback to hbbr if direct traversal times out',
   'pages.webClientSettings.topo.p2pRailFallback':
     'Selected device unavailable or < 1.5.0 · Falls back to hbbr relay',
-  'pages.webClientSettings.topo.p2pRailPlanned':
-    'WebRTC P2P Direct (Stage 3 Plan)',
+  'pages.webClientSettings.topo.p2pRailPlanned': 'WebRTC P2P Direct (Planned)',
   'pages.webClientSettings.topo.p2pRailPending':
     'WebRTC P2P Enabled · Signaling probe pending',
   'pages.webClientSettings.topo.p2pRailBlockedSignal':

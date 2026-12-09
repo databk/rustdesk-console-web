@@ -56,34 +56,43 @@ export default {
   'pages.user.center.security.changePasswordFailed': '密码修改失败',
   'pages.user.center.security.thirdPartyUser': '第三方登录用户不支持修改密码',
   'pages.user.center.security.noPasswordUser': '当前账户未设置密码，无法修改',
-  'pages.user.center.security.passkey.title': 'Passkey 管理',
-  'pages.user.center.security.passkey.register': '注册 Passkey',
-  'pages.user.center.security.passkey.registerSuccess': 'Passkey 注册成功',
-  'pages.user.center.security.passkey.registerFailed': '注册 Passkey 失败',
-  'pages.user.center.security.passkey.deleteSuccess': 'Passkey 已删除',
-  'pages.user.center.security.passkey.deleteFailed': '删除 Passkey 失败',
+  'pages.user.center.security.passkey.title': '通行密钥（Passkey）管理',
+  'pages.user.center.security.passkey.register': '注册通行密钥（Passkey）',
+  'pages.user.center.security.passkey.registerSuccess':
+    '通行密钥（Passkey）注册成功',
+  'pages.user.center.security.passkey.registerFailed':
+    '注册通行密钥（Passkey）失败',
+  'pages.user.center.security.passkey.deleteSuccess':
+    '通行密钥（Passkey）已删除',
+  'pages.user.center.security.passkey.deleteFailed':
+    '删除通行密钥（Passkey）失败',
   'pages.user.center.security.passkey.deleteConfirm':
-    '确定要删除此 Passkey 吗？',
+    '确定要删除此通行密钥（Passkey）吗？',
   'pages.user.center.security.passkey.name': '名称',
   'pages.user.center.security.passkey.namePlaceholder':
     '例如：MacBook Touch ID',
-  'pages.user.center.security.passkey.namePasskey': '为您的 Passkey 命名',
+  'pages.user.center.security.passkey.namePasskey':
+    '为您的通行密钥（Passkey）命名',
   'pages.user.center.security.passkey.deviceType': '设备类型',
   'pages.user.center.security.passkey.multiDevice': '多设备',
   'pages.user.center.security.passkey.singleDevice': '单设备',
   'pages.user.center.security.passkey.createdAt': '创建时间',
-  'pages.user.center.security.passkey.noCredentials': '暂无已注册的 Passkey',
-  'pages.user.center.security.passkey.tfaStatus': 'Passkey 双因素认证',
-  'pages.user.center.security.passkey.tfaEnabled': '已启用 Passkey 双因素认证',
-  'pages.user.center.security.passkey.tfaDisabled': '已禁用 Passkey 双因素认证',
+  'pages.user.center.security.passkey.noCredentials':
+    '暂无已注册的通行密钥（Passkey）',
+  'pages.user.center.security.passkey.tfaStatus':
+    '通行密钥（Passkey）双因素认证',
+  'pages.user.center.security.passkey.tfaEnabled':
+    '已启用通行密钥（Passkey）双因素认证',
+  'pages.user.center.security.passkey.tfaDisabled':
+    '已禁用通行密钥（Passkey）双因素认证',
   'pages.user.center.security.passkey.tfaToggleFailed':
-    '切换 Passkey 双因素认证失败',
+    '切换通行密钥（Passkey）双因素认证失败',
   'pages.user.center.security.tfaPreference.title': '双因素认证偏好',
   'pages.user.center.security.tfaPreference.description':
     '设置登录时验证方式的展示顺序。RustDesk 客户端无法切换验证方式，将使用第一个可用的方式。',
   'pages.user.center.security.tfaPreference.noMethods':
     '请至少启用一种双因素认证方式后再设置偏好。',
-  'pages.user.center.security.tfaPreference.passkey': 'Passkey',
+  'pages.user.center.security.tfaPreference.passkey': '通行密钥（Passkey）',
   'pages.user.center.security.tfaPreference.totp': '身份验证器',
   'pages.user.center.security.tfaPreference.email': '邮箱验证码',
   'pages.user.center.security.tfaPreference.emailMethod': '邮箱验证码',

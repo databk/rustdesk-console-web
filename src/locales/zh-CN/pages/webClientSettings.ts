@@ -1,8 +1,7 @@
 export default {
-  'pages.webClientSettings.title': '网页客户端',
-  'pages.webClientSettings.description':
-    '配置控制台网关对外提供的浏览器远控客户端',
-  'pages.webClientSettings.enabled': '启用网页客户端',
+  'pages.webClientSettings.title': '网页远控',
+  'pages.webClientSettings.description': '配置控制台网关对外提供的网页远控服务',
+  'pages.webClientSettings.enabled': '启用网页远控',
   'pages.webClientSettings.enableShort': '启用',
   'pages.webClientSettings.enabledHelp': '启用后，下方配置必须完整且有效',
   'pages.webClientSettings.unsaved': '未保存',
@@ -13,7 +12,7 @@ export default {
   'pages.webClientSettings.allowedOriginInvalid':
     '须为 https:// 或本机 http://localhost / 127.0.0.1 来源',
   'pages.webClientSettings.allowedOriginHelp':
-    '允许打开网页客户端的浏览器来源，留空自动继承常规设置中的站点前端地址',
+    '允许打开网页远控的浏览器来源，留空自动继承常规设置中的站点前端地址',
   'pages.webClientSettings.originAddInvalid':
     '格式不支持：须为 https:// 或本机 http://localhost / 127.0.0.1（非默认端口请带上端口号，不要带路径）。',
   'pages.webClientSettings.idServerUrl': 'ID 服务器（hbbs）',
@@ -45,10 +44,10 @@ export default {
   'pages.webClientSettings.relayUpstreamUrl': '中继上游地址',
   'pages.webClientSettings.relayUpstreamUrlInvalid':
     '必须是 ws:// 或 wss:// 地址',
-  'pages.webClientSettings.saveSuccess': '网页客户端配置已保存并立即生效',
-  'pages.webClientSettings.saveFailed': '网页客户端配置保存失败',
+  'pages.webClientSettings.saveSuccess': '网页远控配置已保存并立即生效',
+  'pages.webClientSettings.saveFailed': '网页远控配置保存失败',
   'pages.webClientSettings.saveIncomplete': '无法保存，请修正：{fields}',
-  'pages.webClientSettings.loadFailed': '加载网页客户端配置失败',
+  'pages.webClientSettings.loadFailed': '加载网页远控配置失败',
   'pages.webClientSettings.createdAt': '创建时间',
   'pages.webClientSettings.updatedAt': '更新时间',
   'pages.webClientSettings.validation.idServerUrl': 'ID 服务器地址无效',
@@ -70,7 +69,7 @@ export default {
   'pages.webClientSettings.tab.relay': '受控中继方案',
   'pages.webClientSettings.tab.defaultTag': '默认',
   'pages.webClientSettings.tab.webrtc': 'WebRTC P2P 加速',
-  'pages.webClientSettings.tab.plannedTag': '阶段 3 规划',
+  'pages.webClientSettings.tab.plannedTag': '规划中',
   'pages.webClientSettings.tab.enabledTag': '已开启',
   'pages.webClientSettings.tab.disabledTag': '未开启',
 
@@ -107,7 +106,7 @@ export default {
   'pages.webClientSettings.topo.rtcIceSub': '公网 NAT 探测与打洞',
   'pages.webClientSettings.topo.rtcIceInvalid': '地址格式无效',
   'pages.webClientSettings.topo.rtcIceOff': '已关闭',
-  'pages.webClientSettings.topo.rtcIcePlanned': '阶段 3 规划',
+  'pages.webClientSettings.topo.rtcIcePlanned': '规划中',
   'pages.webClientSettings.topo.signaling': '信令',
   'pages.webClientSettings.topo.p2pRailDisabled':
     'WebRTC P2P 已关闭 · 所有会话保持受控中继',
@@ -115,8 +114,7 @@ export default {
     'WebRTC P2P 已就绪 · 直连超时自动回退 hbbr',
   'pages.webClientSettings.topo.p2pRailFallback':
     '当前观察设备不支持或未就绪 · 将自动回退 hbbr 中继',
-  'pages.webClientSettings.topo.p2pRailPlanned':
-    'WebRTC P2P 直连（阶段 3 规划）',
+  'pages.webClientSettings.topo.p2pRailPlanned': 'WebRTC P2P 直连（规划中）',
   'pages.webClientSettings.topo.p2pRailPending':
     'WebRTC P2P 已开启 · 待探测信令链路',
   'pages.webClientSettings.topo.p2pRailBlockedSignal':
@@ -276,7 +274,7 @@ export default {
   'pages.webClientSettings.rtc.iceTitle': 'STUN / TURN 服务器',
   'pages.webClientSettings.rtc.iceDesc': '协助双方探测公网地址并完成打洞。',
   'pages.webClientSettings.rtc.iceField': 'ICE 服务器列表（选填）',
-  'pages.webClientSettings.rtc.stage3Persist': '全站持久化生效',
+  'pages.webClientSettings.rtc.stage3Persist': '全站生效',
   'pages.webClientSettings.rtc.siteWideDefault': '全站生效 · 内置公共 STUN',
   'pages.webClientSettings.rtc.siteWideCustom': '全站生效 · {count} 条自定义',
   'pages.webClientSettings.rtc.iceInvalid': 'ICE 格式无效',
@@ -410,7 +408,7 @@ export default {
   'pages.webClientSettings.rtc.permPolicyOff': 'WebRTC 直连：策略未开启',
   'pages.webClientSettings.rtc.checkSignaling': '被控端与信令',
   'pages.webClientSettings.rtc.signalingConsoleOnline': '已激活且在线',
-  'pages.webClientSettings.rtc.signalingReady': '在线可信令',
+  'pages.webClientSettings.rtc.signalingReady': '在线，已在 hbbs 注册',
   'pages.webClientSettings.rtc.routeFallbackVersion':
     '回退中继（版本 < 1.5.0）',
   'pages.webClientSettings.rtc.routeFallbackIceInvalid': '回退中继（ICE 无效）',
@@ -429,7 +427,7 @@ export default {
   'pages.webClientSettings.rtc.p2pProbeBtn': '实测 P2P 握手',
   'pages.webClientSettings.rtc.p2pProbeSaveFirst': '请先点击保存后再运行实测。',
   'pages.webClientSettings.rtc.p2pProbeEnableFirst':
-    '请先开启网页客户端与 WebRTC。',
+    '请先开启网页远控与 WebRTC。',
   'pages.webClientSettings.rtc.p2pProbeNoPerm': '当前账号缺少网页远控权限。',
   'pages.webClientSettings.rtc.p2pProbing':
     '正在对被控端发起真实 WebRTC P2P 握手实测（无弹窗、不请求密码、建连即断）…',

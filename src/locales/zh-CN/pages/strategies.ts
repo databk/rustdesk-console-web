@@ -45,7 +45,7 @@ export default {
   'pages.strategies.category.av': '音视频与编解码',
   'pages.strategies.category.file': '文件与剪贴板',
   'pages.strategies.category.advanced': '高级设置',
-  'pages.strategies.category.floating': '浮动窗口',
+  'pages.strategies.category.floating': '悬浮窗',
   'pages.strategies.category.privacy': '隐私与录制',
   'pages.strategies.category.server': '服务器',
   'pages.strategies.values.yes': '是',
@@ -70,7 +70,7 @@ export default {
   'pages.strategies.option.codec-preference.value.h265': 'H265',
   'pages.strategies.option.codec-preference.value.vp8': 'VP8',
   'pages.strategies.option.codec-preference.value.vp9': 'VP9',
-  'pages.strategies.option.current-ab-name.label': '当前 AB 名称',
+  'pages.strategies.option.current-ab-name.label': '当前地址簿名称',
   'pages.strategies.option.default-connect-password.label': '默认连接密码',
   'pages.strategies.option.disable-change-id.label': '禁用修改 ID',
   'pages.strategies.option.disable-change-permanent-password.label':
@@ -79,16 +79,16 @@ export default {
   'pages.strategies.option.display-name.label': '显示名称',
   'pages.strategies.option.enable-check-update.label': '启用检查更新',
   'pages.strategies.option.enable-flutter-http-on-rust.label':
-    '启用 Flutter HTTP on Rust',
+    '使用 Rust 处理 Flutter HTTP 请求',
   'pages.strategies.option.enable-perm-change-in-accept-window.label':
-    '在接受窗口中启用权限变更',
+    '允许在连接确认窗口中调整权限',
   'pages.strategies.option.enable-port-forward-mux.label': '启用端口转发复用',
   'pages.strategies.option.enable-tcp-punch.label': '启用 TCP 打洞',
   'pages.strategies.option.enable-webrtc.label': '启用 WebRTC',
   'pages.strategies.option.file-transfer-max-files.label': '文件传输最大文件数',
   'pages.strategies.option.floating-window-svg.label': '悬浮窗 SVG',
   'pages.strategies.option.hide-elevate-button-in-accept-window.label':
-    '在接受窗口中隐藏提升按钮',
+    '在连接确认窗口中隐藏提权按钮',
   'pages.strategies.option.hide-general-settings.label': '隐藏常规设置',
   'pages.strategies.option.hide-help-cards.label': '隐藏帮助卡片',
   'pages.strategies.option.hide-network-settings.label': '隐藏网络设置',
@@ -104,14 +104,14 @@ export default {
   'pages.strategies.option.hide-username-on-card.label': '隐藏卡片上的用户名',
   'pages.strategies.option.hide-websocket-settings.label':
     '隐藏 WebSocket 设置',
-  'pages.strategies.option.hideAbTagsPanel.label': '隐藏 AB 标签面板',
+  'pages.strategies.option.hideAbTagsPanel.label': '隐藏地址簿标签面板',
   'pages.strategies.option.main-window-always-on-top.label': '主窗口始终置顶',
   'pages.strategies.option.one-way-clipboard-redirection.label':
     '单向剪贴板重定向',
   'pages.strategies.option.one-way-file-transfer.label': '单向文件传输',
-  'pages.strategies.option.peer-tab-index.label': '对端标签索引',
-  'pages.strategies.option.peer-tab-order.label': '对端标签顺序',
-  'pages.strategies.option.peer-tab-visible.label': '对端标签可见性',
+  'pages.strategies.option.peer-tab-index.label': '设备标签页索引',
+  'pages.strategies.option.peer-tab-order.label': '设备标签页顺序',
+  'pages.strategies.option.peer-tab-visible.label': '设备标签页可见性',
   'pages.strategies.option.preset-address-book-alias.label': '预设地址簿别名',
   'pages.strategies.option.preset-address-book-name.label': '预设地址簿名称',
   'pages.strategies.option.preset-address-book-note.label': '预设地址簿备注',
@@ -125,7 +125,7 @@ export default {
   'pages.strategies.option.preset-strategy-name.label': '预设策略名称',
   'pages.strategies.option.preset-user-name.label': '预设用户名',
   'pages.strategies.option.printer-incomming-job-action.label':
-    '打印机传入作业操作',
+    '收到远程打印任务时的操作',
   'pages.strategies.option.printer-incomming-job-action.value.auto': '自动',
   'pages.strategies.option.printer-incomming-job-action.value.manual': '手动',
   'pages.strategies.option.printer-selected-name.label': '打印机选定名称',
@@ -142,7 +142,7 @@ export default {
   'pages.strategies.option.remoteMenubarState.label': '远程菜单栏状态',
   'pages.strategies.option.remove-preset-password-warning.label':
     '移除预设密码警告',
-  'pages.strategies.option.use-raw-tcp-for-api.label': '使用原始 TCP for API',
+  'pages.strategies.option.use-raw-tcp-for-api.label': 'API 请求使用原生 TCP',
   'pages.strategies.option.video-save-directory.label': '视频保存目录',
   'pages.strategies.values.no': '否',
   'pages.strategies.option.access-mode.label': '访问模式',
@@ -158,7 +158,7 @@ export default {
   'pages.strategies.option.allow-auto-disconnect.label': '允许自动断开',
   'pages.strategies.option.auto-disconnect-timeout.label': '自动断开超时',
   'pages.strategies.option.allow-only-conn-window-open.label':
-    '仅允许连接窗口打开',
+    '仅在 RustDesk 窗口打开时允许连接',
   'pages.strategies.option.view_only.label': '仅查看',
   'pages.strategies.option.terminal-persistent.label': '终端持久化',
   'pages.strategies.option.allow-ask-for-note.label': '请求连接备注',
@@ -241,12 +241,10 @@ export default {
     '传出会话期间保持唤醒',
   'pages.strategies.option.disable-udp.label': '禁用 UDP',
   'pages.strategies.option.allow-websocket.label': '允许 WebSocket',
-  'pages.strategies.option.disable-floating-window.label': '禁用浮动窗口',
-  'pages.strategies.option.floating-window-size.label': '浮动窗口大小',
-  'pages.strategies.option.floating-window-untouchable.label':
-    '浮动窗口不可触摸',
-  'pages.strategies.option.floating-window-transparency.label':
-    '浮动窗口透明度',
+  'pages.strategies.option.disable-floating-window.label': '禁用悬浮窗',
+  'pages.strategies.option.floating-window-size.label': '悬浮窗大小',
+  'pages.strategies.option.floating-window-untouchable.label': '悬浮窗禁止点击',
+  'pages.strategies.option.floating-window-transparency.label': '悬浮窗透明度',
   'pages.strategies.option.enable-record-session.label': '启用会话录制',
   'pages.strategies.option.allow-auto-record-incoming.label':
     '允许自动录制传入会话',
@@ -256,14 +254,13 @@ export default {
   'pages.strategies.option.allow-kcp-congestion-control.label':
     '允许 KCP 拥塞控制',
   'pages.strategies.option.allow-scope-violation-alarm.label':
-    '允许范围违规告警',
+    '会话越权时触发告警',
   'pages.strategies.option.allow-scope-violation-close.label':
-    '允许范围违规关闭',
+    '会话越权时自动断开',
   'pages.strategies.option.allow-webrtc-congestion-control.label':
     '允许 WebRTC 拥塞控制',
   'pages.strategies.option.api-server.label': 'API 服务器',
-  'pages.strategies.option.custom-rendezvous-server.label':
-    '自定义 rendezvous 服务器',
+  'pages.strategies.option.custom-rendezvous-server.label': '自定义 ID 服务器',
   'pages.strategies.option.direct-access-port.label': '直连访问端口',
   'pages.strategies.option.enable-privacy-mode.label': '启用隐私模式',
   'pages.strategies.option.ice-servers.label': 'ICE 服务器',
@@ -313,8 +310,8 @@ export default {
     '受控会话期间',
   'pages.strategies.option.keep-screen-on.value.service-on': '服务运行时',
   'pages.strategies.option.approve-mode.value.password': '密码',
-  'pages.strategies.option.approve-mode.value.click': '点击',
-  'pages.strategies.option.approve-mode.value.password-click': '密码和点击',
+  'pages.strategies.option.approve-mode.value.click': '手动同意',
+  'pages.strategies.option.approve-mode.value.password-click': '密码或手动同意',
   'pages.strategies.option.verification-method.value.use-temporary-password':
     '临时密码',
   'pages.strategies.option.verification-method.value.use-permanent-password':

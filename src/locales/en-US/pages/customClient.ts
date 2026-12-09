@@ -62,12 +62,14 @@ export default {
   'pages.customClient.loadFailed': 'Failed to load builds',
   'pages.customClient.retry': 'Retry',
   'pages.customClient.githubToken': 'GitHub Token',
-  'pages.customClient.githubTokenTip': 'Generator Repository',
+  'pages.customClient.githubTokenTip':
+    'Fine-grained token scoped to the generator repository with Actions read/write permission (or classic token with repo scope)',
   'pages.customClient.generatorRepo': 'Generator Repository',
   'pages.customClient.generatorRef': 'Generator Branch/Tag',
   'pages.customClient.signingKeys': 'Signing Keys',
   'pages.customClient.signingPublicKey': 'Signing Public Key',
-  'pages.customClient.signingPublicKeyTip': 'Regenerate',
+  'pages.customClient.signingPublicKeyTip':
+    'Ed25519 public key, auto-derived from the private key',
   'pages.customClient.signingKeyRegenerateNotice':
     'Regenerating the signing key will invalidate existing custom clients.',
   'pages.customClient.regenerateSigningKey': 'Regenerate Signing Key',

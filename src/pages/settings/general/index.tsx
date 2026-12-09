@@ -418,10 +418,22 @@ const GeneralSettings: React.FC = () => {
         showIcon
         style={{ marginBottom: 16 }}
         message={
-          <FormattedMessage
-            id="pages.settings.generalSection.deviceCloneIsolationWarning"
-            defaultMessage="Do not toggle this off casually after enabling. Legacy mode cannot resolve the derived records and may create duplicate or merged devices. Back up the database before enabling. See docs/clone-isolation.md."
-          />
+          <>
+            <FormattedMessage
+              id="pages.settings.generalSection.deviceCloneIsolationWarning"
+              defaultMessage="Do not toggle this off casually after enabling. Legacy mode cannot resolve the derived records and may create duplicate or merged devices. Back up the database before enabling."
+            />{' '}
+            <a
+              href="https://github.com/databk/rustdesk-console/blob/main/docs/clone-isolation.md"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <FormattedMessage
+                id="pages.settings.generalSection.deviceCloneIsolationGuide"
+                defaultMessage="View enable & rollback guide"
+              />
+            </a>
+          </>
         }
       />
       <Form.Item

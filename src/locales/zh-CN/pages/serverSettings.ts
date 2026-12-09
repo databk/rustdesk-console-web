@@ -28,9 +28,9 @@ export default {
     '配置控制台与 hbbs/hbbr 管理接口的连接方式',
   'pages.serverManagementSettings.url': '管理接口地址',
   'pages.serverManagementSettings.urlInvalid':
-    '必须是不带路径的 HTTP(S) origin，例如 http://hbbs:21120',
+    '仅填写协议、主机和可选端口（不含路径、凭据、查询参数或锚点），例如 http://hbbs:21120',
   'pages.serverManagementSettings.urlHelp':
-    'hbbs 管理接口的 HTTP(S) origin，留空表示禁用服务器管理。',
+    'hbbs 管理接口地址，仅填写协议、主机和可选端口（例如 http://hbbs:21120），留空表示禁用服务器管理。',
   'pages.serverManagementSettings.token': '管理令牌',
   'pages.serverManagementSettings.tokenRequired': '设置地址时必须填写管理令牌',
   'pages.serverManagementSettings.tokenTooShort': '令牌长度至少 32 个字符',

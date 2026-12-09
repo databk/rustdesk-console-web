@@ -47,7 +47,9 @@ export default {
   'pages.settings.generalSection.deviceCloneIsolation':
     'Device Clone Isolation',
   'pages.settings.generalSection.deviceCloneIsolationWarning':
-    'Do not toggle this off casually after enabling. Legacy mode cannot resolve the derived records and may create duplicate or merged devices. Back up the database before enabling. See docs/clone-isolation.md.',
+    'Do not toggle this off casually after enabling. Legacy mode cannot resolve the derived records and may create duplicate or merged devices. Back up the database before enabling.',
+  'pages.settings.generalSection.deviceCloneIsolationGuide':
+    'View enable & rollback guide',
   'pages.settings.generalSection.deviceCloneIsolationExtra':
     'Separate cloned clients that share a UUID but have different RustDesk IDs. Off by default.',
 };

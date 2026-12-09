@@ -62,12 +62,14 @@ export default {
   'pages.customClient.loadFailed': 'No se pudieron cargar las compilaciones',
   'pages.customClient.retry': 'Reintentar',
   'pages.customClient.githubToken': 'Token de GitHub',
-  'pages.customClient.githubTokenTip': 'Repositorio generador',
+  'pages.customClient.githubTokenTip':
+    'Token detallado limitado al repositorio generador con permiso de lectura/escritura en Actions (o token clásico con alcance repo)',
   'pages.customClient.generatorRepo': 'Repositorio generador',
   'pages.customClient.generatorRef': 'Rama/etiqueta del generador',
   'pages.customClient.signingKeys': 'Claves de firma',
   'pages.customClient.signingPublicKey': 'Clave pública de firma',
-  'pages.customClient.signingPublicKeyTip': 'Regenerar',
+  'pages.customClient.signingPublicKeyTip':
+    'Clave pública Ed25519 derivada automáticamente de la clave privada',
   'pages.customClient.signingKeyRegenerateNotice':
     'Si regeneras la clave de firma, los clientes personalizados existentes dejarán de ser válidos.',
   'pages.customClient.regenerateSigningKey': 'Regenerar clave de firma',

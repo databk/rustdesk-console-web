@@ -83,7 +83,7 @@ export default {
   'webClient.twoFactorSubmit': '验证',
   'webClient.approval': '也可以等待对方同意连接。',
   'webClient.notice':
-    '仅连接配置的服务器；仍需原生密码或本机批准。扩展功能受远端权限和浏览器能力限制。',
+    '仅连接配置的服务器；仍需设备密码或远端手动批准。扩展功能受远端权限和浏览器能力限制。',
   'webClient.desktop': '远程桌面，点击聚焦后发送键盘和鼠标操作。',
   'webClient.clipboardDenied': '被控端已禁用剪贴板。',
   'webClient.sendText': '发送文本输入',
@@ -96,7 +96,7 @@ export default {
   'webClient.touchZoom': '缩放后平移',
   'webClient.zoomReset': '重置缩放',
   'webClient.touchNotice':
-    '轻点定位并点击，移动拖动，长按右键；双指仅缩放本地画面。滚轮请选择“远端滚动”。输入法组合完成后显式发送文本。',
+    '轻点点击，移动拖动，长按右键；双指仅缩放本地画面。滚轮请选择“远端滚动”；输入中文请使用屏幕键盘的“文字输入”发送。',
   'webClient.connectDevice': '连接设备',
   'webClient.connectionApproval': '使用设备密码，或等待对方同意连接。',
   'webClient.sessionAlerts': '连接提示',

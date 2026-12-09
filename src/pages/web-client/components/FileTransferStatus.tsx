@@ -134,6 +134,9 @@ export function FileTransferStatus({
 
   const pendingProgress =
     progress && !['done', 'skipped', 'cancelled'].includes(progress.phase);
+  const showProgress =
+    pendingProgress &&
+    !(progress?.phase === 'error' && (choosing || !!localConflictName));
   const rateSuffix =
     progress && activeTransfer && rateState.id === progress.id
       ? formatTransferRate(progress, rateState.samples, rateState.now)
@@ -143,7 +146,7 @@ export function FileTransferStatus({
     <>
       {(pendingProgress || busy) && (
         <div className={styles.fileStatusBar} role="status" data-file-status>
-          {pendingProgress && progress ? (
+          {showProgress && progress ? (
             <>
               <span className={styles.fileProgressName} title={progress.name}>
                 {progress.name} ·{' '}
@@ -160,7 +163,11 @@ export function FileTransferStatus({
               </small>
             </>
           ) : (
-            <span>{text('filePhase.waiting', 'Waiting')}</span>
+            <span>
+              {localConflictName
+                ? text('filePhase.conflict', 'Name conflict')
+                : text('filePhase.waiting', 'Waiting')}
+            </span>
           )}
           {(busy || choosing) && (
             <Button size="small" onClick={onCancelTransfer}>

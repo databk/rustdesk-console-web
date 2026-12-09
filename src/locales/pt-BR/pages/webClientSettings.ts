@@ -85,7 +85,7 @@ export default {
   'pages.webClientSettings.tab.relay': 'Relay Controlado',
   'pages.webClientSettings.tab.defaultTag': 'Padrão',
   'pages.webClientSettings.tab.webrtc': 'Aceleração WebRTC P2P',
-  'pages.webClientSettings.tab.plannedTag': 'Fase 3',
+  'pages.webClientSettings.tab.plannedTag': 'Planejado',
   'pages.webClientSettings.tab.enabledTag': 'Ativado',
   'pages.webClientSettings.tab.disabledTag': 'Desativado',
 
@@ -122,7 +122,7 @@ export default {
   'pages.webClientSettings.topo.rtcIceSub': 'Descoberta NAT e P2P',
   'pages.webClientSettings.topo.rtcIceInvalid': 'URI inválida',
   'pages.webClientSettings.topo.rtcIceOff': 'Desativado',
-  'pages.webClientSettings.topo.rtcIcePlanned': 'Plano Fase 3',
+  'pages.webClientSettings.topo.rtcIcePlanned': 'Planejado',
   'pages.webClientSettings.topo.signaling': 'Sinalização',
   'pages.webClientSettings.topo.p2pRailDisabled':
     'WebRTC P2P desativado · Todas as sessões usam Relay Controlado',
@@ -131,7 +131,7 @@ export default {
   'pages.webClientSettings.topo.p2pRailFallback':
     'Dispositivo indisponível ou < 1.5.0 · Fallback para relay hbbr',
   'pages.webClientSettings.topo.p2pRailPlanned':
-    'WebRTC P2P direto (Plano Fase 3)',
+    'WebRTC P2P direto (planejado)',
   'pages.webClientSettings.topo.p2pRailPending':
     'WebRTC P2P ativado · Aguardando teste de sinalização',
   'pages.webClientSettings.topo.p2pRailBlockedSignal':

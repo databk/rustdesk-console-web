@@ -128,9 +128,9 @@ export default {
   'webClient.error.protocol': '被控端返回了不支持的协议消息。',
   'webClient.error.overload': '会话数据超出缓冲限制，已安全断开。',
   'webClient.error.unsupported':
-    '需要 HTTPS 及支持 WebCodecs 视频解码的浏览器。Android/iOS 真机兼容性仍需逐机验证。',
+    '需要 HTTPS 及支持 WebCodecs 视频解码的现代浏览器（移动浏览器兼容性视设备而定）。',
   'webClient.error.media': '画面解码停止，请断开并重新连接。',
-  'webClient.error.worker': '网页远控 Worker 加载失败，请检查部署资源。',
+  'webClient.error.worker': '网页远控组件加载失败，请刷新页面或检查部署资源。',
   'webClient.error.clipboard':
     '剪贴板数据无效、超限或浏览器拒绝访问。文字上限 1 MiB，PNG 上限 4 MiB。',
   'webClient.error.fullscreen': '当前浏览器环境不允许全屏。',

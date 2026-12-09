@@ -50,7 +50,9 @@ export default {
   'pages.settings.generalSection.deviceCloneIsolation':
     'Aislamiento de dispositivos clonados',
   'pages.settings.generalSection.deviceCloneIsolationWarning':
-    'No lo desactives a la ligera una vez activado. El modo antiguo no puede resolver los registros derivados y puede crear dispositivos duplicados o fusionados. Haz una copia de seguridad de la base de datos antes de activarlo. Consulta docs/clone-isolation.md.',
+    'No lo desactives a la ligera una vez activado. El modo antiguo no puede resolver los registros derivados y puede crear dispositivos duplicados o fusionados. Haz una copia de seguridad de la base de datos antes de activarlo.',
+  'pages.settings.generalSection.deviceCloneIsolationGuide':
+    'Ver guía de activación y reversión',
   'pages.settings.generalSection.deviceCloneIsolationExtra':
     'Separa los clientes clonados que comparten un UUID pero tienen distintos ID de RustDesk. Desactivado de forma predeterminada.',
 };

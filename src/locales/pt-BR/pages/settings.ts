@@ -48,7 +48,9 @@ export default {
   'pages.settings.generalSection.deviceCloneIsolation':
     'Isolamento de Clones de Dispositivos',
   'pages.settings.generalSection.deviceCloneIsolationWarning':
-    'Não desative casualmente após habilitar. O modo legado não consegue resolver os registros derivados e pode criar dispositivos duplicados ou mesclados. Faça backup do banco de dados antes de habilitar. Veja docs/clone-isolation.md.',
+    'Não desative casualmente após habilitar. O modo legado não consegue resolver os registros derivados e pode criar dispositivos duplicados ou mesclados. Faça backup do banco de dados antes de habilitar.',
+  'pages.settings.generalSection.deviceCloneIsolationGuide':
+    'Ver guia de ativação e reversão',
   'pages.settings.generalSection.deviceCloneIsolationExtra':
     'Separar clientes clonados que compartilham um UUID mas têm diferentes IDs RustDesk. Desativado por padrão.',
 };

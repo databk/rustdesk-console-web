@@ -86,7 +86,7 @@ export default {
   'pages.webClientSettings.tab.relay': 'Управляемый Relay',
   'pages.webClientSettings.tab.defaultTag': 'По умолчанию',
   'pages.webClientSettings.tab.webrtc': 'Ускорение WebRTC P2P',
-  'pages.webClientSettings.tab.plannedTag': 'Этап 3',
+  'pages.webClientSettings.tab.plannedTag': 'Запланировано',
   'pages.webClientSettings.tab.enabledTag': 'Включено',
   'pages.webClientSettings.tab.disabledTag': 'Выключено',
 
@@ -123,7 +123,7 @@ export default {
   'pages.webClientSettings.topo.rtcIceSub': 'Определение NAT и P2P',
   'pages.webClientSettings.topo.rtcIceInvalid': 'Неверный формат',
   'pages.webClientSettings.topo.rtcIceOff': 'Выключено',
-  'pages.webClientSettings.topo.rtcIcePlanned': 'План этапа 3',
+  'pages.webClientSettings.topo.rtcIcePlanned': 'Запланировано',
   'pages.webClientSettings.topo.signaling': 'Сигналинг',
   'pages.webClientSettings.topo.p2pRailDisabled':
     'WebRTC P2P отключён · Все сессии идут через управляемый Relay',
@@ -131,7 +131,8 @@ export default {
     'WebRTC P2P готов · Автооткат на hbbr при таймауте',
   'pages.webClientSettings.topo.p2pRailFallback':
     'Устройство недоступно или < 1.5.0 · Откат на hbbr relay',
-  'pages.webClientSettings.topo.p2pRailPlanned': 'Прямой WebRTC P2P (Этап 3)',
+  'pages.webClientSettings.topo.p2pRailPlanned':
+    'Прямой WebRTC P2P (запланировано)',
   'pages.webClientSettings.topo.p2pRailPending':
     'WebRTC P2P включён · Ожидание проверки сигналинга',
   'pages.webClientSettings.topo.p2pRailBlockedSignal':

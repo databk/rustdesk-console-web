@@ -23,7 +23,7 @@ export default {
   'webClient.fileSkip': 'Conservar el archivo remoto',
   'webClient.fileOverwrite': 'Sobrescribir el archivo remoto',
   'webClient.fileCancel': 'Cancelar transferencia',
-  'webClient.filePhase.waiting': 'Esperando al dispositivo remoto',
+  'webClient.filePhase.waiting': 'Esperando confirmación',
   'webClient.filePhase.transferring': 'Transfiriendo',
   'webClient.filePhase.conflict': 'Conflicto de nombres',
   'webClient.filePhase.verifying': 'Verificando la finalización',
