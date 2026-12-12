@@ -21,6 +21,10 @@ export default {
   'pages.devices.deleteFailed': 'Не удалось удалить устройство',
   'pages.devices.deleteConfirm':
     'Вы уверены, что хотите удалить это устройство?',
+  'pages.devices.deletePartialWarning':
+    'Устройство удалено, но блокировка или освобождение ID на сервере применены не полностью. Подробности — в разделе «Удалённые устройства».',
+  'pages.devices.deletePartialWarningNoAccess':
+    'Устройство удалено, но блокировка или освобождение ID на сервере применены не полностью. Обратитесь к администратору с глобальным правом удаления устройств.',
   'pages.devices.deviceInfo': 'username@device_name',
   'pages.devices.strategyInfo': 'Информация о стратегии',
   'pages.devices.device': 'Устройство',
@@ -91,4 +95,28 @@ export default {
     'Достигает API Console, но не зарегистрировано в hbbs',
   'pages.devices.presence.hbbsOnly':
     'В сети в hbbs, но отсутствует в списке устройств Console',
+  'pages.devices.presence.hbbsOnlyTombstoned':
+    '{count} из них удалены в Console; восстановите их в разделе «Удалённые устройства», если они должны вернуться.',
+  'pages.devices.presence.hbbsOnlyTombstonedNoAccess':
+    '{count} из них удалены в Console; чтобы восстановить их, обратитесь к администратору с глобальным правом удаления устройств.',
+  'pages.devices.id': 'ID устройства',
+  'pages.devices.deletedDevices': 'Удалённые устройства',
+  'pages.devices.deletedDevicesHint':
+    'Удалённые устройства больше не регистрируются. Восстановление удаляет надгробие и снимает блокировку протокола, чтобы следующий heartbeat мог зарегистрировать устройство снова.',
+  'pages.devices.deletedDevicesLoadFailed':
+    'Не удалось загрузить удалённые устройства',
+  'pages.devices.noDeletedDevices': 'Нет удалённых устройств',
+  'pages.devices.banned': 'Заблокировано',
+  'pages.devices.releaseStatus': 'Освобождение ID',
+  'pages.devices.releaseNotRequested': 'Не запрошено',
+  'pages.devices.idReleased': 'Освобождён',
+  'pages.devices.idNotReleased': 'Ожидает',
+  'pages.devices.deletedBy': 'Удалил',
+  'pages.devices.deletedAt': 'Удалено',
+  'pages.devices.restore': 'Восстановить',
+  'pages.devices.restoreConfirm':
+    'Восстановить это устройство? Оно сможет снова зарегистрироваться.',
+  'pages.devices.restoreSuccess':
+    'Устройство восстановлено; оно может снова зарегистрироваться',
+  'pages.devices.restoreFailed': 'Не удалось восстановить устройство',
 };

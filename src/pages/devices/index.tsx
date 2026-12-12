@@ -1,16 +1,11 @@
 import {
   DeleteOutlined,
   DownloadOutlined,
-  PlusCircleOutlined,
+  HistoryOutlined,
   MinusCircleOutlined,
+  PlusCircleOutlined,
   SelectOutlined,
 } from '@ant-design/icons';
-import {
-  batchUpdateDeviceStatus,
-  deleteDevice,
-  getAdminDeviceList,
-} from '@/services/rustdesk-console/device';
-import { removeDeviceFromGroup } from '@/services/rustdesk-console/deviceGroup';
 import type { ActionType } from '@ant-design/pro-components';
 import { PageContainer, ProTable } from '@ant-design/pro-components';
 import { FormattedMessage, useAccess, useIntl } from '@umijs/max';
@@ -18,13 +13,20 @@ import { App, Button, Popconfirm, Space } from 'antd';
 import dayjs from 'dayjs';
 import React, { useRef, useState } from 'react';
 import { getDeviceColumns } from '@/components/DeviceSelectTable/columns';
-import { getActionColumn } from './columns';
-import EditDeviceModal from './components/EditDeviceModal';
-import ImportDevicesModal from './components/ImportDevicesModal';
-import PresenceAlert from './components/PresenceAlert';
+import {
+  batchUpdateDeviceStatus,
+  deleteDevice,
+  getAdminDeviceList,
+} from '@/services/rustdesk-console/device';
+import { removeDeviceFromGroup } from '@/services/rustdesk-console/deviceGroup';
 import { buildCsv, downloadCsv } from '@/utils/csv';
 import { DEFAULT_PAGINATION, toTableResult } from '@/utils/pagination';
 import { toTableSortParams } from '@/utils/tableSort';
+import { getActionColumn } from './columns';
+import DeletedDevicesModal from './components/DeletedDevicesModal';
+import EditDeviceModal from './components/EditDeviceModal';
+import ImportDevicesModal from './components/ImportDevicesModal';
+import PresenceAlert from './components/PresenceAlert';
 
 export interface DeviceListProps {
   deviceGroupGuid?: string;
@@ -49,6 +51,7 @@ const DeviceList: React.FC<DeviceListProps> = ({
     null,
   );
   const [importModalVisible, setImportModalVisible] = useState(false);
+  const [deletedDevicesVisible, setDeletedDevicesVisible] = useState(false);
 
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
   const [selectedRows, setSelectedRows] = useState<API.DeviceItem[]>([]);
@@ -124,13 +127,37 @@ const DeviceList: React.FC<DeviceListProps> = ({
 
   const handleDelete = async (guid: string) => {
     try {
-      await deleteDevice(guid);
-      msgApi.success(
-        intl.formatMessage({
-          id: 'pages.devices.deleteSuccess',
-          defaultMessage: 'Device deleted',
-        }),
-      );
+      const result = await deleteDevice(guid);
+      // The device is deleted even when the hbbs ban or ID release failed, but
+      // the operator should know to check Deleted Devices before assuming the
+      // ID is reusable.
+      const partiallyApplied =
+        result?.protocolEnforcement?.enforced === false ||
+        result?.idRelease?.enforced === false;
+      if (partiallyApplied) {
+        // A group-scoped operator can delete but cannot open Deleted Devices,
+        // which requires a global devices.delete scope.
+        msgApi.warning(
+          access.canManageDeletedDevices
+            ? intl.formatMessage({
+                id: 'pages.devices.deletePartialWarning',
+                defaultMessage:
+                  'Device deleted, but the server-side ban or ID release was not fully applied. Check Deleted Devices for details.',
+              })
+            : intl.formatMessage({
+                id: 'pages.devices.deletePartialWarningNoAccess',
+                defaultMessage:
+                  'Device deleted, but the server-side ban or ID release was not fully applied. Contact an administrator with global device-delete permission.',
+              }),
+        );
+      } else {
+        msgApi.success(
+          intl.formatMessage({
+            id: 'pages.devices.deleteSuccess',
+            defaultMessage: 'Device deleted',
+          }),
+        );
+      }
       actionRef.current?.reload();
     } catch {
       msgApi.error(
@@ -644,6 +671,20 @@ const DeviceList: React.FC<DeviceListProps> = ({
               </Button>,
             );
           }
+          if (!deviceGroupGuid && access.canManageDeletedDevices) {
+            buttons.push(
+              <Button
+                key="deleted-devices"
+                icon={<HistoryOutlined />}
+                onClick={() => setDeletedDevicesVisible(true)}
+              >
+                <FormattedMessage
+                  id="pages.devices.deletedDevices"
+                  defaultMessage="Deleted Devices"
+                />
+              </Button>,
+            );
+          }
           return buttons;
         }}
         options={{
@@ -674,6 +715,12 @@ const DeviceList: React.FC<DeviceListProps> = ({
           setEditingRecord(null);
         }}
         onSuccess={() => actionRef.current?.reload()}
+      />
+
+      <DeletedDevicesModal
+        open={deletedDevicesVisible}
+        onCancel={() => setDeletedDevicesVisible(false)}
+        onRestored={() => actionRef.current?.reload()}
       />
     </PageContainer>
   );

@@ -21,6 +21,10 @@ export default {
   'pages.devices.deleteFailed': 'Falha ao remover o dispositivo',
   'pages.devices.deleteConfirm':
     'Tem certeza de que deseja remover este dispositivo?',
+  'pages.devices.deletePartialWarning':
+    'Dispositivo excluído, mas o bloqueio ou a liberação do ID no servidor não foi totalmente aplicado. Verifique "Dispositivos excluídos" para detalhes.',
+  'pages.devices.deletePartialWarningNoAccess':
+    'Dispositivo excluído, mas o bloqueio ou a liberação do ID no servidor não foi totalmente aplicado. Contate um administrador com permissão global para excluir dispositivos.',
   'pages.devices.deviceInfo': 'username@device_name',
   'pages.devices.strategyInfo': 'Informações da Estratégia',
   'pages.devices.device': 'Dispositivo',
@@ -94,4 +98,28 @@ export default {
     'Alcançou a API do Console, mas não está registrado no hbbs',
   'pages.devices.presence.hbbsOnly':
     'Online no hbbs, mas ausente do inventário do Console',
+  'pages.devices.presence.hbbsOnlyTombstoned':
+    '{count} deles foram excluídos no Console; restaure-os em "Dispositivos excluídos" se devem voltar.',
+  'pages.devices.presence.hbbsOnlyTombstonedNoAccess':
+    '{count} deles foram excluídos no Console; contate um administrador com permissão global para excluir dispositivos para restaurá-los.',
+  'pages.devices.id': 'ID do dispositivo',
+  'pages.devices.deletedDevices': 'Dispositivos excluídos',
+  'pages.devices.deletedDevicesHint':
+    'Dispositivos excluídos não se registram mais. Restaurar um dispositivo remove sua lápide e suspende o bloqueio de protocolo, para que o próximo heartbeat possa registrá-lo novamente.',
+  'pages.devices.deletedDevicesLoadFailed':
+    'Falha ao carregar dispositivos excluídos',
+  'pages.devices.noDeletedDevices': 'Nenhum dispositivo excluído',
+  'pages.devices.banned': 'Bloqueado',
+  'pages.devices.releaseStatus': 'Liberação de ID',
+  'pages.devices.releaseNotRequested': 'Não solicitada',
+  'pages.devices.idReleased': 'Liberado',
+  'pages.devices.idNotReleased': 'Pendente',
+  'pages.devices.deletedBy': 'Excluído por',
+  'pages.devices.deletedAt': 'Excluído em',
+  'pages.devices.restore': 'Restaurar',
+  'pages.devices.restoreConfirm':
+    'Restaurar este dispositivo? Ele poderá se registrar novamente.',
+  'pages.devices.restoreSuccess':
+    'Dispositivo restaurado; pode se registrar novamente',
+  'pages.devices.restoreFailed': 'Falha ao restaurar o dispositivo',
 };

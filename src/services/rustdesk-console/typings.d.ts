@@ -391,6 +391,16 @@ declare namespace API {
   type DevicePresenceMismatch = {
     count: number;
     device_ids: string[];
+    /**
+     * Only present for `hbbs_only`: the listed ids match a deleted-device
+     * tombstone, so the Console can explain the mismatch instead of treating
+     * it as a network problem.
+     */
+    tombstoned?: {
+      count: number;
+      device_ids: string[];
+      banned_device_ids: string[];
+    };
   };
 
   type DevicePresenceDiagnostics = {
@@ -467,6 +477,17 @@ declare namespace API {
     deviceGroupName?: string | null;
     strategyName?: string | null;
     note?: string | null;
+  };
+
+  type DeviceTombstone = {
+    uuid: string;
+    deviceId: string;
+    banned: boolean;
+    releaseRequested: boolean;
+    idReleased: boolean;
+    deletedBy: string | null;
+    deletedByName?: string | null;
+    createdAt: string;
   };
 
   // ── Device Group ────────────────────────────────────────────────

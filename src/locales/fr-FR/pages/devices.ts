@@ -21,6 +21,10 @@ export default {
   'pages.devices.deleteFailed': "Échec de la suppression de l'appareil",
   'pages.devices.deleteConfirm':
     'Êtes-vous sûr de vouloir supprimer cet appareil ?',
+  'pages.devices.deletePartialWarning':
+    "Appareil supprimé, mais le blocage ou la libération de l'ID côté serveur n'a pas été entièrement appliqué. Consultez « Appareils supprimés » pour plus de détails.",
+  'pages.devices.deletePartialWarningNoAccess':
+    "Appareil supprimé, mais le blocage ou la libération de l'ID côté serveur n'a pas été entièrement appliqué. Contactez un administrateur disposant de l'autorisation globale de suppression d'appareils.",
   'pages.devices.deviceInfo': 'nom_utilisateur@nom_appareil',
   'pages.devices.strategyInfo': 'Informations sur la stratégie',
   'pages.devices.device': 'Appareil',
@@ -93,4 +97,28 @@ export default {
     "A atteint l'API Console mais n'est pas enregistré sur hbbs",
   'pages.devices.presence.hbbsOnly':
     "En ligne sur hbbs mais absent de l'inventaire Console",
+  'pages.devices.presence.hbbsOnlyTombstoned':
+    "{count} d'entre eux ont été supprimés dans la Console ; restaurez-les depuis « Appareils supprimés » s'ils doivent revenir.",
+  'pages.devices.presence.hbbsOnlyTombstonedNoAccess':
+    "{count} d'entre eux ont été supprimés dans la Console ; contactez un administrateur disposant de l'autorisation globale de suppression d'appareils pour les restaurer.",
+  'pages.devices.id': "ID de l'appareil",
+  'pages.devices.deletedDevices': 'Appareils supprimés',
+  'pages.devices.deletedDevicesHint':
+    "Les appareils supprimés ne s'enregistrent plus. Restaurer un appareil supprime sa pierre tombale et lève le blocage du protocole, afin que le prochain battement de cœur puisse l'enregistrer à nouveau.",
+  'pages.devices.deletedDevicesLoadFailed':
+    'Échec du chargement des appareils supprimés',
+  'pages.devices.noDeletedDevices': 'Aucun appareil supprimé',
+  'pages.devices.banned': 'Bloqué',
+  'pages.devices.releaseStatus': "Libération de l'ID",
+  'pages.devices.releaseNotRequested': 'Non demandée',
+  'pages.devices.idReleased': 'Libéré',
+  'pages.devices.idNotReleased': 'En attente',
+  'pages.devices.deletedBy': 'Supprimé par',
+  'pages.devices.deletedAt': 'Supprimé le',
+  'pages.devices.restore': 'Restaurer',
+  'pages.devices.restoreConfirm':
+    'Restaurer cet appareil ? Il pourra à nouveau s’enregistrer.',
+  'pages.devices.restoreSuccess':
+    'Appareil restauré ; il peut s’enregistrer à nouveau',
+  'pages.devices.restoreFailed': "Échec de la restauration de l'appareil",
 };
