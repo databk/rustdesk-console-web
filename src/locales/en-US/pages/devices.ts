@@ -20,6 +20,8 @@ export default {
   'pages.devices.deleteSuccess': 'Device deleted',
   'pages.devices.deleteFailed': 'Failed to delete device',
   'pages.devices.deleteConfirm': 'Are you sure to delete this device?',
+  'pages.devices.deletePartialWarning':
+    'Device deleted, but the server-side ban or ID release was not fully applied. Check Deleted Devices for details.',
   'pages.devices.deviceInfo': 'username@device_name',
   'pages.devices.strategyInfo': 'Strategy Info',
   'pages.devices.device': 'Device',
@@ -88,4 +90,24 @@ export default {
     'Reached the Console API but not currently registered at hbbs',
   'pages.devices.presence.hbbsOnly':
     'Online at hbbs but missing from the Console inventory',
+  'pages.devices.presence.hbbsOnlyTombstoned':
+    '{count} of them were deleted in Console; restore them from Deleted Devices if they should come back.',
+  'pages.devices.id': 'Device ID',
+  'pages.devices.deletedDevices': 'Deleted Devices',
+  'pages.devices.deletedDevicesHint':
+    'Deleted devices no longer register. Restoring a device removes its tombstone and lifts the protocol ban, so the next heartbeat can register it again.',
+  'pages.devices.deletedDevicesLoadFailed': 'Failed to load deleted devices',
+  'pages.devices.noDeletedDevices': 'No deleted devices',
+  'pages.devices.banned': 'Banned',
+  'pages.devices.releaseStatus': 'ID release',
+  'pages.devices.releaseNotRequested': 'Not requested',
+  'pages.devices.idReleased': 'Released',
+  'pages.devices.idNotReleased': 'Pending',
+  'pages.devices.deletedBy': 'Deleted by',
+  'pages.devices.deletedAt': 'Deleted at',
+  'pages.devices.restore': 'Restore',
+  'pages.devices.restoreConfirm':
+    'Restore this device? It will be able to register again.',
+  'pages.devices.restoreSuccess': 'Device restored; it can register again',
+  'pages.devices.restoreFailed': 'Failed to restore device',
 };

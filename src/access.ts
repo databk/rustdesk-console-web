@@ -15,6 +15,13 @@ export default function access(
 
   const canDevicesDisconnect = hasPermission('devices.disconnect');
   const canAuditView = hasPermission('audit.view');
+  // Tombstones span every device group, so the backend only lets a global
+  // devices.delete scope list or restore them.
+  const canManageDeletedDevices =
+    isSuperAdmin ||
+    (permissionSet.has('devices.delete') &&
+      initialState?.permissions?.scopes?.['devices.delete']?.scope_type ===
+        'global');
 
   return {
     canAdmin: isSuperAdmin,
@@ -38,6 +45,7 @@ export default function access(
     canDevicesEdit: hasPermission('devices.edit'),
     canDevicesStatus: hasPermission('devices.status'),
     canDevicesDelete: hasPermission('devices.delete'),
+    canManageDeletedDevices,
     canDevicesDisconnect,
     canUsersView: hasPermission('users.view'),
     canUsersCreate: hasPermission('users.create'),

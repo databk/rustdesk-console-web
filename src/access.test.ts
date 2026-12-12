@@ -54,6 +54,38 @@ test('fails closed when the permissions payload is malformed', () => {
   expect(access.permissions).toEqual([]);
 });
 
+test('opens the deleted-device manager only for a global delete scope', () => {
+  const groupScoped = createAccess({
+    currentUser: { is_admin: false },
+    permissions: {
+      permissions: ['devices.delete'],
+      scopes: {
+        'devices.delete': {
+          scope_type: 'device_group',
+          device_group_guids: ['group-a'],
+        },
+      },
+    },
+  });
+  const globalScoped = createAccess({
+    currentUser: { is_admin: false },
+    permissions: {
+      permissions: ['devices.delete'],
+      scopes: {
+        'devices.delete': { scope_type: 'global', device_group_guids: [] },
+      },
+    },
+  });
+  const superAdmin = createAccess({
+    currentUser: { is_admin: true },
+    permissions: { permissions: [], scopes: {} },
+  });
+
+  expect(groupScoped.canManageDeletedDevices).toBe(false);
+  expect(globalScoped.canManageDeletedDevices).toBe(true);
+  expect(superAdmin.canManageDeletedDevices).toBe(true);
+});
+
 test('opens the strategy route for view-only or assign-only users', () => {
   const viewOnly = createAccess({
     currentUser: { is_admin: false },

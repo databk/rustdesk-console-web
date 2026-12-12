@@ -59,6 +59,19 @@ const PresenceAlert: React.FC<PresenceAlertProps> = ({ diagnostics }) => {
                 {formatIds(mismatch.device_ids)}
               </Typography.Text>
               {')'}
+              {mismatch.tombstoned && mismatch.tombstoned.count > 0 && (
+                <>
+                  {' '}
+                  {intl.formatMessage(
+                    {
+                      id: 'pages.devices.presence.hbbsOnlyTombstoned',
+                      defaultMessage:
+                        '{count} of them were deleted in Console; restore them from Deleted Devices if they should come back.',
+                    },
+                    { count: mismatch.tombstoned.count },
+                  )}
+                </>
+              )}
             </span>
           ))}
           <Typography.Text type="secondary">

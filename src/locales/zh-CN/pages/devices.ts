@@ -20,6 +20,8 @@ export default {
   'pages.devices.deleteSuccess': '设备已删除',
   'pages.devices.deleteFailed': '删除设备失败',
   'pages.devices.deleteConfirm': '确定要删除此设备吗？',
+  'pages.devices.deletePartialWarning':
+    '设备已删除，但服务器端的封禁或 ID 释放未完全生效。请在“已删除设备”中查看详情。',
   'pages.devices.deviceInfo': '用户名@设备名',
   'pages.devices.strategyInfo': '策略信息',
   'pages.devices.device': '设备',
@@ -80,4 +82,23 @@ export default {
     '已收到 Console 心跳，但当前未在 hbbs 注册',
   'pages.devices.presence.hbbsOnly':
     'hbbs 显示在线，但 Console 设备列表中不存在',
+  'pages.devices.presence.hbbsOnlyTombstoned':
+    '其中 {count} 台已在 Console 中删除；如需恢复，请到“已删除设备”中操作。',
+  'pages.devices.id': '设备 ID',
+  'pages.devices.deletedDevices': '已删除设备',
+  'pages.devices.deletedDevicesHint':
+    '已删除的设备不会重新注册。恢复设备会移除其墓碑记录并解除协议封禁，下一次心跳即可重新注册。',
+  'pages.devices.deletedDevicesLoadFailed': '加载已删除设备失败',
+  'pages.devices.noDeletedDevices': '没有已删除的设备',
+  'pages.devices.banned': '已封禁',
+  'pages.devices.releaseStatus': 'ID 释放',
+  'pages.devices.releaseNotRequested': '未请求',
+  'pages.devices.idReleased': '已释放',
+  'pages.devices.idNotReleased': '待释放',
+  'pages.devices.deletedBy': '删除者',
+  'pages.devices.deletedAt': '删除时间',
+  'pages.devices.restore': '恢复',
+  'pages.devices.restoreConfirm': '确定要恢复此设备吗？恢复后它可以重新注册。',
+  'pages.devices.restoreSuccess': '设备已恢复，可以重新注册',
+  'pages.devices.restoreFailed': '恢复设备失败',
 };
