@@ -23,6 +23,8 @@ export default {
     'Êtes-vous sûr de vouloir supprimer cet appareil ?',
   'pages.devices.deletePartialWarning':
     "Appareil supprimé, mais le blocage ou la libération de l'ID côté serveur n'a pas été entièrement appliqué. Consultez « Appareils supprimés » pour plus de détails.",
+  'pages.devices.deletePartialWarningNoAccess':
+    "Appareil supprimé, mais le blocage ou la libération de l'ID côté serveur n'a pas été entièrement appliqué. Contactez un administrateur disposant de l'autorisation globale de suppression d'appareils.",
   'pages.devices.deviceInfo': 'nom_utilisateur@nom_appareil',
   'pages.devices.strategyInfo': 'Informations sur la stratégie',
   'pages.devices.device': 'Appareil',
@@ -97,6 +99,8 @@ export default {
     "En ligne sur hbbs mais absent de l'inventaire Console",
   'pages.devices.presence.hbbsOnlyTombstoned':
     "{count} d'entre eux ont été supprimés dans la Console ; restaurez-les depuis « Appareils supprimés » s'ils doivent revenir.",
+  'pages.devices.presence.hbbsOnlyTombstonedNoAccess':
+    "{count} d'entre eux ont été supprimés dans la Console ; contactez un administrateur disposant de l'autorisation globale de suppression d'appareils pour les restaurer.",
   'pages.devices.id': "ID de l'appareil",
   'pages.devices.deletedDevices': 'Appareils supprimés',
   'pages.devices.deletedDevicesHint':

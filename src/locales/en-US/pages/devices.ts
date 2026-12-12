@@ -22,6 +22,8 @@ export default {
   'pages.devices.deleteConfirm': 'Are you sure to delete this device?',
   'pages.devices.deletePartialWarning':
     'Device deleted, but the server-side ban or ID release was not fully applied. Check Deleted Devices for details.',
+  'pages.devices.deletePartialWarningNoAccess':
+    'Device deleted, but the server-side ban or ID release was not fully applied. Contact an administrator with global device-delete permission.',
   'pages.devices.deviceInfo': 'username@device_name',
   'pages.devices.strategyInfo': 'Strategy Info',
   'pages.devices.device': 'Device',
@@ -92,6 +94,8 @@ export default {
     'Online at hbbs but missing from the Console inventory',
   'pages.devices.presence.hbbsOnlyTombstoned':
     '{count} of them were deleted in Console; restore them from Deleted Devices if they should come back.',
+  'pages.devices.presence.hbbsOnlyTombstonedNoAccess':
+    '{count} of them were deleted in Console; contact an administrator with global device-delete permission to restore them.',
   'pages.devices.id': 'Device ID',
   'pages.devices.deletedDevices': 'Deleted Devices',
   'pages.devices.deletedDevicesHint':

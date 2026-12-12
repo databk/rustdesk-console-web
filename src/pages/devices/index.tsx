@@ -135,12 +135,20 @@ const DeviceList: React.FC<DeviceListProps> = ({
         result?.protocolEnforcement?.enforced === false ||
         result?.idRelease?.enforced === false;
       if (partiallyApplied) {
+        // A group-scoped operator can delete but cannot open Deleted Devices,
+        // which requires a global devices.delete scope.
         msgApi.warning(
-          intl.formatMessage({
-            id: 'pages.devices.deletePartialWarning',
-            defaultMessage:
-              'Device deleted, but the server-side ban or ID release was not fully applied. Check Deleted Devices for details.',
-          }),
+          access.canManageDeletedDevices
+            ? intl.formatMessage({
+                id: 'pages.devices.deletePartialWarning',
+                defaultMessage:
+                  'Device deleted, but the server-side ban or ID release was not fully applied. Check Deleted Devices for details.',
+              })
+            : intl.formatMessage({
+                id: 'pages.devices.deletePartialWarningNoAccess',
+                defaultMessage:
+                  'Device deleted, but the server-side ban or ID release was not fully applied. Contact an administrator with global device-delete permission.',
+              }),
         );
       } else {
         msgApi.success(

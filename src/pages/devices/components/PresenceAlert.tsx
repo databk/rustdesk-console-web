@@ -1,4 +1,4 @@
-import { useIntl } from '@umijs/max';
+import { useAccess, useIntl } from '@umijs/max';
 import { Alert, Space, Typography } from 'antd';
 import React from 'react';
 
@@ -20,6 +20,7 @@ export interface PresenceAlertProps {
  */
 const PresenceAlert: React.FC<PresenceAlertProps> = ({ diagnostics }) => {
   const intl = useIntl();
+  const access = useAccess();
   if (!diagnostics?.available || diagnostics.anomaly_count <= 0) return null;
 
   const rows: Array<{
@@ -63,11 +64,17 @@ const PresenceAlert: React.FC<PresenceAlertProps> = ({ diagnostics }) => {
                 <>
                   {' '}
                   {intl.formatMessage(
-                    {
-                      id: 'pages.devices.presence.hbbsOnlyTombstoned',
-                      defaultMessage:
-                        '{count} of them were deleted in Console; restore them from Deleted Devices if they should come back.',
-                    },
+                    access.canManageDeletedDevices
+                      ? {
+                          id: 'pages.devices.presence.hbbsOnlyTombstoned',
+                          defaultMessage:
+                            '{count} of them were deleted in Console; restore them from Deleted Devices if they should come back.',
+                        }
+                      : {
+                          id: 'pages.devices.presence.hbbsOnlyTombstonedNoAccess',
+                          defaultMessage:
+                            '{count} of them were deleted in Console; contact an administrator with global device-delete permission to restore them.',
+                        },
                     { count: mismatch.tombstoned.count },
                   )}
                 </>

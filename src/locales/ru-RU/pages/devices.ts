@@ -23,6 +23,8 @@ export default {
     'Вы уверены, что хотите удалить это устройство?',
   'pages.devices.deletePartialWarning':
     'Устройство удалено, но блокировка или освобождение ID на сервере применены не полностью. Подробности — в разделе «Удалённые устройства».',
+  'pages.devices.deletePartialWarningNoAccess':
+    'Устройство удалено, но блокировка или освобождение ID на сервере применены не полностью. Обратитесь к администратору с глобальным правом удаления устройств.',
   'pages.devices.deviceInfo': 'username@device_name',
   'pages.devices.strategyInfo': 'Информация о стратегии',
   'pages.devices.device': 'Устройство',
@@ -95,6 +97,8 @@ export default {
     'В сети в hbbs, но отсутствует в списке устройств Console',
   'pages.devices.presence.hbbsOnlyTombstoned':
     '{count} из них удалены в Console; восстановите их в разделе «Удалённые устройства», если они должны вернуться.',
+  'pages.devices.presence.hbbsOnlyTombstonedNoAccess':
+    '{count} из них удалены в Console; чтобы восстановить их, обратитесь к администратору с глобальным правом удаления устройств.',
   'pages.devices.id': 'ID устройства',
   'pages.devices.deletedDevices': 'Удалённые устройства',
   'pages.devices.deletedDevicesHint':

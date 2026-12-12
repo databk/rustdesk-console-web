@@ -14,7 +14,7 @@ import {
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   listDeviceTombstones,
   restoreDeviceTombstone,
@@ -44,12 +44,18 @@ const DeletedDevicesModal: React.FC<DeletedDevicesModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [restoringUuid, setRestoringUuid] = useState<string | null>(null);
   const [rows, setRows] = useState<API.DeviceTombstone[]>([]);
+  // Ignore responses from superseded list requests (close/reopen, reload).
+  const requestIdRef = useRef(0);
 
   const load = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     setLoading(true);
     try {
-      setRows(await listDeviceTombstones());
+      const nextRows = await listDeviceTombstones();
+      if (requestId !== requestIdRef.current) return;
+      setRows(nextRows);
     } catch {
+      if (requestId !== requestIdRef.current) return;
       msgApi.error(
         intl.formatMessage({
           id: 'pages.devices.deletedDevicesLoadFailed',
@@ -57,12 +63,18 @@ const DeletedDevicesModal: React.FC<DeletedDevicesModalProps> = ({
         }),
       );
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) setLoading(false);
     }
   }, [intl, msgApi]);
 
   useEffect(() => {
-    if (open) void load();
+    if (open) {
+      void load();
+    } else {
+      // Invalidate any in-flight request when the dialog closes.
+      requestIdRef.current += 1;
+      setLoading(false);
+    }
   }, [open, load]);
 
   const handleRestore = async (record: API.DeviceTombstone) => {

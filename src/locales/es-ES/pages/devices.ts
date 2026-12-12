@@ -23,6 +23,8 @@ export default {
     '¿Seguro que quieres eliminar este dispositivo?',
   'pages.devices.deletePartialWarning':
     'Dispositivo eliminado, pero el bloqueo o la liberación del ID en el servidor no se aplicó por completo. Consulta «Dispositivos eliminados» para ver los detalles.',
+  'pages.devices.deletePartialWarningNoAccess':
+    'Dispositivo eliminado, pero el bloqueo o la liberación del ID en el servidor no se aplicó por completo. Contacta con un administrador con permiso global para eliminar dispositivos.',
   'pages.devices.deviceInfo': 'usuario@nombre_del_dispositivo',
   'pages.devices.strategyInfo': 'Información de la estrategia',
   'pages.devices.device': 'Dispositivo',
@@ -99,6 +101,8 @@ export default {
     'En línea en hbbs, pero no figura en el inventario de la consola',
   'pages.devices.presence.hbbsOnlyTombstoned':
     '{count} de ellos se eliminaron en la consola; restáuralos desde «Dispositivos eliminados» si deben volver.',
+  'pages.devices.presence.hbbsOnlyTombstonedNoAccess':
+    '{count} de ellos se eliminaron en la consola; contacta con un administrador con permiso global para eliminar dispositivos si hay que restaurarlos.',
   'pages.devices.id': 'ID del dispositivo',
   'pages.devices.deletedDevices': 'Dispositivos eliminados',
   'pages.devices.deletedDevicesHint':
