@@ -12,6 +12,12 @@ export default [
     component: './user/reset-password',
   },
   {
+    path: '/setup',
+    layout: false,
+    name: 'setup',
+    component: './user/setup',
+  },
+  {
     path: '/user',
     routes: [
       {

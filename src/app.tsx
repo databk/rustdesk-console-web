@@ -26,6 +26,7 @@ import { errorConfig } from './requestErrorConfig';
 
 const isDev = process.env.NODE_ENV === 'development' || process.env.CI;
 const loginPath = '/user/login';
+const setupPath = '/setup';
 const LOCALE_STORAGE_KEY = 'umi_locale';
 
 function applyDefaultLanguage(lang?: string) {
@@ -38,6 +39,12 @@ function applyDefaultLanguage(lang?: string) {
     }
   } catch {
     // ignore locale application failures
+  }
+}
+
+function redirectToSetupIfRequired(settings: API.FrontendSettings) {
+  if (settings.setupRequired && history.location.pathname !== setupPath) {
+    history.push(setupPath);
   }
 }
 
@@ -102,6 +109,7 @@ export async function getInitialState(): Promise<{
       fetchUserInfo(),
       frontendSettingsPromise,
     ]);
+    redirectToSetupIfRequired(frontendSettings);
     let authenticatedUser = currentUser;
     let permissions: API.EffectivePermissions | undefined;
     let permissionsLoadFailed = false;
@@ -135,6 +143,7 @@ export async function getInitialState(): Promise<{
     };
   }
   const frontendSettings = await frontendSettingsPromise;
+  redirectToSetupIfRequired(frontendSettings);
   applyDefaultLanguage(frontendSettings.defaultLanguage);
   return {
     fetchUserInfo,
@@ -173,7 +182,18 @@ export const layout: RunTimeLayoutConfig = ({
     footerRender: () => <Footer />,
     onPageChange: () => {
       const { location } = history;
-      if (!initialState?.currentUser && location.pathname !== loginPath) {
+      if (
+        initialState?.frontendSettings?.setupRequired &&
+        location.pathname !== setupPath
+      ) {
+        history.push(setupPath);
+        return;
+      }
+      if (
+        !initialState?.currentUser &&
+        location.pathname !== loginPath &&
+        location.pathname !== setupPath
+      ) {
         history.push(getLoginPath(history.location));
       }
     },

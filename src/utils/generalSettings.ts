@@ -18,14 +18,17 @@ export const DEFAULT_FRONTEND_SETTINGS: API.FrontendSettings = {
   watermarkEnabled: true,
   defaultLanguage: 'en-US',
   webauthnEnabled: false,
+  setupRequired: false,
 };
 
 export const toFrontendSettings = (
   settings: API.GeneralSettings,
+  setupRequired = false,
 ): API.FrontendSettings => ({
   watermarkEnabled: settings.watermarkEnabled,
   defaultLanguage: settings.defaultLanguage,
   webauthnEnabled: settings.webauthn.enabled,
+  setupRequired,
 });
 
 export const getUsernameWatermark = (

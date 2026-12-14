@@ -30,5 +30,6 @@ test('maps general settings to frontend settings', () => {
     watermarkEnabled: true,
     defaultLanguage: 'en-US',
     webauthnEnabled: true,
+    setupRequired: false,
   });
 });

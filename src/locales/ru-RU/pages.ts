@@ -10,6 +10,7 @@ import ldap from './pages/ldap';
 import oidcProviders from './pages/oidcProviders';
 import webClientSettings from './pages/webClientSettings';
 import login from './pages/login';
+import setup from './pages/setup';
 import userGroups from './pages/userGroups';
 import settings from './pages/settings';
 import dashboard from './pages/dashboard';
@@ -30,6 +31,7 @@ export default {
   ...oidcProviders,
   ...webClientSettings,
   ...login,
+  ...setup,
   ...userGroups,
   ...settings,
   ...dashboard,

@@ -77,7 +77,10 @@ const GeneralSettings: React.FC = () => {
       form.setFieldsValue(saved);
       setInitialState((state) => ({
         ...state,
-        frontendSettings: toFrontendSettings(saved),
+        frontendSettings: toFrontendSettings(
+          saved,
+          state?.frontendSettings?.setupRequired ?? false,
+        ),
       }));
       message.success(
         intl.formatMessage({

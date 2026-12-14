@@ -13,7 +13,7 @@ import {
   useIntl,
   useModel,
 } from '@umijs/max';
-import { App, Button, Checkbox, Divider, Form } from 'antd';
+import { App, Button, Checkbox, Divider, Form, Alert } from 'antd';
 import React, {
   useCallback,
   useEffect,
@@ -662,6 +662,26 @@ const Login: React.FC = () => {
         >
           {authStep === 'account' && (
             <div>
+              {initialState?.frontendSettings?.setupRequired && (
+                <Alert
+                  type="info"
+                  showIcon
+                  style={{ marginBottom: 16 }}
+                  message={intl.formatMessage({
+                    id: 'pages.login.setupRequired',
+                    defaultMessage:
+                      'This console has not been initialized yet.',
+                  })}
+                  action={
+                    <a onClick={() => history.replace('/setup')}>
+                      {intl.formatMessage({
+                        id: 'pages.login.setupLink',
+                        defaultMessage: 'Create the first administrator',
+                      })}
+                    </a>
+                  }
+                />
+              )}
               {loginError && <LoginMessage content={loginError} />}
 
               <ProFormText
