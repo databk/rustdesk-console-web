@@ -7,6 +7,7 @@ import {
   currentUser as queryCurrentUser,
   login,
 } from '@/services/rustdesk-console/auth';
+import { getMyPermissions } from '@/services/rustdesk-console/permission';
 import { getFrontendSettings } from '@/services/rustdesk-console/settings';
 import { createInitialAdmin } from '@/services/rustdesk-console/setup';
 import { TOKEN_KEY } from '@/utils/auth';
@@ -68,6 +69,7 @@ import { history } from '@umijs/max';
 const historyReplaceMock = jest.mocked(history.replace);
 const queryCurrentUserMock = jest.mocked(queryCurrentUser);
 const loginMock = jest.mocked(login);
+const getMyPermissionsMock = jest.mocked(getMyPermissions);
 const getFrontendSettingsMock = jest.mocked(getFrontendSettings);
 const createInitialAdminMock = jest.mocked(createInitialAdmin);
 
@@ -77,6 +79,7 @@ beforeEach(() => {
   historyReplaceMock.mockReset();
   queryCurrentUserMock.mockReset();
   loginMock.mockReset();
+  getMyPermissionsMock.mockReset();
   getFrontendSettingsMock.mockReset();
   createInitialAdminMock.mockReset();
   localStorage.clear();
@@ -181,4 +184,52 @@ test('keeps the created account configured when profile loading fails after auto
   const next = updater(mockModelState);
   expect(next.frontendSettings.setupRequired).toBe(false);
   expect(next.currentUser).toBeUndefined();
+});
+
+test('clears the session when permission loading rejects authentication after automatic sign-in', async () => {
+  mockModelState = {
+    currentUser: undefined,
+    frontendSettings: {
+      watermarkEnabled: true,
+      defaultLanguage: 'en-US',
+      webauthnEnabled: false,
+      setupRequired: true,
+    },
+    frontendSettingsLoadFailed: false,
+  };
+  createInitialAdminMock.mockResolvedValue({ message: 'ok' });
+  loginMock.mockResolvedValue({
+    type: 'access_token',
+    access_token: 'issued-token',
+  });
+  queryCurrentUserMock.mockResolvedValue({ guid: 'owner-1' });
+  getMyPermissionsMock.mockRejectedValue({ response: { status: 403 } });
+
+  const view = render(
+    React.createElement(App, null, React.createElement(Setup)),
+  );
+  fireEvent.change(view.getByLabelText('Username'), {
+    target: { value: 'owner' },
+  });
+  fireEvent.change(view.getByLabelText('Password'), {
+    target: { value: 'secret-password' },
+  });
+  fireEvent.change(view.getByLabelText('Confirm password'), {
+    target: { value: 'secret-password' },
+  });
+  fireEvent.click(view.getByRole('button', { name: 'Create administrator' }));
+
+  await waitFor(() =>
+    expect(historyReplaceMock).toHaveBeenCalledWith('/user/login'),
+  );
+  expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
+  expect(sessionStorage.getItem(TOKEN_KEY)).toBeNull();
+  const updater = mockSetInitialState.mock.calls.at(-1)?.[0] as (
+    state: ModelState,
+  ) => ModelState;
+  const next = updater(mockModelState);
+  expect(next.frontendSettings.setupRequired).toBe(false);
+  expect(next.currentUser).toBeUndefined();
+  expect(next.permissions).toBeUndefined();
+  expect(next.permissionsLoadFailed).toBe(false);
 });

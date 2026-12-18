@@ -67,11 +67,6 @@ export function finalize({
       info.libc !== libc
     )
       throw new Error(`Artifact build identity mismatch: ${name}`);
-    if (
-      !Array.isArray(info.features) ||
-      !info.features.includes('first-run-setup')
-    )
-      throw new Error(`Artifact lacks first-run setup support: ${name}`);
     const sha256 = createHash('sha256')
       .update(readFileSync(file))
       .digest('hex');

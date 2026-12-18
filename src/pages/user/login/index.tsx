@@ -10,6 +10,7 @@ import {
   FormattedMessage,
   Helmet,
   history,
+  Link,
   useIntl,
   useModel,
 } from '@umijs/max';
@@ -673,22 +674,24 @@ const Login: React.FC = () => {
             ) : null
           }
         >
-          {authStep === 'account' && setupHint && (
+          {authStep === 'account' && (
             <div>
-              <Alert
-                type="info"
-                showIcon
-                style={{ marginBottom: 16 }}
-                message={intl.formatMessage(setupHint)}
-                action={
-                  <a onClick={() => history.replace('/setup')}>
-                    {intl.formatMessage({
-                      id: 'pages.login.setupLink',
-                      defaultMessage: 'Create the first administrator',
-                    })}
-                  </a>
-                }
-              />
+              {setupHint && (
+                <Alert
+                  type="info"
+                  showIcon
+                  style={{ marginBottom: 16 }}
+                  message={intl.formatMessage(setupHint)}
+                  action={
+                    <Link to="/setup" replace>
+                      {intl.formatMessage({
+                        id: 'pages.login.setupLink',
+                        defaultMessage: 'Create the first administrator',
+                      })}
+                    </Link>
+                  }
+                />
+              )}
               {loginError && <LoginMessage content={loginError} />}
 
               <ProFormText

@@ -234,7 +234,23 @@ const Setup: React.FC = () => {
         let permissionsLoadFailed = false;
         try {
           permissions = await getMyPermissions({ skipErrorHandler: true });
-        } catch {
+        } catch (error: unknown) {
+          const status = (error as { response?: { status?: number } })?.response
+            ?.status;
+          if (status === 401 || status === 403) {
+            // The account exists and the token was issued, but permissions
+            // loading rejected the session. Clear it and require manual login.
+            markSetupCompleteWithoutSession();
+            message.warning(
+              intl.formatMessage({
+                id: 'pages.setup.loginFailed',
+                defaultMessage:
+                  'The account was created, but automatic sign-in failed. Please sign in manually.',
+              }),
+            );
+            history.replace('/user/login');
+            return;
+          }
           permissions = undefined;
           permissionsLoadFailed = true;
         }
