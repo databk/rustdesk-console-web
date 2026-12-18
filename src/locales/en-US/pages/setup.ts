@@ -27,5 +27,7 @@ export default {
   'pages.setup.alreadyInitialized':
     'This console is already initialized. Please sign in.',
   'pages.login.setupRequired': 'This console has not been initialized yet.',
+  'pages.login.setupCheckFailed':
+    'Could not verify whether the console has been initialized.',
   'pages.login.setupLink': 'Create the first administrator',
 };

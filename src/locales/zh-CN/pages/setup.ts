@@ -22,5 +22,6 @@ export default {
   'pages.setup.loginFailed': '账号已创建，但自动登录失败，请手动登录。',
   'pages.setup.alreadyInitialized': '控制台已完成初始化，请直接登录。',
   'pages.login.setupRequired': '控制台尚未初始化。',
+  'pages.login.setupCheckFailed': '无法确认控制台是否已完成初始化。',
   'pages.login.setupLink': '创建首个管理员',
 };

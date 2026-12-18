@@ -28,5 +28,7 @@ export default {
   'pages.setup.alreadyInitialized':
     'Esta consola ya está inicializada. Inicie sesión.',
   'pages.login.setupRequired': 'Esta consola aún no se ha inicializado.',
+  'pages.login.setupCheckFailed':
+    'No se pudo verificar si la consola ya está inicializada.',
   'pages.login.setupLink': 'Crear el primer administrador',
 };

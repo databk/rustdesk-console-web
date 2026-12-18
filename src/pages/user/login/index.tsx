@@ -72,6 +72,19 @@ const Login: React.FC = () => {
   const { initialState, setInitialState } = useModel('@@initialState');
   const webauthnEnabled =
     initialState?.frontendSettings?.webauthnEnabled ?? false;
+  let setupHint: { id: string; defaultMessage: string } | undefined;
+  if (initialState?.frontendSettings?.setupRequired) {
+    setupHint = {
+      id: 'pages.login.setupRequired',
+      defaultMessage: 'This console has not been initialized yet.',
+    };
+  } else if (initialState?.frontendSettingsLoadFailed) {
+    setupHint = {
+      id: 'pages.login.setupCheckFailed',
+      defaultMessage:
+        'Could not verify whether the console has been initialized.',
+    };
+  }
   const { styles } = useStyles();
   const { message } = App.useApp();
   const intl = useIntl();
@@ -660,28 +673,22 @@ const Login: React.FC = () => {
             ) : null
           }
         >
-          {authStep === 'account' && (
+          {authStep === 'account' && setupHint && (
             <div>
-              {initialState?.frontendSettings?.setupRequired && (
-                <Alert
-                  type="info"
-                  showIcon
-                  style={{ marginBottom: 16 }}
-                  message={intl.formatMessage({
-                    id: 'pages.login.setupRequired',
-                    defaultMessage:
-                      'This console has not been initialized yet.',
-                  })}
-                  action={
-                    <a onClick={() => history.replace('/setup')}>
-                      {intl.formatMessage({
-                        id: 'pages.login.setupLink',
-                        defaultMessage: 'Create the first administrator',
-                      })}
-                    </a>
-                  }
-                />
-              )}
+              <Alert
+                type="info"
+                showIcon
+                style={{ marginBottom: 16 }}
+                message={intl.formatMessage(setupHint)}
+                action={
+                  <a onClick={() => history.replace('/setup')}>
+                    {intl.formatMessage({
+                      id: 'pages.login.setupLink',
+                      defaultMessage: 'Create the first administrator',
+                    })}
+                  </a>
+                }
+              />
               {loginError && <LoginMessage content={loginError} />}
 
               <ProFormText

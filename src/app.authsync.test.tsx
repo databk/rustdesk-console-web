@@ -103,6 +103,7 @@ test('keeps the authenticated user out of the 403 route when initial permission 
   expect(state.currentUser).toEqual({ guid: 'user-guid' });
   expect(state.permissions).toBeUndefined();
   expect(state.permissionsLoadFailed).toBe(true);
+  expect(state.frontendSettingsLoadFailed).toBe(false);
   expect(historyPushMock).toHaveBeenCalledWith('/address-book/personal');
 });
 
@@ -116,6 +117,7 @@ test('redirects to setup when the console has no administrator', async () => {
 
   expect(historyPushMock).toHaveBeenCalledWith('/setup');
   expect(state.currentUser).toBeUndefined();
+  expect(state.frontendSettingsLoadFailed).toBe(false);
 });
 
 test('does not redirect to setup when frontend settings cannot be loaded', async () => {
@@ -125,6 +127,7 @@ test('does not redirect to setup when frontend settings cannot be loaded', async
 
   expect(historyPushMock).not.toHaveBeenCalledWith('/setup');
   expect(state.frontendSettings?.setupRequired).toBe(false);
+  expect(state.frontendSettingsLoadFailed).toBe(true);
 });
 
 test('shows an explicit retry action while permissions are unavailable', () => {

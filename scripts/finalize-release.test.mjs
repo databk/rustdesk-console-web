@@ -27,6 +27,7 @@ function fixture(t) {
       platform: 'linux',
       arch,
       libc,
+      features: ['first-run-setup'],
     };
     const contents = JSON.stringify(info);
     writeFileSync(join(directory, name), contents);
@@ -143,6 +144,13 @@ for (const [label, mutate] of [
     'implicit compatibility',
     (i) => {
       i.peerRange = '^1';
+    },
+  ],
+  [
+    'missing first-run setup capability',
+    (i) => {
+      const read = i.readBuildInfo;
+      i.readBuildInfo = (file) => ({ ...read(file), features: [] });
     },
   ],
 ]) {

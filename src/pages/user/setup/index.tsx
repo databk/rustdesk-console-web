@@ -17,7 +17,7 @@ import {
 import { getMyPermissions } from '@/services/rustdesk-console/permission';
 import { getFrontendSettings } from '@/services/rustdesk-console/settings';
 import { createInitialAdmin } from '@/services/rustdesk-console/setup';
-import { setToken } from '@/utils/auth';
+import { removeToken, setToken } from '@/utils/auth';
 import { DEFAULT_FRONTEND_SETTINGS } from '@/utils/generalSettings';
 import { getRequestErrorMessage } from '@/utils/requestError';
 import Settings from '../../../../config/defaultSettings';
@@ -83,14 +83,63 @@ const Setup: React.FC = () => {
   const { styles } = useStyles();
   const { initialState, setInitialState } = useModel('@@initialState');
   const setupRequired = initialState?.frontendSettings?.setupRequired;
+  const settingsLoadFailed = initialState?.frontendSettingsLoadFailed === true;
+  const setupStatusConfirmed =
+    !settingsLoadFailed && typeof setupRequired === 'boolean';
 
   useEffect(() => {
-    if (setupRequired === false) {
+    let cancelled = false;
+    const leaveSetup = () => {
       history.replace(
         initialState?.currentUser ? '/address-book/personal' : '/user/login',
       );
+    };
+    if (setupStatusConfirmed) {
+      if (setupRequired === false) leaveSetup();
+      return;
     }
-  }, [setupRequired, initialState?.currentUser]);
+    // An explicit /setup visit must not trust fallback defaults after a failed
+    // settings request. Recheck before deciding that setup is unnecessary.
+    void getFrontendSettings({ skipErrorHandler: true })
+      .then((settings) => {
+        if (cancelled) return;
+        flushSync(() => {
+          setInitialState((previous) => ({
+            ...previous,
+            frontendSettings: settings,
+            frontendSettingsLoadFailed: false,
+          }));
+        });
+      })
+      .catch(() => {
+        // Keep the form available and do not redirect on unconfirmed settings.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    setupStatusConfirmed,
+    setupRequired,
+    initialState?.currentUser,
+    setInitialState,
+  ]);
+
+  const markSetupCompleteWithoutSession = useCallback(() => {
+    removeToken();
+    flushSync(() => {
+      setInitialState((previous) => ({
+        ...previous,
+        currentUser: undefined,
+        permissions: undefined,
+        permissionsLoadFailed: false,
+        frontendSettings: {
+          ...(previous?.frontendSettings ?? DEFAULT_FRONTEND_SETTINGS),
+          setupRequired: false,
+        },
+        frontendSettingsLoadFailed: false,
+      }));
+    });
+  }, [setInitialState]);
 
   const handleSubmit = useCallback(
     async (values: SetupForm) => {
@@ -116,6 +165,7 @@ const Setup: React.FC = () => {
                 setInitialState((previous) => ({
                   ...previous,
                   frontendSettings: settings,
+                  frontendSettingsLoadFailed: false,
                 }));
               });
               message.warning(
@@ -145,15 +195,7 @@ const Setup: React.FC = () => {
         if (response?.type !== 'access_token' || !response.access_token) {
           // The account exists now; never leave the stale "setup required"
           // state behind or the layout gate would bounce back to /setup.
-          flushSync(() => {
-            setInitialState((previous) => ({
-              ...previous,
-              frontendSettings: {
-                ...(previous?.frontendSettings ?? DEFAULT_FRONTEND_SETTINGS),
-                setupRequired: false,
-              },
-            }));
-          });
+          markSetupCompleteWithoutSession();
           message.warning(
             intl.formatMessage({
               id: 'pages.setup.loginFailed',
@@ -166,7 +208,28 @@ const Setup: React.FC = () => {
         }
 
         setToken(response.access_token);
-        const user = response.user ?? (await queryCurrentUser());
+        let user = response.user;
+        if (!user) {
+          try {
+            user = await queryCurrentUser();
+          } catch {
+            user = undefined;
+          }
+        }
+        if (!user) {
+          // Administrator creation succeeded and a login token was issued, but
+          // the profile request failed. Setup is complete; recover by signing in.
+          markSetupCompleteWithoutSession();
+          message.warning(
+            intl.formatMessage({
+              id: 'pages.setup.loginFailed',
+              defaultMessage:
+                'The account was created, but automatic sign-in failed. Please sign in manually.',
+            }),
+          );
+          history.replace('/user/login');
+          return;
+        }
         let permissions: API.EffectivePermissions | undefined;
         let permissionsLoadFailed = false;
         try {
@@ -186,6 +249,7 @@ const Setup: React.FC = () => {
               ...(previous?.frontendSettings ?? DEFAULT_FRONTEND_SETTINGS),
               setupRequired: false,
             },
+            frontendSettingsLoadFailed: false,
           }));
         });
 
@@ -210,7 +274,7 @@ const Setup: React.FC = () => {
         setSubmitting(false);
       }
     },
-    [intl, message, setInitialState],
+    [intl, markSetupCompleteWithoutSession, message, setInitialState],
   );
 
   return (

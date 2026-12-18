@@ -81,6 +81,7 @@ const GeneralSettings: React.FC = () => {
           saved,
           state?.frontendSettings?.setupRequired ?? false,
         ),
+        frontendSettingsLoadFailed: false,
       }));
       message.success(
         intl.formatMessage({

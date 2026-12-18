@@ -79,6 +79,7 @@ export async function getInitialState(): Promise<{
   fetchUserInfo?: () => Promise<API.CurrentUser | undefined>;
   fetchPermissions?: () => Promise<API.EffectivePermissions | undefined>;
   frontendSettings?: API.FrontendSettings;
+  frontendSettingsLoadFailed?: boolean;
 }> {
   const fetchUserInfo = async () => {
     try {
@@ -101,14 +102,23 @@ export async function getInitialState(): Promise<{
   };
   const frontendSettingsPromise = getFrontendSettings({
     skipErrorHandler: true,
-  }).catch(() => DEFAULT_FRONTEND_SETTINGS);
+  })
+    .then((settings) => ({ settings, loadFailed: false }))
+    .catch(() => ({
+      settings: DEFAULT_FRONTEND_SETTINGS,
+      loadFailed: true,
+    }));
 
   const { location } = history;
   if (![loginPath].includes(location.pathname) && getToken()) {
-    const [currentUser, frontendSettings] = await Promise.all([
+    const [currentUser, frontendSettingsResult] = await Promise.all([
       fetchUserInfo(),
       frontendSettingsPromise,
     ]);
+    const {
+      settings: frontendSettings,
+      loadFailed: frontendSettingsLoadFailed,
+    } = frontendSettingsResult;
     redirectToSetupIfRequired(frontendSettings);
     let authenticatedUser = currentUser;
     let permissions: API.EffectivePermissions | undefined;
@@ -140,9 +150,11 @@ export async function getInitialState(): Promise<{
       permissionsLoadFailed,
       settings: initialSettings,
       frontendSettings,
+      frontendSettingsLoadFailed,
     };
   }
-  const frontendSettings = await frontendSettingsPromise;
+  const { settings: frontendSettings, loadFailed: frontendSettingsLoadFailed } =
+    await frontendSettingsPromise;
   redirectToSetupIfRequired(frontendSettings);
   applyDefaultLanguage(frontendSettings.defaultLanguage);
   return {
@@ -150,6 +162,7 @@ export async function getInitialState(): Promise<{
     fetchPermissions,
     settings: initialSettings,
     frontendSettings,
+    frontendSettingsLoadFailed,
   };
 }
 

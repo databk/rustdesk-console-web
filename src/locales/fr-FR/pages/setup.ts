@@ -27,7 +27,8 @@ export default {
     'Le compte a été créé, mais la connexion automatique a échoué. Connectez-vous manuellement.',
   'pages.setup.alreadyInitialized':
     'Cette console est déjà initialisée. Connectez-vous.',
-  'pages.login.setupRequired':
-    'Cette console n’a pas encore été initialisée.',
+  'pages.login.setupRequired': 'Cette console n’a pas encore été initialisée.',
+  'pages.login.setupCheckFailed':
+    'Impossible de vérifier si la console a déjà été initialisée.',
   'pages.login.setupLink': 'Créer le premier administrateur',
 };

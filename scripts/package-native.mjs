@@ -43,6 +43,7 @@ writeFileSync(
     platform: 'linux',
     arch,
     libc,
+    features: ['first-run-setup'],
   }) + '\n',
 );
 const name = `rustdesk-console-web-linux-${arch}${libc === 'musl' ? '-musl' : ''}.tar.gz`;

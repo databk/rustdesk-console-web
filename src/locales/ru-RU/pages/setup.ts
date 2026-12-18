@@ -28,5 +28,7 @@ export default {
   'pages.setup.alreadyInitialized':
     'Эта консоль уже инициализирована. Войдите в систему.',
   'pages.login.setupRequired': 'Эта консоль еще не инициализирована.',
+  'pages.login.setupCheckFailed':
+    'Не удалось проверить, инициализирована ли консоль.',
   'pages.login.setupLink': 'Создать первого администратора',
 };
