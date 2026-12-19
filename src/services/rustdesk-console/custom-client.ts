@@ -1,4 +1,5 @@
 import { request } from '@umijs/max';
+import type { AxiosResponse } from 'axios';
 
 // Build APIs
 
@@ -38,15 +39,17 @@ export async function downloadBuildFile(
   uuid: string,
   filename: string,
 ): Promise<{ blob: Blob; downloadFilename: string }> {
-  const res = await fetch(
+  const res = await request<AxiosResponse<Blob>>(
     `/api/custom-client/builds/${uuid}/files/${encodeURIComponent(filename)}`,
-    { credentials: 'include' },
+    {
+      method: 'GET',
+      responseType: 'blob',
+      getResponse: true,
+      skipErrorHandler: true,
+    },
   );
-  if (!res.ok) {
-    throw new Error(`Download failed: ${res.status}`);
-  }
-  const blob = await res.blob();
-  const disposition = res.headers.get('Content-Disposition') ?? '';
+  const blob = res.data as unknown as Blob;
+  const disposition = res.headers?.['content-disposition'] ?? '';
   const downloadFilename = parseContentDispositionFilename(disposition, filename);
   return { blob, downloadFilename };
 }
