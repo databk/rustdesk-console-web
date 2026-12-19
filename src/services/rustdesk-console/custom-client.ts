@@ -1,4 +1,5 @@
 import { request } from '@umijs/max';
+import type { AxiosResponse } from 'axios';
 
 // Build APIs
 
@@ -34,15 +35,42 @@ export async function getBuildFiles(uuid: string) {
   });
 }
 
-export async function downloadBuildFile(uuid: string, filename: string) {
-  return request<Blob>(
+export async function downloadBuildFile(
+  uuid: string,
+  filename: string,
+): Promise<{ blob: Blob; downloadFilename: string }> {
+  const res = await request<AxiosResponse<Blob>>(
     `/api/custom-client/builds/${uuid}/files/${encodeURIComponent(filename)}`,
     {
       method: 'GET',
       responseType: 'blob',
+      getResponse: true,
       skipErrorHandler: true,
     },
   );
+  const blob = res.data as unknown as Blob;
+  const disposition = res.headers?.['content-disposition'] ?? '';
+  const downloadFilename = parseContentDispositionFilename(disposition, filename);
+  return { blob, downloadFilename };
+}
+
+function parseContentDispositionFilename(
+  disposition: string,
+  fallback: string,
+): string {
+  const utf8Match = disposition.match(/filename\*=UTF-8''([^;]+)/i);
+  if (utf8Match) {
+    try {
+      return decodeURIComponent(utf8Match[1]);
+    } catch {
+      return fallback;
+    }
+  }
+  const asciiMatch = disposition.match(/filename="([^"]+)"/i);
+  if (asciiMatch) {
+    return asciiMatch[1];
+  }
+  return fallback;
 }
 
 export async function getBuildProgress(uuid: string) {

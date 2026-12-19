@@ -42,6 +42,10 @@ export default {
   'pages.customClient.appNamePlaceholder': 'p. ej. my-rustdesk',
   'pages.customClient.appNameHint':
     'Solo se permiten letras del alfabeto inglés',
+  'pages.customClient.configName': 'Nombre de configuración',
+  'pages.customClient.configNameHint':
+    'Opcional. Define el nombre del archivo del instalador descargado, p. ej. MyApp-Admin. Si está vacío, se usa el nombre de archivo predeterminado generado.',
+  'pages.customClient.configNamePlaceholder': 'p. ej. MyApp-Admin',
   'pages.customClient.generateFailed':
     'No se pudo enviar la solicitud de compilación',
   'pages.customClient.retryBuild': 'Reintentar',

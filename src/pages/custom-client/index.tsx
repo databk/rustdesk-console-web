@@ -105,6 +105,7 @@ const CustomClientPage: React.FC = () => {
       const result = await submitBuild({
         os: values.os,
         arch: values.os === 'all' ? undefined : values.arch,
+        configName: values['config-name'] || undefined,
         custom,
       });
       msgApi.success(
@@ -135,6 +136,7 @@ const CustomClientPage: React.FC = () => {
       const result = await submitBuild({
         os: record.os as any,
         arch: record.arch ? (record.arch as any) : undefined,
+        configName: record.configName ?? undefined,
         custom,
       });
       msgApi.success(

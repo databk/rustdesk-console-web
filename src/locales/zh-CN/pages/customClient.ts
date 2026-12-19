@@ -37,6 +37,10 @@ export default {
   'pages.customClient.appName': '应用名称',
   'pages.customClient.appNamePlaceholder': '例如 my-rustdesk',
   'pages.customClient.appNameHint': '仅允许英文字母',
+  'pages.customClient.configName': '配置名称',
+  'pages.customClient.configNameHint':
+    '可选。设置下载安装包的文件名，如 MyApp-Admin。留空则使用生成的默认文件名。',
+  'pages.customClient.configNamePlaceholder': '例如 MyApp-Admin',
   'pages.customClient.generateFailed': '提交构建请求失败',
   'pages.customClient.retryBuild': '重试',
   'pages.customClient.retryBuildFailed': '重试构建失败',
