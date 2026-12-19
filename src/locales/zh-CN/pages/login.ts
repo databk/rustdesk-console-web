@@ -44,6 +44,10 @@ export default {
   'pages.login.emailCheck.sent': '验证码已发送至您的邮箱',
   'pages.login.tfaCheck.title': '双因素认证',
   'pages.login.tfaCheck.description': '请输入认证器应用中的6位验证码',
+  'pages.login.enforceTfaSetup.title': '设置两步验证',
+  'pages.login.enforceTfaSetup.description':
+    '管理员要求启用两步验证。请使用验证器应用扫描二维码并输入6位验证码。',
+  'pages.login.enforceTfaSetup.manualEntry': '或手动输入此密钥：',
   'pages.login.verifyCode.submit': '验证',
   'pages.login.verifyCode.invalid': '验证码无效',
   'pages.login.oidc.divider': '或使用以下方式登录',

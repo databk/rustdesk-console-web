@@ -82,7 +82,8 @@ const Login: React.FC = () => {
   const isVerifyStep =
     authStep === 'email_check' ||
     authStep === 'tfa_check' ||
-    authStep === 'passkey_check';
+    authStep === 'passkey_check' ||
+    authStep === 'enforce_tfa_setup';
 
   useEffect(() => {
     (async () => {
@@ -385,6 +386,17 @@ const Login: React.FC = () => {
           return;
         }
 
+        if (msg.type === 'enforce_tfa_setup' && msg.secret) {
+          setVerifySession({
+            username: values.username?.trim() || '',
+            secret: msg.secret,
+            tfaSetupSecret: msg.tfa_setup_secret,
+            tfaSetupOtpauthUrl: msg.tfa_setup_otpauth_url,
+          });
+          setAuthStep('enforce_tfa_setup');
+          return;
+        }
+
         const state = buildTfaState(msg, values.username?.trim() || '');
         if (state) {
           await enterTfaStateWithFallback(state);
@@ -440,7 +452,10 @@ const Login: React.FC = () => {
         if (authStep === 'email_check') {
           params.type = 'email_code';
           params.verificationCode = code;
-        } else if (authStep === 'tfa_check') {
+        } else if (
+          authStep === 'tfa_check' ||
+          authStep === 'enforce_tfa_setup'
+        ) {
           params.type = 'tfa_code';
           params.tfaCode = code;
         }
@@ -759,6 +774,29 @@ const Login: React.FC = () => {
               alternatives={tfaAlternatives}
               onSubmit={handleVerifySubmit}
               onBack={handleBackToAccount}
+            />
+          )}
+
+          {authStep === 'enforce_tfa_setup' && verifySession && (
+            <VerifyStep
+              icon={<SafetyCertificateOutlined className={styles.verifyIcon} />}
+              title={intl.formatMessage({
+                id: 'pages.login.enforceTfaSetup.title',
+                defaultMessage: 'Set Up Two-Factor Authentication',
+              })}
+              description={intl.formatMessage({
+                id: 'pages.login.enforceTfaSetup.description',
+                defaultMessage:
+                  'Your administrator requires 2FA. Scan the QR code with your authenticator app and enter the 6-digit code.',
+              })}
+              resetKey="enforce_tfa_setup"
+              error={loginError}
+              submitting={submitting}
+              alternatives={tfaAlternatives}
+              onSubmit={handleVerifySubmit}
+              onBack={handleBackToAccount}
+              qrCodeUrl={verifySession.tfaSetupOtpauthUrl}
+              secret={verifySession.tfaSetupSecret}
             />
           )}
 
