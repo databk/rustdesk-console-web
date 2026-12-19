@@ -40,7 +40,7 @@ export default {
   'pages.customClient.appNameHint': 'Only English letters allowed',
   'pages.customClient.configName': 'Configuration Name',
   'pages.customClient.configNameHint':
-    'Optional. Sets the downloaded installer filename, e.g. MyApp-Admin. Falls back to Application Name if empty.',
+    'Optional. Sets the downloaded installer filename, e.g. MyApp-Admin. If empty, the generated default filename is used.',
   'pages.customClient.configNamePlaceholder': 'e.g. MyApp-Admin',
   'pages.customClient.generateFailed': 'Failed to submit build request',
   'pages.customClient.retryBuild': 'Retry',

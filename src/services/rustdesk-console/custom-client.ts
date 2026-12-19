@@ -34,15 +34,40 @@ export async function getBuildFiles(uuid: string) {
   });
 }
 
-export async function downloadBuildFile(uuid: string, filename: string) {
-  return request<Blob>(
+export async function downloadBuildFile(
+  uuid: string,
+  filename: string,
+): Promise<{ blob: Blob; downloadFilename: string }> {
+  const res = await fetch(
     `/api/custom-client/builds/${uuid}/files/${encodeURIComponent(filename)}`,
-    {
-      method: 'GET',
-      responseType: 'blob',
-      skipErrorHandler: true,
-    },
+    { credentials: 'include' },
   );
+  if (!res.ok) {
+    throw new Error(`Download failed: ${res.status}`);
+  }
+  const blob = await res.blob();
+  const disposition = res.headers.get('Content-Disposition') ?? '';
+  const downloadFilename = parseContentDispositionFilename(disposition, filename);
+  return { blob, downloadFilename };
+}
+
+function parseContentDispositionFilename(
+  disposition: string,
+  fallback: string,
+): string {
+  const utf8Match = disposition.match(/filename\*=UTF-8''([^;]+)/i);
+  if (utf8Match) {
+    try {
+      return decodeURIComponent(utf8Match[1]);
+    } catch {
+      return fallback;
+    }
+  }
+  const asciiMatch = disposition.match(/filename="([^"]+)"/i);
+  if (asciiMatch) {
+    return asciiMatch[1];
+  }
+  return fallback;
 }
 
 export async function getBuildProgress(uuid: string) {
