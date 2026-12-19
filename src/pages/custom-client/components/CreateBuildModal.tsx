@@ -283,6 +283,26 @@ const CreateBuildModal: React.FC<CreateBuildModalProps> = ({
             />
           </Form.Item>
 
+          <Form.Item
+            name="config-name"
+            label={intl.formatMessage({
+              id: 'pages.customClient.configName',
+              defaultMessage: 'Configuration Name',
+            })}
+            extra={intl.formatMessage({
+              id: 'pages.customClient.configNameHint',
+              defaultMessage:
+                'Optional. Sets the downloaded installer filename, e.g. MyApp-Admin. Falls back to Application Name if empty.',
+            })}
+          >
+            <Input
+              placeholder={intl.formatMessage({
+                id: 'pages.customClient.configNamePlaceholder',
+                defaultMessage: 'e.g. MyApp-Admin',
+              })}
+            />
+          </Form.Item>
+
           {/* Section: Custom Configuration */}
           <Divider titlePlacement="left" plain>
             <FormattedMessage

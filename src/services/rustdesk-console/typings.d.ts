@@ -1396,6 +1396,7 @@ declare namespace API {
   type SubmitCustomClientBuildParams = {
     os: 'windows' | 'linux' | 'macos' | 'android' | 'ios' | 'all';
     arch?: 'x86_64' | 'aarch64' | 'x86' | 'armv7' | 'universal';
+    configName?: string;
     custom?: CustomClientBuildCustom;
   };
 
@@ -1410,6 +1411,7 @@ declare namespace API {
     userGuid: string;
     os: string;
     arch: string;
+    configName?: string | null;
     custom: string | null;
     status: BuildStatus;
 
