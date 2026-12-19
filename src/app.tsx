@@ -26,6 +26,7 @@ import { errorConfig } from './requestErrorConfig';
 
 const isDev = process.env.NODE_ENV === 'development' || process.env.CI;
 const loginPath = '/user/login';
+const setupPath = '/setup';
 const LOCALE_STORAGE_KEY = 'umi_locale';
 
 function applyDefaultLanguage(lang?: string) {
@@ -38,6 +39,12 @@ function applyDefaultLanguage(lang?: string) {
     }
   } catch {
     // ignore locale application failures
+  }
+}
+
+function redirectToSetupIfRequired(settings: API.FrontendSettings) {
+  if (settings.setupRequired && history.location.pathname !== setupPath) {
+    history.push(setupPath);
   }
 }
 
@@ -72,6 +79,7 @@ export async function getInitialState(): Promise<{
   fetchUserInfo?: () => Promise<API.CurrentUser | undefined>;
   fetchPermissions?: () => Promise<API.EffectivePermissions | undefined>;
   frontendSettings?: API.FrontendSettings;
+  frontendSettingsLoadFailed?: boolean;
 }> {
   const fetchUserInfo = async () => {
     try {
@@ -94,14 +102,24 @@ export async function getInitialState(): Promise<{
   };
   const frontendSettingsPromise = getFrontendSettings({
     skipErrorHandler: true,
-  }).catch(() => DEFAULT_FRONTEND_SETTINGS);
+  })
+    .then((settings) => ({ settings, loadFailed: false }))
+    .catch(() => ({
+      settings: DEFAULT_FRONTEND_SETTINGS,
+      loadFailed: true,
+    }));
 
   const { location } = history;
   if (![loginPath].includes(location.pathname) && getToken()) {
-    const [currentUser, frontendSettings] = await Promise.all([
+    const [currentUser, frontendSettingsResult] = await Promise.all([
       fetchUserInfo(),
       frontendSettingsPromise,
     ]);
+    const {
+      settings: frontendSettings,
+      loadFailed: frontendSettingsLoadFailed,
+    } = frontendSettingsResult;
+    redirectToSetupIfRequired(frontendSettings);
     let authenticatedUser = currentUser;
     let permissions: API.EffectivePermissions | undefined;
     let permissionsLoadFailed = false;
@@ -132,15 +150,19 @@ export async function getInitialState(): Promise<{
       permissionsLoadFailed,
       settings: initialSettings,
       frontendSettings,
+      frontendSettingsLoadFailed,
     };
   }
-  const frontendSettings = await frontendSettingsPromise;
+  const { settings: frontendSettings, loadFailed: frontendSettingsLoadFailed } =
+    await frontendSettingsPromise;
+  redirectToSetupIfRequired(frontendSettings);
   applyDefaultLanguage(frontendSettings.defaultLanguage);
   return {
     fetchUserInfo,
     fetchPermissions,
     settings: initialSettings,
     frontendSettings,
+    frontendSettingsLoadFailed,
   };
 }
 
@@ -173,7 +195,18 @@ export const layout: RunTimeLayoutConfig = ({
     footerRender: () => <Footer />,
     onPageChange: () => {
       const { location } = history;
-      if (!initialState?.currentUser && location.pathname !== loginPath) {
+      if (
+        initialState?.frontendSettings?.setupRequired &&
+        location.pathname !== setupPath
+      ) {
+        history.push(setupPath);
+        return;
+      }
+      if (
+        !initialState?.currentUser &&
+        location.pathname !== loginPath &&
+        location.pathname !== setupPath
+      ) {
         history.push(getLoginPath(history.location));
       }
     },

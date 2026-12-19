@@ -1024,6 +1024,14 @@ declare namespace API {
     watermarkEnabled: boolean;
     defaultLanguage: string;
     webauthnEnabled: boolean;
+    setupRequired: boolean;
+  };
+
+  type SetupParams = {
+    username: string;
+    display_name?: string;
+    email?: string;
+    password: string;
   };
 
   // ── SMTP ────────────────────────────────────────────────────────

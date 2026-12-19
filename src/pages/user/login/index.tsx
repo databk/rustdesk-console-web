@@ -10,10 +10,11 @@ import {
   FormattedMessage,
   Helmet,
   history,
+  Link,
   useIntl,
   useModel,
 } from '@umijs/max';
-import { App, Button, Checkbox, Divider, Form } from 'antd';
+import { App, Button, Checkbox, Divider, Form, Alert } from 'antd';
 import React, {
   useCallback,
   useEffect,
@@ -72,6 +73,19 @@ const Login: React.FC = () => {
   const { initialState, setInitialState } = useModel('@@initialState');
   const webauthnEnabled =
     initialState?.frontendSettings?.webauthnEnabled ?? false;
+  let setupHint: { id: string; defaultMessage: string } | undefined;
+  if (initialState?.frontendSettings?.setupRequired) {
+    setupHint = {
+      id: 'pages.login.setupRequired',
+      defaultMessage: 'This console has not been initialized yet.',
+    };
+  } else if (initialState?.frontendSettingsLoadFailed) {
+    setupHint = {
+      id: 'pages.login.setupCheckFailed',
+      defaultMessage:
+        'Could not verify whether the console has been initialized.',
+    };
+  }
   const { styles } = useStyles();
   const { message } = App.useApp();
   const intl = useIntl();
@@ -677,6 +691,22 @@ const Login: React.FC = () => {
         >
           {authStep === 'account' && (
             <div>
+              {setupHint && (
+                <Alert
+                  type="info"
+                  showIcon
+                  style={{ marginBottom: 16 }}
+                  message={intl.formatMessage(setupHint)}
+                  action={
+                    <Link to="/setup" replace>
+                      {intl.formatMessage({
+                        id: 'pages.login.setupLink',
+                        defaultMessage: 'Create the first administrator',
+                      })}
+                    </Link>
+                  }
+                />
+              )}
               {loginError && <LoginMessage content={loginError} />}
 
               <ProFormText
