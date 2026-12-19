@@ -24,7 +24,7 @@ import defaultSettings from '../config/defaultSettings';
 import AuthSync from './components/AuthSync';
 import { errorConfig } from './requestErrorConfig';
 
-const isDev = process.env.NODE_ENV === 'development' || process.env.CI;
+const isDev = process.env.NODE_ENV === 'development';
 const loginPath = '/user/login';
 const LOCALE_STORAGE_KEY = 'umi_locale';
 
