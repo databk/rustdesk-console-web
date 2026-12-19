@@ -195,7 +195,10 @@ const BuildList: React.FC<BuildListProps> = ({
   const handleDownload = async (uuid: string, filename: string) => {
     setDownloadLoading((prev) => new Set(prev).add(uuid));
     try {
-      const { blob, downloadFilename } = await downloadBuildFile(uuid, filename);
+      const { blob, downloadFilename } = await downloadBuildFile(
+        uuid,
+        filename,
+      );
       const url = window.URL.createObjectURL(new Blob([blob]));
       const link = document.createElement('a');
       link.href = url;
