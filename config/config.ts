@@ -81,7 +81,6 @@ const config: ReturnType<typeof defineConfig> = defineConfig({
   define: {
     APP_PUBLIC_PATH: PUBLIC_PATH,
     WEB_CLIENT_BUILD_ID: buildIdentity(path.resolve(__dirname, '..')),
-    'process.env.CI': process.env.CI,
     FRONTEND_VERSION: version,
   },
 });
