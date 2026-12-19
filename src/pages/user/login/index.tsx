@@ -27,7 +27,6 @@ import {
   getLoginOptions,
   login,
   selectTfaMethod,
-  verifyEnforceTfaSetup,
 } from '@/services/rustdesk-console/auth';
 import {
   passkeyAuthBegin,
@@ -453,7 +452,10 @@ const Login: React.FC = () => {
         if (authStep === 'email_check') {
           params.type = 'email_code';
           params.verificationCode = code;
-        } else if (authStep === 'tfa_check') {
+        } else if (
+          authStep === 'tfa_check' ||
+          authStep === 'enforce_tfa_setup'
+        ) {
           params.type = 'tfa_code';
           params.tfaCode = code;
         }
@@ -504,43 +506,6 @@ const Login: React.FC = () => {
       handleLoginSuccess,
       handleLoginError,
     ],
-  );
-
-  const handleEnforceTfaSetupSubmit = useCallback(
-    async (code: string) => {
-      if (!verifySession || code.length < 6) return;
-      setLoginError('');
-      setSubmitting(true);
-      try {
-        const deviceInfo = getDeviceInfo();
-        const msg = await verifyEnforceTfaSetup({
-          secret: verifySession.secret,
-          code,
-          deviceInfo,
-        });
-
-        if (msg.type === 'access_token' && msg.access_token) {
-          await handleLoginSuccess(msg.access_token, msg.user);
-          return;
-        }
-
-        setLoginError(
-          intl.formatMessage({
-            id: 'pages.login.verifyCode.invalid',
-            defaultMessage: 'Invalid verification code',
-          }),
-        );
-      } catch (error: unknown) {
-        handleLoginError(
-          error,
-          'pages.login.verifyCode.invalid',
-          'Invalid verification code',
-        );
-      } finally {
-        setSubmitting(false);
-      }
-    },
-    [verifySession, intl, handleLoginSuccess, handleLoginError],
   );
 
   const handleBackToAccount = useCallback(() => {
@@ -827,7 +792,8 @@ const Login: React.FC = () => {
               resetKey="enforce_tfa_setup"
               error={loginError}
               submitting={submitting}
-              onSubmit={handleEnforceTfaSetupSubmit}
+              alternatives={tfaAlternatives}
+              onSubmit={handleVerifySubmit}
               onBack={handleBackToAccount}
               qrCodeUrl={verifySession.tfaSetupOtpauthUrl}
               secret={verifySession.tfaSetupSecret}
