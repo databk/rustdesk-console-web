@@ -1,6 +1,7 @@
 import { ArrowLeftOutlined } from '@ant-design/icons';
 import { useIntl } from '@umijs/max';
 import { Button, Input, Typography } from 'antd';
+import { QRCodeSVG } from 'qrcode.react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import LoginMessage from './LoginMessage';
 import TfaAlternatives from './TfaAlternatives';
@@ -17,6 +18,10 @@ interface VerifyStepProps {
   alternatives?: TfaAlternative[];
   onSubmit: (code: string) => void;
   onBack: () => void;
+  /** OTP auth URL for QR code display (enforce_tfa_setup flow) */
+  qrCodeUrl?: string;
+  /** TOTP secret for manual entry (enforce_tfa_setup flow) */
+  secret?: string;
 }
 
 const VerifyStep: React.FC<VerifyStepProps> = ({
@@ -29,6 +34,8 @@ const VerifyStep: React.FC<VerifyStepProps> = ({
   alternatives,
   onSubmit,
   onBack,
+  qrCodeUrl,
+  secret,
 }) => {
   const { styles } = useStyles();
   const intl = useIntl();
@@ -76,6 +83,30 @@ const VerifyStep: React.FC<VerifyStepProps> = ({
           {description}
         </Typography.Text>
       </div>
+
+      {qrCodeUrl && (
+        <div style={{ textAlign: 'center', marginBottom: 16 }}>
+          <QRCodeSVG value={qrCodeUrl} size={200} />
+        </div>
+      )}
+
+      {secret && (
+        <div style={{ textAlign: 'center', marginBottom: 16 }}>
+          <Typography.Text className={styles.verifyHint}>
+            {intl.formatMessage({
+              id: 'pages.login.enforceTfaSetup.manualEntry',
+              defaultMessage: 'Or enter this code manually:',
+            })}
+          </Typography.Text>
+          <Typography.Text
+            copyable
+            code
+            style={{ display: 'block', marginTop: 4 }}
+          >
+            {secret}
+          </Typography.Text>
+        </div>
+      )}
 
       <Input.OTP
         key={resetKey}

@@ -46,7 +46,6 @@ import Lang from './components/Lang';
 import LoginMessage from './components/LoginMessage';
 import OidcLogin from './components/OidcLogin';
 import PasskeyVerifyStep from './components/PasskeyVerifyStep';
-import EnforceTfaSetupStep from './components/EnforceTfaSetupStep';
 import VerifyStep from './components/VerifyStep';
 import { useStyles } from './styles';
 import type { AuthStep, TfaAlternative, VerifySession } from './types';
@@ -814,13 +813,24 @@ const Login: React.FC = () => {
           )}
 
           {authStep === 'enforce_tfa_setup' && verifySession && (
-            <EnforceTfaSetupStep
-              secret={verifySession.tfaSetupSecret || ''}
-              otpauthUrl={verifySession.tfaSetupOtpauthUrl || ''}
+            <VerifyStep
+              icon={<SafetyCertificateOutlined className={styles.verifyIcon} />}
+              title={intl.formatMessage({
+                id: 'pages.login.enforceTfaSetup.title',
+                defaultMessage: 'Set Up Two-Factor Authentication',
+              })}
+              description={intl.formatMessage({
+                id: 'pages.login.enforceTfaSetup.description',
+                defaultMessage:
+                  'Your administrator requires 2FA. Scan the QR code with your authenticator app and enter the 6-digit code.',
+              })}
+              resetKey="enforce_tfa_setup"
               error={loginError}
               submitting={submitting}
               onSubmit={handleEnforceTfaSetupSubmit}
               onBack={handleBackToAccount}
+              qrCodeUrl={verifySession.tfaSetupOtpauthUrl}
+              secret={verifySession.tfaSetupSecret}
             />
           )}
 
