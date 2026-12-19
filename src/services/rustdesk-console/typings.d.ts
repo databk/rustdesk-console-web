@@ -98,12 +98,14 @@ declare namespace API {
 
   type LoginResponse = {
     access_token?: string;
-    type?: 'access_token' | 'email_check' | 'tfa_check' | 'passkey_check';
+    type?: 'access_token' | 'email_check' | 'tfa_check' | 'passkey_check' | 'enforce_tfa_setup';
     tfa_type?: 'email_check' | 'tfa_check';
     secret?: string;
     passkey_options?: PublicKeyCredentialRequestOptionsJSON;
     /** Available second factors in the user's preferred order (browsers only) */
     tfa_methods?: TfaMethod[];
+    tfa_setup_secret?: string;
+    tfa_setup_otpauth_url?: string;
     user?: CurrentUser;
   };
 

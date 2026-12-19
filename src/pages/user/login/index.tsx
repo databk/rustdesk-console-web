@@ -27,6 +27,7 @@ import {
   getLoginOptions,
   login,
   selectTfaMethod,
+  verifyEnforceTfaSetup,
 } from '@/services/rustdesk-console/auth';
 import {
   passkeyAuthBegin,
@@ -45,6 +46,7 @@ import Lang from './components/Lang';
 import LoginMessage from './components/LoginMessage';
 import OidcLogin from './components/OidcLogin';
 import PasskeyVerifyStep from './components/PasskeyVerifyStep';
+import EnforceTfaSetupStep from './components/EnforceTfaSetupStep';
 import VerifyStep from './components/VerifyStep';
 import { useStyles } from './styles';
 import type { AuthStep, TfaAlternative, VerifySession } from './types';
@@ -82,7 +84,8 @@ const Login: React.FC = () => {
   const isVerifyStep =
     authStep === 'email_check' ||
     authStep === 'tfa_check' ||
-    authStep === 'passkey_check';
+    authStep === 'passkey_check' ||
+    authStep === 'enforce_tfa_setup';
 
   useEffect(() => {
     (async () => {
@@ -385,6 +388,17 @@ const Login: React.FC = () => {
           return;
         }
 
+        if (msg.type === 'enforce_tfa_setup' && msg.secret) {
+          setVerifySession({
+            username: values.username?.trim() || '',
+            secret: msg.secret,
+            tfaSetupSecret: msg.tfa_setup_secret,
+            tfaSetupOtpauthUrl: msg.tfa_setup_otpauth_url,
+          });
+          setAuthStep('enforce_tfa_setup');
+          return;
+        }
+
         const state = buildTfaState(msg, values.username?.trim() || '');
         if (state) {
           await enterTfaStateWithFallback(state);
@@ -491,6 +505,43 @@ const Login: React.FC = () => {
       handleLoginSuccess,
       handleLoginError,
     ],
+  );
+
+  const handleEnforceTfaSetupSubmit = useCallback(
+    async (code: string) => {
+      if (!verifySession || code.length < 6) return;
+      setLoginError('');
+      setSubmitting(true);
+      try {
+        const deviceInfo = getDeviceInfo();
+        const msg = await verifyEnforceTfaSetup({
+          secret: verifySession.secret,
+          code,
+          deviceInfo,
+        });
+
+        if (msg.type === 'access_token' && msg.access_token) {
+          await handleLoginSuccess(msg.access_token, msg.user);
+          return;
+        }
+
+        setLoginError(
+          intl.formatMessage({
+            id: 'pages.login.verifyCode.invalid',
+            defaultMessage: 'Invalid verification code',
+          }),
+        );
+      } catch (error: unknown) {
+        handleLoginError(
+          error,
+          'pages.login.verifyCode.invalid',
+          'Invalid verification code',
+        );
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [verifySession, intl, handleLoginSuccess, handleLoginError],
   );
 
   const handleBackToAccount = useCallback(() => {
@@ -758,6 +809,17 @@ const Login: React.FC = () => {
               submitting={submitting}
               alternatives={tfaAlternatives}
               onSubmit={handleVerifySubmit}
+              onBack={handleBackToAccount}
+            />
+          )}
+
+          {authStep === 'enforce_tfa_setup' && verifySession && (
+            <EnforceTfaSetupStep
+              secret={verifySession.tfaSetupSecret || ''}
+              otpauthUrl={verifySession.tfaSetupOtpauthUrl || ''}
+              error={loginError}
+              submitting={submitting}
+              onSubmit={handleEnforceTfaSetupSubmit}
               onBack={handleBackToAccount}
             />
           )}

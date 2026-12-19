@@ -18,6 +18,19 @@ export async function selectTfaMethod(body: API.SelectTfaParams) {
   });
 }
 
+export async function verifyEnforceTfaSetup(body: {
+  secret: string;
+  code: string;
+  deviceInfo?: API.DeviceInfo;
+}) {
+  return request<API.LoginResponse>('/api/2fa/enforce-setup/verify', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    data: body,
+    skipErrorHandler: true,
+  });
+}
+
 export async function logout(
   body?: { id?: string; uuid?: string },
   token?: string,

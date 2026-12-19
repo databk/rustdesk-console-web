@@ -51,6 +51,10 @@ export default {
   'pages.login.tfaCheck.title': 'Two-Factor Authentication',
   'pages.login.tfaCheck.description':
     'Enter the 6-digit code from your authenticator app',
+  'pages.login.enforceTfaSetup.title': 'Set Up Two-Factor Authentication',
+  'pages.login.enforceTfaSetup.description':
+    'Your administrator requires 2FA. Scan the QR code with your authenticator app and enter the 6-digit code.',
+  'pages.login.enforceTfaSetup.manualEntry': 'Or enter this code manually:',
   'pages.login.verifyCode.submit': 'Verify',
   'pages.login.verifyCode.invalid': 'Invalid verification code',
   'pages.login.oidc.divider': 'Or continue with',
