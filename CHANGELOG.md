@@ -1,3 +1,20 @@
+# [1.10.0](https://github.com/databk/rustdesk-console-web/compare/1.9.0...1.10.0) (2026-12-20)
+
+
+### Bug Fixes
+
+* hide debug OpenAPI and SettingDrawer in production ([#472](https://github.com/databk/rustdesk-console-web/issues/472)) ([a683af9](https://github.com/databk/rustdesk-console-web/commit/a683af95e10aa15889673a7979b0f5d283d94372))
+
+
+### Features
+
+* **custom-client:** add Configuration Name input field ([#470](https://github.com/databk/rustdesk-console-web/issues/470)) ([e2d1efb](https://github.com/databk/rustdesk-console-web/commit/e2d1efb5d551eec1e51dda4edf71d328099c2641))
+* **devices:** add deleted-device list and restore UI ([#590](https://github.com/databk/rustdesk-console-web/issues/590)) ([#467](https://github.com/databk/rustdesk-console-web/issues/467)) ([9c7003d](https://github.com/databk/rustdesk-console-web/commit/9c7003d74e11f1cec0e80c28e45f3ff0c5bf1e3c))
+* **login:** add enforce_tfa_setup step for forced 2FA configuration ([#471](https://github.com/databk/rustdesk-console-web/issues/471)) ([94baa2d](https://github.com/databk/rustdesk-console-web/commit/94baa2dbfe6dde1c3a6ec801d770a5487fb5fb41))
+* **setup:** add first-run administrator setup page ([#468](https://github.com/databk/rustdesk-console-web/issues/468)) ([aaf2d0a](https://github.com/databk/rustdesk-console-web/commit/aaf2d0ab917d4ce9a31942cbc81b893acfbf20d6))
+
+
+
 # [1.9.0](https://github.com/databk/rustdesk-console-web/compare/1.8.1...1.9.0) (2026-12-09)
 
 
@@ -97,17 +114,6 @@
 ### Reverts
 
 * Revert "chore(deps-dev): bump @umijs/max from 4.7.22 to 4.7.23 (#363)" (#364) ([3c2c41f](https://github.com/databk/rustdesk-console-web/commit/3c2c41f86cc66f229fbf01f439c7f68bf78c6e5a)), closes [#363](https://github.com/databk/rustdesk-console-web/issues/363) [#364](https://github.com/databk/rustdesk-console-web/issues/364)
-
-
-
-## [1.6.1](https://github.com/databk/rustdesk-console-web/compare/1.6.0...1.6.1) (2026-10-01)
-
-
-### Bug Fixes
-
-* respect backend pageSize limit of 100 in remaining callers ([#345](https://github.com/databk/rustdesk-console-web/issues/345)) ([c6305c9](https://github.com/databk/rustdesk-console-web/commit/c6305c94bf4f980b76c08e3ab8dec27c7f38ab8e))
-* **users:** prevent system owner status and deletion actions ([#341](https://github.com/databk/rustdesk-console-web/issues/341)) ([a77a85f](https://github.com/databk/rustdesk-console-web/commit/a77a85f29ca46d498142c978199b1a2f80e2f711))
-* **users:** remove obsolete admin toggle from edit user modal ([#340](https://github.com/databk/rustdesk-console-web/issues/340)) ([2254ac4](https://github.com/databk/rustdesk-console-web/commit/2254ac4efeb44a029d24826f27b7bb7d8d0f367e)), closes [#379](https://github.com/databk/rustdesk-console-web/issues/379)
 
 
 
