@@ -1,4 +1,9 @@
-import { text as t } from './intl';
+const t = (zh: string, en: string) =>
+  (
+    globalThis.localStorage?.getItem('umi_locale') ?? navigator.language
+  ).startsWith('zh')
+    ? zh
+    : en;
 export const groups = [
   t('研发部', 'Engineering'),
   t('客户支持', 'Support'),
