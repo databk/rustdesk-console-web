@@ -71,7 +71,7 @@
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
     "fzstd": "0.1.1",
-    "libsodium-wrappers": "0.8.4",
+    "libsodium-wrappers": "0.9.0",
     "protobufjs": "8.8.0"
   },
   "devDependencies": {
