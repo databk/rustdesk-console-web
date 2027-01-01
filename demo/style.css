@@ -1,6 +1,8 @@
 body {
   margin: 0;
-  font: 14px / 1.6 "Segoe UI", "Microsoft Yahei", sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+  font-family: "Segoe UI", "Microsoft Yahei", sans-serif;
 }
 * {
   box-sizing: border-box;
@@ -117,8 +119,8 @@ header .ant-select {
   margin-top: 7px;
 }
 .screen {
-  background: radial-gradient(ellipse at 70% 0, #2576b3, transparent 58%),
-    linear-gradient(140deg, #152b55, #15476c);
+  --glow: radial-gradient(ellipse at 70% 0, #2576b3, transparent 58%);
+  background: var(--glow), linear-gradient(140deg, #152b55, #15476c);
   color: white;
   display: grid;
   place-content: center;
