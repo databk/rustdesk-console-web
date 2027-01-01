@@ -28,6 +28,7 @@
     "analyze": "cross-env ANALYZE=1 max build",
     "biome:lint": "npx @biomejs/biome lint",
     "build": "max build && node scripts/write-web-client-manifest.cjs && node scripts/write-build-info.mjs",
+    "build:demo": "node scripts/build-demo.mjs",
     "deploy": "npm run build && npm run gh-pages",
     "dev": "npm run start:dev",
     "gh-pages": "gh-pages -d dist",
@@ -65,14 +66,14 @@
     "classnames": "^2.5.1",
     "dayjs": "^1.11.23",
     "dompurify": "^3.4.15",
+    "fzstd": "0.1.1",
+    "libsodium-wrappers": "0.8.4",
+    "protobufjs": "8.8.0",
     "qrcode.react": "^4.2.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-markdown": "^10.1.0",
-    "remark-gfm": "^4.0.1",
-    "fzstd": "0.1.1",
-    "libsodium-wrappers": "0.8.4",
-    "protobufjs": "8.8.0"
+    "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.14",
@@ -91,11 +92,11 @@
     "jest": "^30.5.2",
     "jest-environment-jsdom": "^30.5.2",
     "lint-staged": "^17.5.1",
+    "protobufjs-cli": "2.7.1",
     "ts-node": "^10.9.2",
     "typescript": "^7.0.2",
     "umi-presets-pro": "^2.0.3",
-    "umi-serve": "^1.9.11",
-    "protobufjs-cli": "2.7.1"
+    "umi-serve": "^1.9.11"
   },
   "engines": {
     "node": ">=20.0.0"

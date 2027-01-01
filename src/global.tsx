@@ -49,8 +49,8 @@ function RefreshPageButton() {
   );
 }
 
-// if pwa is true
-if (pwa) {
+const isDemo = document.querySelector('meta[name=console-demo]');
+if (pwa && !isDemo) {
   // Notify user if offline now
   window.addEventListener('sw.offline', () => {
     message.warning(getIntl().formatMessage({ id: 'app.pwa.offline' }));
@@ -86,7 +86,7 @@ if (pwa) {
       window.dispatchEvent(new CustomEvent('sw.offline'));
     });
   }
-} else if ('serviceWorker' in navigator && isHttps) {
+} else if (!isDemo && 'serviceWorker' in navigator && isHttps) {
   void navigator.serviceWorker
     .getRegistration(appScope)
     .then(async (registration) => {
